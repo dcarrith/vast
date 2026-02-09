@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vast-chia-config
+  namespace: vast
+data:
+  CHIA_NODE_HOST: "chia-node-rpc.chia.svc.cluster.local"
+  CHIA_NODE_PORT: "8555"
+  CHIA_SSL_CA_PATH: "/etc/chia/ssl/ca/private_ca.crt"
+  CHIA_SSL_CRT_PATH: "/etc/chia/ssl/certificates/private_full_node.crt"
+  CHIA_SSL_KEY_PATH: "/etc/chia/ssl/certificates/private_full_node.key"
+  SESSION_DRIVER: "redis"
+  SESSION_LIFETIME: "120"
+  SESSION_ENCRYPT: "false"
+  SESSION_PATH: "/"
+  SESSION_DOMAIN: "localhost"
+  SESSION_SECURE_COOKIE: "false"
+  SESSION_Same_SITE: "lax"
+  APP_URL: "http://localhost:8989"
+  REDIS_HOST: "vast-redis"
+  REDIS_PORT: "6379"
+  REDIS_PASSWORD: "null"
+  SESSION_CONNECTION: "default"
+  LOG_CHANNEL: "stderr"
+  APP_DEBUG: "true"
+  REDIS_CLIENT: "predis"

@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vast-web
+  namespace: vast
+  labels:
+    app: vast
+    tier: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: vast
+      tier: web
+  template:
+    metadata:
+      labels:
+        app: vast
+        tier: web
+    spec:
+      containers:
+        - name: vast-app
+          image: vast-pool:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: vast-secrets
+                  key: app-key
+            - name: DB_CONNECTION
+              value: "mysql"
+            - name: DB_HOST
+              value: "mariadb"
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_DATABASE
+              value: "vast_pool"
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: vast-secrets
+                  key: db-username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vast-secrets
+                  key: db-password
+          envFrom:
+            - configMapRef:
+                name: vast-chia-config
+          volumeMounts:
+            - name: chia-ca
+              mountPath: /etc/chia/ssl/ca
+              readOnly: true
+            - name: chia-certificates
+              mountPath: /etc/chia/ssl/certificates
+              readOnly: true
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20
+      volumes:
+        - name: chia-ca
+          secret:
+            secretName: chia-ca-secret
+        - name: chia-certificates
+          secret:
+            secretName: chia-certificates-secret
