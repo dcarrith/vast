@@ -1,0 +1,89 @@
+{
+    "name": "Nomad Standard",
+    "generated_at": "2026-03-09T23:45:00Z",
+    "region": "us-east-1",
+    "environment": "standard",
+    "pricing_source": "AWS Price List API (Estimated)",
+    "cluster_name": "vast-nomad-standard",
+    "total_monthly_estimate": 36.78,
+    "total_annual_estimate": 441.36,
+    "currency": "USD",
+    "configuration": {
+        "instance_type": "t4g.micro",
+        "vcpu_per_node": 2,
+        "memory_per_node_gib": 1,
+        "node_desired": 6,
+        "node_min": 6,
+        "node_max": 10,
+        "disk_size_gb": 20,
+        "disk_type": "gp3",
+        "capacity_type": "ON_DEMAND",
+        "availability_zones": 3,
+        "vpc_cidr": "10.4.0.0/16",
+        "domain": "vast.farm"
+    },
+    "services": [
+        {
+            "name": "Nomad Servers",
+            "category": "Compute",
+            "icon": "server",
+            "unit_price": 0.0084,
+            "unit": "per hour",
+            "quantity": 3,
+            "quantity_label": "3× t4g.micro",
+            "monthly_cost": 18.39,
+            "percentage": 50.0,
+            "description": "Nomad Server Nodes"
+        },
+        {
+            "name": "Nomad Clients",
+            "category": "Compute",
+            "icon": "server",
+            "unit_price": 0.0084,
+            "unit": "per hour",
+            "quantity": 3,
+            "quantity_label": "3× t4g.micro",
+            "monthly_cost": 18.39,
+            "percentage": 50.0,
+            "description": "Nomad Worker Nodes"
+        }
+    ],
+    "categories": [
+        {
+            "name": "Compute",
+            "monthly_cost": 36.78,
+            "percentage": 100.0,
+            "color": "#f59e0b"
+        }
+    ],
+    "optimizations": [
+        {
+            "title": "Use Spot Instances for Clients",
+            "potential_savings_pct": 60,
+            "potential_savings_monthly": 11.03,
+            "description": "Run the client nodes on Spot to save ~60%.",
+            "risk": "medium",
+            "effort": "low"
+        },
+        {
+            "title": "EC2 Savings Plans (1-Year)",
+            "potential_savings_pct": 25,
+            "potential_savings_monthly": 4.59,
+            "description": "Commit to 1-year Compute Savings Plan for servers.",
+            "risk": "low",
+            "effort": "low"
+        }
+    ],
+    "scaling_scenarios": [
+        {
+            "label": "Standard (3 servers, 3 clients)",
+            "monthly_cost": 36.78,
+            "nodes": 6
+        },
+        {
+            "label": "5 Clients",
+            "monthly_cost": 49.04,
+            "nodes": 8
+        }
+    ]
+}

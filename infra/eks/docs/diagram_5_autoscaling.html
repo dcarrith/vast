@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>5 — Autoscaling & Karpenter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 20px;
+        }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #58a6ff, #bc8cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .page-subtitle {
+            font-size: 13px;
+            color: #8b949e;
+            margin-bottom: 24px;
+        }
+
+        .diagram-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .mermaid {
+            width: 100%;
+        }
+
+        .legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #8b949e;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page-title">5 — Autoscaling & Karpenter</div>
+    <div class="page-subtitle">Node-level Karpenter scaling with spot interruption handling</div>
+    <div class="diagram-container">
+        <pre class="mermaid">
+flowchart TB
+    subgraph KARP["⚡ Karpenter Controller"]
+        CTL["Controller in kube-system"]
+        subgraph PROV["Node Provisioning"]
+            FLEET["EC2 Fleet API"]
+            LAUNCH["Launch Template · AL2023 x86_64 · IMDSv2"]
+            FLEET --> LAUNCH
+        end
+        subgraph IAM["Pod Identity"]
+            ROLE["Karpenter IAM Role"]
+            PERMS["ec2:CreateFleet · RunInstances · TerminateInstances · CreateTags · iam:PassRole · sqs:ReceiveMessage · sqs:DeleteMessage · eks:DescribeCluster · ssm:GetParameter"]
+            ROLE --> PERMS
+        end
+    end
+
+    subgraph INTERRUPT["🔔 Spot Interruption"]
+        SQS["SQS · vast-farm-prod-karpenter"]
+        subgraph EB["EventBridge Rules"]
+            E1["Spot Interruption Warning"]
+            E2["Rebalance Recommendation"]
+            E3["Instance State Change"]
+            E4["EC2 Health Event"]
+        end
+        E1 & E2 & E3 & E4 --> SQS
+        SQS --> CTL
+    end
+
+    subgraph HPA["📈 Pod Autoscaler"]
+        H["HPA vast-web"]
+        CPU["CPU Target 60%"]
+        PODS["4-10 Replicas"]
+        H --> CPU --> PODS
+    end
+
+    subgraph FLOW["🔄 Scaling Flow"]
+        DEMAND["Pending Pods"]
+        SCHED["Scheduler Cannot Place"]
+        PROV_NODE["Karpenter Provisions Node"]
+        DRAIN["Graceful Node Drain"]
+        DEMAND --> SCHED --> PROV_NODE
+        SQS -.->|Interruption| DRAIN
+    end
+
+    CTL --> FLEET
+    CTL --> ROLE
+
+    classDef karp fill:#c62828,stroke:#8e0000,color:#fff,stroke-width:2px
+    classDef sqs fill:#ff6f00,stroke:#e65100,color:#fff
+    classDef eb fill:#1a73e8,stroke:#0d47a1,color:#fff
+    classDef hpa fill:#2e7d32,stroke:#1b5e20,color:#fff
+    classDef flow fill:#5c6bc0,stroke:#3949ab,color:#fff
+
+    class KARP,CTL karp
+    class SQS sqs
+    class EB,E1,E2,E3,E4 eb
+    class HPA,H,CPU,PODS hpa
+    class FLOW flow
+    </pre>
+    </div>
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background:#c62828"></div>Karpenter
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#ff6f00"></div>SQS Queue
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#1a73e8"></div>EventBridge
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#2e7d32"></div>HPA
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#5c6bc0"></div>Scaling Flow
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({ startOnLoad: true, theme: 'dark', flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' }, securityLevel: 'loose' });</script>
+</body>
+
+</html>

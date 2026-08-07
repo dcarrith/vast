@@ -1,0 +1,31 @@
+# -----------------------------------------------------------------------------
+# Example terraform.tfvars — Cost-Optimized Chia Pool
+# Copy to terraform.tfvars and customize:
+#   cp terraform.tfvars.example terraform.tfvars
+# -----------------------------------------------------------------------------
+
+# General
+region      = "us-east-1"
+environment = "prod"
+
+# Networking (2 AZs is minimum for EKS, saves on NAT/subnets)
+availability_zone_count = 2
+
+# EKS — Graviton nodes (ARM64)
+# t4g.medium: 2 vCPU, 4 GiB, $0.0336/hr (65% cheaper than m6i.large)
+# t4g.large:  2 vCPU, 8 GiB, $0.0672/hr (if you need more memory)
+node_instance_types = ["t4g.medium"]
+node_desired_size   = 2
+node_min_size       = 1
+node_max_size       = 4
+node_disk_size      = 20
+
+# Log retention (7 days saves ~$1.50/mo vs 90 days)
+log_retention_days = 7
+
+# DNS (uncomment and set your domain names)
+# domain_names = ["vastpool.io"]
+
+# Supabase (free tier PostgreSQL for the pool dashboard user DB)
+# Get your connection string from: https://supabase.com/dashboard/project/YOUR_PROJECT/settings/database
+# supabase_db_url = "postgresql://postgres:YOUR_PASSWORD@db.YOUR_PROJECT.supabase.co:5432/postgres"

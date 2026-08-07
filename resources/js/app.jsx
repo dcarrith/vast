@@ -19,7 +19,7 @@ createInertiaApp({
         const root = createRoot(el);
 
         root.render(
-            <ThemeProvider>
+            <ThemeProvider initialTheme={props.initialPage?.props?.farmer_theme}>
                 <App {...props} />
             </ThemeProvider>
         );

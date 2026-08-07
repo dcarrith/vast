@@ -1,0 +1,7 @@
+{
+  "scanner": "nuclei",
+  "version": "[[34mINF[0m] Nuclei Engine Version: v3.7.1",
+  "timestamp": "2026-03-20T20:50:12Z",
+  "targets_scanned": 6,
+  "total_findings": 14
+}

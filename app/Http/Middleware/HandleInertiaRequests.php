@@ -34,6 +34,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'farmer_theme' => fn() => $request->user()?->theme ?? 'matrix', // @phpstan-ignore nullsafe.neverNull
         ];
     }
 }

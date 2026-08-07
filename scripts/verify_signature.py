@@ -1,6 +1,6 @@
 import sys
 import argparse
-from blspy import AugSchemeMPL, G1Element, G2Element
+from chia_rs import AugSchemeMPL, G1Element, G2Element
 
 def verify(pk_hex: str, msg_hex: str, sig_hex: str) -> bool:
     try:

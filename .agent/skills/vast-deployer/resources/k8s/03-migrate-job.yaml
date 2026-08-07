@@ -1,0 +1,43 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vast-migrate
+  namespace: vast
+  labels:
+    app: vast
+    tier: maintenance
+spec:
+  ttlSecondsAfterFinished: 60
+  template:
+    metadata:
+      labels:
+        app: vast
+        tier: maintenance
+    spec:
+      containers:
+        - name: vast-migrate
+          image: vast-pool:latest
+          imagePullPolicy: IfNotPresent
+          command: ["php", "artisan", "migrate", "--force"]
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: DB_CONNECTION
+              value: "mysql"
+            - name: DB_HOST
+              value: "mariadb"
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_DATABASE
+              value: "vast_pool"
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: vast-secrets
+                  key: db-username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: vast-secrets
+                  key: db-password
+      restartPolicy: OnFailure

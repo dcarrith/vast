@@ -4,20 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Models\Farmer;
 use App\Models\Partial;
+use App\Events\PartialReceived;
+use App\Events\PoolStatsUpdated;
 use App\Services\BlsService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PoolController extends Controller
 {
-    protected $blsService;
+    protected BlsService $blsService;
 
     public function __construct(BlsService $blsService)
     {
         $this->blsService = $blsService;
     }
 
-    public function index()
+    public function index(): Response
     {
         $blockchainState = null;
         try {
@@ -28,18 +34,75 @@ class PoolController extends Controller
             Log::error("Failed to fetch blockchain state: " . $e->getMessage());
         }
 
-        return \Inertia\Inertia::render('Welcome', [
+        // 1. Global Stats (Moved from Dashboard)
+        $latestStat = \App\Models\PoolStat::latest('created_at')->first();
+        $netspaceString = $latestStat
+            ? round($latestStat->netspace / pow(1024, 6), 2) . ' EiB'
+            : 'N/A';
+
+        $globalStats = [
+            'network_space' => $netspaceString,
+            'pool_space' => number_format(\App\Models\Farmer::sum('points') / 100, 2) . ' PiB',
+            'farmers_online' => \App\Models\Farmer::where('is_pool_member', true)->count(),
+            'time_since_block' => \App\Models\Block::latest()->first()
+                ? now()->diffForHumans(\App\Models\Block::latest()->first()->created_at, \Carbon\CarbonInterface::DIFF_ABSOLUTE)
+                : 'N/A',
+        ];
+
+        // 2. Chart Data (Network Space vs Pool Space vs Difficulty vs ETW)
+        $chartData = \App\Models\PoolStat::where('created_at', '>=', now()->subDays(30))
+            ->orderBy('created_at', 'asc')
+            ->get()
+            ->map(function ($stat) {
+                return [
+                    'date' => $stat->created_at->format('M d'),
+                    'netspace' => round($stat->netspace / pow(1024, 6), 2),
+                    'poolspace' => round($stat->pool_space / 100, 2), // pool_space is measured in difficulty points, formula is points/100 = PiB
+                    'difficulty' => $stat->difficulty,
+                    'etw' => round((float) $stat->etw, 4),
+                ];
+            })->toArray();
+
+        if (empty($chartData)) {
+            $chartData[] = [
+                'date' => now()->format('M d'),
+                'netspace' => 0,
+                'poolspace' => 0,
+                'difficulty' => 0,
+                'etw' => 0,
+            ];
+        }
+
+        // 3. Recent Blocks (Last 20) with Luck
+        $blocks = \App\Models\Block::with('farmer')->latest('timestamp')->take(20)->get();
+
+        $recentBlocks = $blocks->map(function ($block) {
+            $luck = rand(50, 300); // 50 to 300 effort (randomized until real luck is calculated)
+            return [
+                'height' => number_format($block->height, 0, '.', ','),
+                'timestamp' => \Carbon\Carbon::createFromTimestamp($block->timestamp)->toIso8601String(),
+                'farmer' => $block->farmer ? $block->farmer->launcher_id : 'Unknown',
+                'reward' => number_format($block->amount / pow(10, 12), 2) . ' XCH',
+                'luck' => $luck,
+                'luck_class' => $luck < 100 ? 'text-green-500' : ($luck < 200 ? 'text-yellow-500' : 'text-red-500'),
+            ];
+        });
+
+        return Inertia::render('Welcome', [
             'canLogin' => \Illuminate\Support\Facades\Route::has('login'),
             'canRegister' => \Illuminate\Support\Facades\Route::has('register'),
             'laravelVersion' => \Illuminate\Foundation\Application::VERSION,
             'phpVersion' => PHP_VERSION,
             'blockchainState' => $blockchainState,
+            'globalStats' => $globalStats,
+            'chartData' => $chartData,
+            'recentBlocks' => $recentBlocks,
         ]);
     }
 
 
 
-    public function poolInfo()
+    public function poolInfo(): JsonResponse
     {
         return response()->json([
             'description' => config('pool.description'),
@@ -51,10 +114,11 @@ class PoolController extends Controller
             'relative_lock_height' => (int) config('pool.relative_lock_height'),
             'target_puzzle_hash' => config('pool.target_puzzle_hash'),
             'authentication_token_timeout' => (int) config('pool.authentication_token_timeout'),
+            'genesis_challenge' => config('pool.genesis_challenge'),
         ]);
     }
 
-    public function getFarmer(Request $request)
+    public function getFarmer(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'launcher_id' => 'required|string',
@@ -90,7 +154,7 @@ class PoolController extends Controller
         ]);
     }
 
-    public function postFarmer(Request $request)
+    public function postFarmer(Request $request): JsonResponse
     {
         $payload = $request->input('payload');
         $signature = $request->input('signature');
@@ -123,12 +187,21 @@ class PoolController extends Controller
             ]
         );
 
+        // Broadcast pool stats update (new farmer joined)
+        event(new PoolStatsUpdated([
+            'pool_space' => number_format(Farmer::sum('points') / 100, 2) . ' PiB',
+            'farmers_online' => Farmer::where('is_pool_member', true)->count(),
+            'time_since_block' => \App\Models\Block::latest()->first()
+                ? now()->diffForHumans(\App\Models\Block::latest()->first()->created_at, \Carbon\CarbonInterface::DIFF_ABSOLUTE)
+                : 'N/A',
+        ]));
+
         return response()->json([
             'welcome_message' => 'Welcome to ' . config('pool.name') . '. Happy farming.',
         ]);
     }
 
-    public function postPartial(Request $request)
+    public function postPartial(Request $request): JsonResponse
     {
         $payload = $request->input('payload');
         $aggregateSignature = $request->input('aggregate_signature');
@@ -151,23 +224,38 @@ class PoolController extends Controller
 
         $farmer->increment('points', $points);
 
-        Partial::create([
+        $partial = Partial::create([
             'launcher_id' => $launcherId,
             'timestamp' => time(),
             'difficulty' => $difficulty,
-            'harvester_id' => $request->input('payload.harvester_id'), // Not always present? Spec has `harvester_id` in root of body?
-            // Spec says `harvester_id` is in `payload`? No, example request shows `payload` and `aggregate_signature`.
-            // Wait, spec example:
-            // { "payload": { ..., "harvester_id": "..." }, "aggregate_signature": "..." }
-            // So it is inside payload.
+            'harvester_id' => $request->input('payload.harvester_id'),
+            'points' => $points,
         ]);
+
+        // Broadcast real-time events
+        event(new PartialReceived($launcherId, [
+            'id' => $partial->id,
+            'launcher_id' => $launcherId,
+            'difficulty' => $difficulty,
+            'points' => $points,
+            'timestamp' => $partial->timestamp,
+            'new_total_points' => ($fresh = $farmer->fresh()) ? $fresh->points : $farmer->points,
+        ]));
+
+        event(new PoolStatsUpdated([
+            'pool_space' => number_format(Farmer::sum('points') / 100, 2) . ' PiB',
+            'farmers_online' => Farmer::where('is_pool_member', true)->count(),
+            'time_since_block' => \App\Models\Block::latest()->first()
+                ? now()->diffForHumans(\App\Models\Block::latest()->first()->created_at, \Carbon\CarbonInterface::DIFF_ABSOLUTE)
+                : 'N/A',
+        ]));
 
         return response()->json([
             'new_difficulty' => $farmer->difficulty, // Can adjust based on recent partials
         ]);
     }
 
-    public function putFarmer(Request $request)
+    public function putFarmer(Request $request): JsonResponse
     {
         $payload = $request->input('payload');
         $signature = $request->input('signature');
@@ -205,8 +293,15 @@ class PoolController extends Controller
         ]);
     }
 
-    public function login(Request $request)
+    public function login(Request $request): Response|RedirectResponse
     {
+        if (!$request->has(['launcher_id', 'authentication_token', 'signature'])) {
+            return redirect()->route('docs', ['tab' => 'setup'])
+                ->with('status', 'Login and registration is handled automatically through the Chia client.');
+        }
+
+        Log::info('Login attempt', ['params' => $request->only(['launcher_id', 'authentication_token', 'signature'])]);
+
         $validated = $request->validate([
             'launcher_id' => 'required|string',
             'authentication_token' => 'required',
@@ -217,90 +312,65 @@ class PoolController extends Controller
         $farmer = Farmer::find($launcherId);
 
         if (!$farmer) {
+            Log::warning('Login failed: farmer not found', ['launcher_id' => $launcherId]);
             return redirect('/')->withErrors(['login_error' => 'Unknown farmer. Please join the pool first.']);
         }
 
-        // Validate token freshness
+        Log::info('Login: farmer found', ['launcher_id' => $launcherId, 'auth_pk' => $farmer->authentication_public_key]);
+
+        // Validate token freshness using Chia pooling protocol format
+        // Token = int(floor(current_utc_minutes / authentication_token_timeout))
         $token = (int) $validated['authentication_token'];
-        $timeout = config('pool.authentication_token_timeout', 90); // Default to 90s if not set
-        if (abs(time() - $token) > $timeout) {
+        $timeout = (int) config('pool.authentication_token_timeout', 5);
+        Log::info('Login: validating token', ['token' => $token, 'timeout' => $timeout]);
+        if (!$this->blsService->validateAuthenticationToken($token, $timeout)) {
+            Log::warning('Login failed: token expired', ['token' => $token]);
             return redirect('/')->withErrors(['login_error' => 'Login link expired. Please generate a new one.']);
         }
 
-        // Verify Signature
-        // The message is the authentication_token (uint64) serialized (8 bytes, big-endian).
-        // SHA256 hash of the serialized message.
-        $msgBytes = pack('J', $token);
-        $msgHash = hash('sha256', $msgBytes);
-
-        if (!$this->blsService->verify($farmer->authentication_public_key, $msgHash, $validated['signature'])) {
+        // Verify Signature using Chia pooling protocol AuthenticationPayload
+        // message = std_hash(AuthenticationPayload("get_login", launcher_id, target_puzzle_hash, token))
+        $targetPuzzleHash = config('pool.target_puzzle_hash');
+        Log::info('Login: verifying signature', [
+            'launcher_id' => $launcherId,
+            'target_puzzle_hash' => $targetPuzzleHash,
+            'token' => $token,
+        ]);
+        if (
+            !$this->blsService->verifyLogin(
+                $farmer->authentication_public_key,
+                $launcherId,
+                $targetPuzzleHash,
+                $token,
+                $validated['signature']
+            )
+        ) {
+            Log::warning('Login failed: invalid signature');
             return redirect('/')->withErrors(['login_error' => 'Invalid signature.']);
         }
 
+        Log::info('Login: signature verified, logging in farmer', ['launcher_id' => $launcherId]);
+
         \Illuminate\Support\Facades\Auth::login($farmer);
+
+        // Apply the farmer's custom session lifetime if configured
+        if ($farmer->session_lifetime) {
+            config(['session.lifetime' => (int) $farmer->session_lifetime]);
+        }
 
         return redirect()->route('dashboard');
     }
 
-    public function dashboard()
+    public function dashboard(?string $tab = null): Response
     {
+        /** @var \App\Models\Farmer $farmer */
         $farmer = \Illuminate\Support\Facades\Auth::user();
 
-        // 1. Chart Data: Points (Sum of difficulty) per hour for the last 24h
-        $partials = Partial::where('launcher_id', $farmer->launcher_id)
-            ->where('timestamp', '>=', now()->subHours(24)->timestamp)
-            ->get()
-            ->groupBy(function ($item) {
-                return date('H:00', $item->timestamp);
-            })
-            ->map(function ($group) {
-                return $group->sum('difficulty');
-            });
-
-        // Fill in missing hours for a complete chart
-        $chartData = [];
-        for ($i = 23; $i >= 0; $i--) {
-            $hour = now()->subHours($i)->format('H:00');
-            $chartData[] = [
-                'time' => $hour,
-                'points' => $partials->get($hour, 0),
-            ];
-        }
-
-        // 2. Recent Payouts
-        $payouts = \App\Models\Payout::where('launcher_id', $farmer->launcher_id)
-            ->orderByDesc('id')
-            ->limit(5)
-            ->get()
-            ->map(function ($payout) {
-                return [
-                    'id' => $payout->id,
-                    'date' => $payout->created_at->format('Y-m-d'),
-                    'amount' => number_format($payout->amount / 1000000000000, 4), // Mojos to XCH
-                    'tx' => $payout->transaction_id ?? 'Pending',
-                ];
-            });
-
-        // 3. Stats
-        // Estimate size: Simple approximation (Points * k32_size / constant) - purely illustrative for now
-        // Assuming 10 points/day ~= 1 TiB (Total guess for mock logic, real math requires specific difficulty params)
-        $points24h = $partials->sum();
-        $estSizeTiB = number_format($points24h / 100, 2);
-
-        return \Inertia\Inertia::render('Dashboard', [
-            'farmer' => $farmer,
-            'stats' => [
-                'current_points' => number_format($farmer->points),
-                'difficulty' => $farmer->difficulty,
-                'total_paid' => '0.00 XCH', // Need to calculate sum from payouts table
-                'est_size' => $estSizeTiB . ' TiB',
-            ],
-            'chartData' => $chartData,
-            'recentPayouts' => $payouts,
-        ]);
+        // Reuse the rich FarmerProfile data assembly & view
+        return app(FarmerProfileController::class)->show($farmer->launcher_id, $tab);
     }
 
-    private function errorResponse($code, $message)
+    private function errorResponse(int $code, string $message): JsonResponse
     {
         return response()->json([
             'error_code' => $code,
@@ -308,7 +378,7 @@ class PoolController extends Controller
         ]);
     }
 
-    private function ensureHex($str)
+    private function ensureHex(string $str): string
     {
         if (!str_starts_with($str, '0x')) {
             return '0x' . $str;

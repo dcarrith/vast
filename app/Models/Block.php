@@ -5,8 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/** @use HasFactory<\Database\Factories\BlockFactory> */
 class Block extends Model
 {
+    /** @use HasFactory<\Database\Factories\BlockFactory> */
     use HasFactory;
 
     protected $fillable = [
@@ -22,4 +24,9 @@ class Block extends Model
     protected $casts = [
         'confirmed' => 'boolean',
     ];
+
+    public function farmer()
+    {
+        return $this->belongsTo(Farmer::class, 'farmer_puzzle_hash', 'p2_singleton_puzzle_hash');
+    }
 }

@@ -1,0 +1,302 @@
+{
+  "metadata": {
+    "scanner": "nuclei",
+    "timestamp": "2026-03-20T20:51:17.104832+00:00",
+    "total_findings": 0
+  },
+  "summary": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 2,
+    "info": 12,
+    "unknown": 0
+  },
+  "total": 14,
+  "targets": [
+    {
+      "host": "mcpch.ai",
+      "total": 5,
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 2,
+      "info": 3
+    },
+    {
+      "host": "vast-web.vast.svc.cluster.local",
+      "total": 5,
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "info": 5
+    },
+    {
+      "host": "vast.farm",
+      "total": 3,
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "info": 3
+    },
+    {
+      "host": "ingress-nginx-controller.ingress-nginx.svc.cluster.local",
+      "total": 1,
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "info": 1
+    }
+  ],
+  "findings": [
+    {
+      "template_id": "shellscripts",
+      "name": "Public shellscripts",
+      "severity": "low",
+      "matched_at": "https://mcpch.ai/install.sh",
+      "host": "mcpch.ai",
+      "description": "This template checks exposure of bash scripts.",
+      "tags": [
+        "bash",
+        "exposure",
+        "files",
+        "vuln"
+      ],
+      "matcher_name": "",
+      "curl_command": "curl -X 'GET' -d '' -H 'Accept: */*' -H 'Accept-Language: en' -H 'User-Agent: Mozilla/5.0 (Ubuntu; Linux i686) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36' 'https://mcpch.ai/install.sh'",
+      "extracted": []
+    },
+    {
+      "template_id": "python-requirements-disclosure",
+      "name": "Python Requirements File Disclosure",
+      "severity": "low",
+      "matched_at": "https://mcpch.ai/requirements.txt",
+      "host": "mcpch.ai",
+      "description": "Detected Python requirements.txt file. This file contains Python package dependencies and versions that could reveal technology stack, vulnerable package versions, and internal dependencies.\n",
+      "tags": [
+        "exposure",
+        "python",
+        "config",
+        "misconfig"
+      ],
+      "matcher_name": "",
+      "curl_command": "curl -X 'GET' -d '' -H 'Accept: */*' -H 'Accept-Language: en' -H 'User-Agent: Mozilla/5.0 (Knoppix; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36' 'https://mcpch.ai/requirements.txt'",
+      "extracted": []
+    },
+    {
+      "template_id": "cookies-without-httponly",
+      "name": "Cookies without HttpOnly attribute - Detect",
+      "severity": "info",
+      "matched_at": "vast-web.vast.svc.cluster.local",
+      "host": "vast-web.vast.svc.cluster.local",
+      "description": "Checks whether cookies in the HTTP response contain the HttpOnly attribute. If the HttpOnly flag is set, it means that the cookie is HTTP-only\n",
+      "tags": [
+        "misconfig",
+        "http",
+        "cookie",
+        "generic",
+        "vuln"
+      ],
+      "matcher_name": "",
+      "curl_command": "",
+      "extracted": [
+        "XSRF-TOKEN"
+      ]
+    },
+    {
+      "template_id": "waf-detect",
+      "name": "WAF Detection",
+      "severity": "info",
+      "matched_at": "http://ingress-nginx-controller.ingress-nginx.svc.cluster.local",
+      "host": "ingress-nginx-controller.ingress-nginx.svc.cluster.local",
+      "description": "A web application firewall was detected.",
+      "tags": [
+        "waf",
+        "tech",
+        "misc",
+        "discovery"
+      ],
+      "matcher_name": "nginxgeneric",
+      "curl_command": "curl -X 'POST' -d '_=<script>alert(1)</script>' -H 'Content-Type: application/x-www-form-urlencoded' -H 'Host: ingress-nginx-controller.ingress-nginx.svc.cluster.local' -H 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:93.0) Gecko/20100101 Firefox/93.0' 'http://ingress-nginx-controller.in",
+      "extracted": []
+    },
+    {
+      "template_id": "waf-detect",
+      "name": "WAF Detection",
+      "severity": "info",
+      "matched_at": "https://vast.farm",
+      "host": "vast.farm",
+      "description": "A web application firewall was detected.",
+      "tags": [
+        "waf",
+        "tech",
+        "misc",
+        "discovery"
+      ],
+      "matcher_name": "nginxgeneric",
+      "curl_command": "curl -X 'POST' -d '_=<script>alert(1)</script>' -H 'Content-Type: application/x-www-form-urlencoded' -H 'Host: vast.farm' -H 'User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6,2 Safari/605.1.15' 'https://vast.farm'",
+      "extracted": []
+    },
+    {
+      "template_id": "waf-detect",
+      "name": "WAF Detection",
+      "severity": "info",
+      "matched_at": "https://mcpch.ai",
+      "host": "mcpch.ai",
+      "description": "A web application firewall was detected.",
+      "tags": [
+        "waf",
+        "tech",
+        "misc",
+        "discovery"
+      ],
+      "matcher_name": "varnish",
+      "curl_command": "curl -X 'POST' -d '_=<script>alert(1)</script>' -H 'Content-Type: application/x-www-form-urlencoded' -H 'Host: mcpch.ai' -H 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:94.0) Gecko/20100101 Firefox/94.0' 'https://mcpch.ai'",
+      "extracted": []
+    },
+    {
+      "template_id": "waf-detect",
+      "name": "WAF Detection",
+      "severity": "info",
+      "matched_at": "http://vast-web.vast.svc.cluster.local",
+      "host": "vast-web.vast.svc.cluster.local",
+      "description": "A web application firewall was detected.",
+      "tags": [
+        "waf",
+        "tech",
+        "misc",
+        "discovery"
+      ],
+      "matcher_name": "varnish",
+      "curl_command": "curl -X 'POST' -d '_=<script>alert(1)</script>' -H 'Content-Type: application/x-www-form-urlencoded' -H 'Host: vast-web.vast.svc.cluster.local' -H 'User-Agent: Mozilla/5.0 (ZZ; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' 'http://vast-web.vast.svc.cluster.loca",
+      "extracted": []
+    },
+    {
+      "template_id": "waf-detect",
+      "name": "WAF Detection",
+      "severity": "info",
+      "matched_at": "http://vast-web.vast.svc.cluster.local",
+      "host": "vast-web.vast.svc.cluster.local",
+      "description": "A web application firewall was detected.",
+      "tags": [
+        "waf",
+        "tech",
+        "misc",
+        "discovery"
+      ],
+      "matcher_name": "apachegeneric",
+      "curl_command": "curl -X 'POST' -d '_=<script>alert(1)</script>' -H 'Content-Type: application/x-www-form-urlencoded' -H 'Host: vast-web.vast.svc.cluster.local' -H 'User-Agent: Mozilla/5.0 (ZZ; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' 'http://vast-web.vast.svc.cluster.loca",
+      "extracted": []
+    },
+    {
+      "template_id": "waf-detect",
+      "name": "WAF Detection",
+      "severity": "info",
+      "matched_at": "http://vast-web.vast.svc.cluster.local",
+      "host": "vast-web.vast.svc.cluster.local",
+      "description": "A web application firewall was detected.",
+      "tags": [
+        "waf",
+        "tech",
+        "misc",
+        "discovery"
+      ],
+      "matcher_name": "alertlogic",
+      "curl_command": "curl -X 'POST' -d '_=<script>alert(1)</script>' -H 'Content-Type: application/x-www-form-urlencoded' -H 'Host: vast-web.vast.svc.cluster.local' -H 'User-Agent: Mozilla/5.0 (ZZ; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' 'http://vast-web.vast.svc.cluster.loca",
+      "extracted": []
+    },
+    {
+      "template_id": "waf-detect",
+      "name": "WAF Detection",
+      "severity": "info",
+      "matched_at": "http://vast-web.vast.svc.cluster.local",
+      "host": "vast-web.vast.svc.cluster.local",
+      "description": "A web application firewall was detected.",
+      "tags": [
+        "waf",
+        "tech",
+        "misc",
+        "discovery"
+      ],
+      "matcher_name": "nginxgeneric",
+      "curl_command": "curl -X 'POST' -d '_=<script>alert(1)</script>' -H 'Content-Type: application/x-www-form-urlencoded' -H 'Host: vast-web.vast.svc.cluster.local' -H 'User-Agent: Mozilla/5.0 (ZZ; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' 'http://vast-web.vast.svc.cluster.loca",
+      "extracted": []
+    },
+    {
+      "template_id": "tls-version",
+      "name": "TLS Version - Detect",
+      "severity": "info",
+      "matched_at": "vast.farm:443",
+      "host": "vast.farm",
+      "description": "TLS version detection is a security process used to determine the version of the Transport Layer Security (TLS) protocol used by a computer or server.\nIt is important to detect the TLS version in orde",
+      "tags": [
+        "ssl",
+        "tls",
+        "discovery"
+      ],
+      "matcher_name": "",
+      "curl_command": "",
+      "extracted": [
+        "tls12"
+      ]
+    },
+    {
+      "template_id": "tls-version",
+      "name": "TLS Version - Detect",
+      "severity": "info",
+      "matched_at": "vast.farm:443",
+      "host": "vast.farm",
+      "description": "TLS version detection is a security process used to determine the version of the Transport Layer Security (TLS) protocol used by a computer or server.\nIt is important to detect the TLS version in orde",
+      "tags": [
+        "ssl",
+        "tls",
+        "discovery"
+      ],
+      "matcher_name": "",
+      "curl_command": "",
+      "extracted": [
+        "tls13"
+      ]
+    },
+    {
+      "template_id": "tls-version",
+      "name": "TLS Version - Detect",
+      "severity": "info",
+      "matched_at": "mcpch.ai:443",
+      "host": "mcpch.ai",
+      "description": "TLS version detection is a security process used to determine the version of the Transport Layer Security (TLS) protocol used by a computer or server.\nIt is important to detect the TLS version in orde",
+      "tags": [
+        "ssl",
+        "tls",
+        "discovery"
+      ],
+      "matcher_name": "",
+      "curl_command": "",
+      "extracted": [
+        "tls12"
+      ]
+    },
+    {
+      "template_id": "tls-version",
+      "name": "TLS Version - Detect",
+      "severity": "info",
+      "matched_at": "mcpch.ai:443",
+      "host": "mcpch.ai",
+      "description": "TLS version detection is a security process used to determine the version of the Transport Layer Security (TLS) protocol used by a computer or server.\nIt is important to detect the TLS version in orde",
+      "tags": [
+        "ssl",
+        "tls",
+        "discovery"
+      ],
+      "matcher_name": "",
+      "curl_command": "",
+      "extracted": [
+        "tls13"
+      ]
+    }
+  ],
+  "generated_at": "2026-03-20 20:51:17 UTC"
+}

@@ -1,0 +1,27 @@
+# =============================================================================
+# Terrascan Configuration
+# Run: terrascan scan -t aws
+# =============================================================================
+
+[terrascan]
+
+# Policy type: scan for AWS security best practices
+policy-type = ["aws"]
+
+# Scan all terraform files recursively
+iac-type = "terraform"
+
+# Severity threshold: will fail on medium or higher findings
+severity = "medium"
+
+# Output format
+output = "human"
+
+# Skip rules (uncomment to exclude specific rules if needed)
+# skip-rules = [
+#   "AC_AWS_0001",  # Example: Skip a specific rule ID
+# ]
+
+# Notification webhook (optional, for CI/CD integration)
+# notification-webhook-url = ""
+# notification-webhook-token = ""

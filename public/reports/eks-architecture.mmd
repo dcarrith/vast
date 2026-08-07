@@ -1,0 +1,45 @@
+graph TD
+    subgraph AWS["AWS Cloud"]
+        ALB["Application Load Balancer (ALB Ingress Controller)"]
+        
+        subgraph EKS["Amazon EKS Cluster"]
+            subgraph ControlPlane["EKS Control Plane"]
+                API["API Server"]
+                ETCD["etcd"]
+            end
+            
+            subgraph NodeGroup["Managed Node Group (ASG / Karpenter)"]
+                subgraph Nodes["Worker Nodes"]
+                    subgraph Pods["Web3 Workloads"]
+                        W1["Web3 Sites (Deployments)"]
+                        W2["Chia Node (StatefulSet)"]
+                        W3["Datalayer Node (StatefulSet)"]
+                        W4["Dig Network Node (Deployment)"]
+                    end
+                end
+            end
+        end
+        
+        EFS["EFS (CSI Driver)"]
+        RDS["Amazon RDS (PostgreSQL)"]
+    end
+
+    Users(("Users")) --> ALB
+    ALB --> Nodes
+    ControlPlane --- NodeGroup
+    Pods --> EFS
+    Pods --> RDS
+
+    classDef aws fill:#FF9900,stroke:#232F3E,stroke-width:2px,color:white;
+    classDef eks fill:#D13212,stroke:#232F3E,stroke-width:2px,color:white;
+    classDef compute fill:#E7157B,stroke:#232F3E,stroke-width:2px,color:white;
+    classDef storage fill:#3F8624,stroke:#232F3E,stroke-width:2px,color:white;
+    classDef db fill:#336690,stroke:#232F3E,stroke-width:2px,color:white;
+    classDef web3 fill:#27B376,stroke:#232F3E,stroke-width:2px,color:white;
+    
+    class ALB aws;
+    class API,ETCD eks;
+    class NodeGroup,Nodes compute;
+    class EFS storage;
+    class RDS db;
+    class W1,W2,W3,W4 web3;

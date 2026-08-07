@@ -12,6 +12,11 @@
             <directory>tests/Feature</directory>
         </testsuite>
     </testsuites>
+    <coverage>
+        <report>
+            <html outputDirectory="public/coverage"/>
+        </report>
+    </coverage>
     <source>
         <include>
             <directory>app</directory>

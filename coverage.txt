@@ -1,0 +1,104 @@
+
+
+[1;37;40mCode Coverage Report:        [0m
+[1;37;40m  2026-03-05 01:42:15        [0m
+[1;37;40m                             [0m
+[1;37;40m Summary:                    [0m
+[30;43m  Classes: 77.55% (38/49)    [0m
+[30;43m  Methods: 86.44% (153/177)  [0m
+[30;42m  Lines:   94.41% (1876/1987)[0m
+
+App\Console\Commands\BroadcastAdminMetrics
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\Console\Commands\BroadcastPoolStats
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 22/ 22)[0m
+App\Console\Commands\CheckPayoutStatus
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 35/ 35)[0m
+App\Console\Commands\CollectRewards
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 40/ 40)[0m
+App\Console\Commands\CreatePayouts
+  [30;43mMethods:  83.33% ( 5/ 6)[0m   [30;42mLines:  92.50% ( 74/ 80)[0m
+App\Console\Commands\GenerateLoginLink
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 37/ 37)[0m
+App\Events\AdminMetricsUpdated
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Events\FarmerStatsUpdated
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Events\LeaderboardUpdated
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Events\NewBlockFound
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Events\PartialReceived
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Events\PayoutProcessed
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Events\PoolStatsUpdated
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Http\Controllers\AdminController
+  [30;43mMethods:  68.18% (15/22)[0m   [30;43mLines:  85.19% (368/432)[0m
+App\Http\Controllers\Auth\AuthenticatedSessionController
+  [30;43mMethods:  66.67% ( 2/ 3)[0m   [30;43mLines:  63.64% (  7/ 11)[0m
+App\Http\Controllers\Auth\ConfirmablePasswordController
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 11/ 11)[0m
+App\Http\Controllers\Auth\EmailVerificationNotificationController
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  5/  5)[0m
+App\Http\Controllers\Auth\EmailVerificationPromptController
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Http\Controllers\Auth\NewPasswordController
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 24/ 24)[0m
+App\Http\Controllers\Auth\PasswordController
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  9/  9)[0m
+App\Http\Controllers\Auth\PasswordResetLinkController
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 14/ 14)[0m
+App\Http\Controllers\Auth\RegisteredUserController
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% ( 14/ 14)[0m
+App\Http\Controllers\Auth\VerifyEmailController
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\Http\Controllers\CostReportController
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;42mLines:  95.24% ( 20/ 21)[0m
+App\Http\Controllers\FarmerProfileController
+  [37;41mMethods:   0.00% ( 0/ 1)[0m   [30;42mLines:  97.97% (241/246)[0m
+App\Http\Controllers\LeaderboardController
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 17/ 17)[0m
+App\Http\Controllers\PoolController
+  [30;43mMethods:  63.64% ( 7/11)[0m   [30;42mLines:  97.21% (209/215)[0m
+App\Http\Controllers\ProfileController
+  [30;43mMethods:  77.78% ( 7/ 9)[0m   [30;42mLines:  91.23% (104/114)[0m
+App\Http\Middleware\AdminMiddleware
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Http\Middleware\ApplyFarmerSessionLifetime
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Http\Middleware\HandleInertiaRequests
+  [30;42mMethods: 100.00% ( 2/ 2)[0m   [30;42mLines: 100.00% (  8/  8)[0m
+App\Http\Middleware\SecurityHeaders
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\Http\Requests\Auth\LoginRequest
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% ( 23/ 23)[0m
+App\Http\Requests\ProfileUpdateRequest
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% ( 11/ 11)[0m
+App\Jobs\ProcessPayoutBatch
+  [30;43mMethods:  83.33% ( 5/ 6)[0m   [30;42mLines:  97.78% ( 44/ 45)[0m
+App\Models\Farmer
+  [30;42mMethods: 100.00% ( 5/ 5)[0m   [30;42mLines: 100.00% ( 10/ 10)[0m
+App\Models\Partial
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  1/  1)[0m
+App\Models\Payout
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% (  3/  3)[0m
+App\Models\PayoutBatch
+  [30;42mMethods: 100.00% (10/10)[0m   [30;42mLines: 100.00% ( 30/ 30)[0m
+App\Models\PoolSetting
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  7/  7)[0m
+App\Models\User
+  [30;42mMethods: 100.00% ( 1/ 1)[0m   [30;42mLines: 100.00% (  4/  4)[0m
+App\Providers\AppServiceProvider
+  [30;42mMethods: 100.00% ( 3/ 3)[0m   [30;42mLines: 100.00% ( 30/ 30)[0m
+App\Services\BlsService
+  [30;42mMethods: 100.00% ( 4/ 4)[0m   [30;42mLines: 100.00% ( 52/ 52)[0m
+App\Services\ChiaService
+  [30;42mMethods: 100.00% ( 6/ 6)[0m   [30;42mLines: 100.00% ( 35/ 35)[0m
+App\Services\PayoutService
+  [30;43mMethods:  71.43% ( 5/ 7)[0m   [30;42mLines:  94.87% (148/156)[0m
+App\Services\PoolSettingService
+  [30;42mMethods: 100.00% (13/13)[0m   [30;42mLines: 100.00% ( 60/ 60)[0m
+App\Services\WalletService
+  [30;42mMethods: 100.00% ( 8/ 8)[0m   [30;42mLines: 100.00% ( 91/ 91)[0m

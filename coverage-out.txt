@@ -1,0 +1,568 @@
+PHP Deprecated:  Tests\Unit\SecurityHeadersTest::sendThroughMiddleware(): Implicitly marking parameter $request as nullable is deprecated, the explicit nullable type must be used instead in /Users/dcarrith/Repositories/vast/tests/Unit/SecurityHeadersTest.php on line 12
+
+Deprecated: Tests\Unit\SecurityHeadersTest::sendThroughMiddleware(): Implicitly marking parameter $request as nullable is deprecated, the explicit nullable type must be used instead in /Users/dcarrith/Repositories/vast/tests/Unit/SecurityHeadersTest.php on line 12
+
+   PASS  Tests\Unit\AdminMiddlewareTest
+  ✓ admin user passes through                                            0.30s  
+  ✓ non admin user gets 403                                              0.02s  
+  ✓ unauthenticated user gets 403                                        0.02s  
+  ✓ non admin abort has 403 status                                       0.02s  
+
+   PASS  Tests\Unit\AppServiceProviderTest
+  ✓ chia service is registered as singleton                              0.02s  
+  ✓ queue processing event sets cache                                    0.02s  
+  ✓ queue processed event logs metric                                    0.02s  
+  ✓ queue failed event logs metric with exception                        0.02s  
+
+   PASS  Tests\Unit\ApplyFarmerSessionLifetimeTest
+  ✓ authenticated farmer with custom lifetime overrides config           0.03s  
+  ✓ authenticated farmer without custom lifetime keeps default           0.02s  
+  ✓ unauthenticated request keeps default config                         0.02s  
+  ✓ middleware passes request through                                    0.02s  
+  ✓ each preset value is applied correctly                               0.03s  
+
+   PASS  Tests\Unit\BlockModelTest
+  ✓ block can be created with factory                                    0.03s  
+  ✓ block has correct fillable attributes                                0.02s  
+  ✓ confirmed is cast to boolean                                         0.02s  
+  ✓ unconfirmed state                                                    0.02s  
+  ✓ block stores correct values                                          0.02s  
+  ✓ block mass assignment                                                0.02s  
+
+   PASS  Tests\Unit\BlsServiceTest
+  ✓ verify returns true on successful verification                       0.03s  
+  ✓ verify returns false on invalid signature                            0.02s  
+  ✓ verify returns false on script error                                 0.02s  
+  ✓ verify returns false on exception                                    0.02s  
+  ✓ verify strips 0x prefix                                              0.02s  
+  ✓ verify handles no prefix                                             0.02s  
+  ✓ verify login returns true on success                                 0.02s  
+  ✓ verify login returns false on invalid signature                      0.02s  
+  ✓ verify login returns false on script error                           0.02s  
+  ✓ verify login returns false on exception                              0.02s  
+  ✓ verify login strips 0x prefix                                        0.02s  
+  ✓ validate token accepts current token                                 0.02s  
+  ✓ validate token accepts plus one skew                                 0.02s  
+  ✓ validate token accepts minus one skew                                0.02s  
+  ✓ validate token rejects out of range                                  0.02s  
+
+   PASS  Tests\Unit\ChiaServiceTest
+  ✓ get blockchain state returns data                                    0.03s  
+  ✓ get blockchain state returns null on error                           0.02s  
+  ✓ get blockchain state returns null on exception                       0.02s  
+  ✓ get peak height returns height                                       0.02s  
+  ✓ get peak height returns null on failure                              0.02s  
+  ✓ get coin records by puzzle hash                                      0.02s  
+  ✓ get coin records by puzzle hash with start height                    0.02s  
+  ✓ get coin records by puzzle hash returns null on error                0.02s  
+  ✓ push tx success                                                      0.02s  
+  ✓ push tx failure                                                      0.02s  
+  ✓ request handles connection exception                                 0.02s  
+  ✓ request enforces tls 1 3                                             0.02s  
+
+   PASS  Tests\Unit\Events\BroadcastEventsTest
+  ✓ pool stats updated broadcasts on public pool channel                 0.03s  
+  ✓ new block found broadcasts on public pool channel                    0.02s  
+  ✓ leaderboard updated broadcasts on public pool channel                0.02s  
+  ✓ partial received broadcasts on private farmer channel                0.02s  
+  ✓ farmer stats updated broadcasts on private farmer channel            0.02s  
+  ✓ payout processed broadcasts on private farmer channel                0.02s  
+  ✓ admin metrics updated broadcasts on private admin channel            0.02s  
+  ✓ all events implement should broadcast with data set " pool stats up… 0.02s  
+  ✓ all events implement should broadcast with data set " new block fou… 0.02s  
+  ✓ all events implement should broadcast with data set " leaderboard u… 0.02s  
+  ✓ all events implement should broadcast with data set " partial recei… 0.02s  
+  ✓ all events implement should broadcast with data set " farmer stats…  0.02s  
+  ✓ all events implement should broadcast with data set " payout proces… 0.02s  
+  ✓ all events implement should broadcast with data set " admin metrics… 0.02s  
+
+   PASS  Tests\Unit\ExampleTest
+  ✓ that true is true                                                    0.01s  
+
+   PASS  Tests\Unit\FarmerModelTest
+  ✓ farmer has name accessor                                             0.02s  
+  ✓ farmer uses string primary key                                       0.02s  
+  ✓ farmer casts booleans                                                0.02s  
+  ✓ farmer has partials relationship                                     0.02s  
+  ✓ farmer has payouts relationship                                      0.02s  
+  ✓ farmer fillable attributes                                           0.02s  
+  ✓ profile picture url returns uploaded image                           0.02s  
+  ✓ profile picture url returns nft when no upload                       0.02s  
+  ✓ profile picture url returns identicon fallback                       0.02s  
+
+   PASS  Tests\Unit\HandleInertiaRequestsTest
+  ✓ shares authenticated user data                                       0.03s  
+  ✓ shares null when guest                                               0.02s  
+
+   PASS  Tests\Unit\LoginRequestTest
+  ✓ authorize always returns true                                        0.02s  
+  ✓ rules require email                                                  0.02s  
+  ✓ rules require password                                               0.02s  
+  ✓ throttle key contains email and ip                                   0.02s  
+  ✓ throttle key lowercases email                                        0.02s  
+  ✓ ensure is not rate limited passes when under limit                   0.02s  
+  ✓ rules has exactly two fields                                         0.02s  
+
+   PASS  Tests\Unit\MockTestJobTest
+  ✓ mock job can be instantiated and handled                             0.64s  
+  ✓ test job can be instantiated and handled                             0.03s  
+
+   PASS  Tests\Unit\PartialModelTest
+  ✓ partial belongs to farmer                                            0.03s  
+  ✓ partial fillable attributes                                          0.02s  
+  ✓ partial status defaults to ok                                        0.02s  
+  ✓ partial points defaults to zero                                      0.02s  
+
+   PASS  Tests\Unit\PayoutBatchTest
+  ✓ can create payout batch                                              0.03s  
+  ✓ status checkers return correct values                                0.02s  
+  ✓ mark submitted updates status and transaction id                     0.02s  
+  ✓ mark confirmed updates batch and payouts                             0.02s  
+  ✓ mark failed updates batch and payouts                                0.02s  
+  ✓ total xch accessor                                                   0.02s  
+  ✓ pool fee xch accessor                                                0.02s  
+  ✓ has many payouts relationship                                        0.03s  
+
+   PASS  Tests\Unit\PayoutModelTest
+  ✓ payout amount xch accessor                                           0.02s  
+  ✓ payout amount xch accessor small amount                              0.02s  
+  ✓ payout belongs to farmer                                             0.02s  
+  ✓ payout belongs to batch                                              0.02s  
+  ✓ payout casts                                                         0.02s  
+
+   PASS  Tests\Unit\PayoutServiceTest
+  ✓ create batch returns null below minimum threshold                    0.03s  
+  ✓ create batch returns null when no farmers have points                0.02s  
+  ✓ create batch returns null for non pool members                       0.02s  
+  ✓ create batch distributes proportionally by points                    0.03s  
+  ✓ create batch does not clear farmer points                            0.03s  
+  ✓ create batch skips farmers below minimum                             0.03s  
+  ✓ create batch returns null when mojo per point is zero                0.02s  
+  ✓ create batch returns null when all below minimum                     0.02s  
+  ✓ submit batch fails if not pending                                    0.02s  
+  ✓ submit batch marks failed if no payouts                              0.02s  
+  ✓ submit batch includes pool fee in additions                          0.03s  
+  ✓ submit batch success updates status                                  0.03s  
+  ✓ submit batch marks failed on rpc error                               0.03s  
+  ✓ submit batch marks failed on exception                               0.03s  
+  ✓ submit batch clears farmer points on success                         0.03s  
+  ✓ submit batch preserves points on rpc error                           0.03s  
+  ✓ submit batch preserves points on exception                           0.03s  
+  ✓ check confirmation returns false if not submitted                    0.02s  
+  ✓ check confirmation returns true when confirmed                       0.02s  
+  ✓ check confirmation returns false when not yet confirmed              0.02s  
+  ✓ check confirmation handles exception                                 0.02s  
+  ✓ retry failed batch resubmits successfully                            0.03s  
+  ✓ retry failed batch rejects non failed batch                          0.02s  
+  ✓ retry failed batch rejects max attempts                              0.02s  
+  ✓ submit batch chunks when over max additions                          0.03s  
+  ✓ submit batch does not chunk within limit                             0.03s  
+  ✓ submit batch chunks marks failed on error in first chunk             0.03s  
+  ✓ submit batch chunks marks failed on exception in second chunk        0.03s  
+  ✓ create batch initializes attempts to zero                            0.02s  
+
+   PASS  Tests\Unit\PoolSettingModelTest
+  ✓ pool setting can be created with factory                             0.04s  
+  ✓ pool setting has correct fillable attributes                         0.02s  
+  ✓ typed value returns integer                                          0.02s  
+  ✓ typed value returns decimal                                          0.02s  
+  ✓ typed value returns boolean true                                     0.02s  
+  ✓ typed value returns boolean false                                    0.02s  
+  ✓ typed value returns json                                             0.02s  
+  ✓ typed value returns string by default                                0.02s  
+  ✓ typed value returns string for unknown type                          0.02s  
+  ✓ pool setting mass assignment                                         0.02s  
+
+   PASS  Tests\Unit\PoolSettingServiceTest
+  ✓ get returns default when no setting exists                           0.03s  
+  ✓ get returns db value over config                                     0.02s  
+  ✓ get falls back to config when no db value                            0.02s  
+  ✓ set creates new setting                                              0.02s  
+  ✓ set updates existing setting                                         0.02s  
+  ✓ get all returns typed values                                         0.02s  
+  ✓ get by group filters settings                                        0.02s  
+  ✓ bulk update creates multiple settings                                0.02s  
+  ✓ cache is cleared after set                                           0.02s  
+  ✓ get pool fee returns default config value                            0.02s  
+  ✓ get payout time returns default                                      0.02s  
+  ✓ get wallet type returns default                                      0.02s  
+  ✓ json type setting                                                    0.02s  
+  ✓ get payout timezone returns default                                  0.02s  
+  ✓ get payout timezone returns stored value                             0.02s  
+  ✓ bulk update infers decimal and json types                            0.02s  
+
+   PASS  Tests\Unit\ProcessPayoutBatchTest
+  ✓ job is queued on payouts queue                                       0.04s  
+  ✓ job has correct retry configuration                                  0.02s  
+  ✓ job unique id for fresh run                                          0.02s  
+  ✓ job unique id for retry                                              0.02s  
+  ✓ job can be dispatched                                                0.02s  
+  ✓ retry job can be dispatched with batch id                            0.02s  
+  ✓ handle creates and submits batch                                     0.02s  
+  ✓ handle skips when no balance                                         0.02s  
+  ✓ handle skips when no eligible farmers                                0.02s  
+  ✓ handle retry calls retry failed batch                                0.02s  
+  ✓ handle retry skips non failed batch                                  0.02s  
+  ✓ handle create fails on null balance                                  0.02s  
+  ✓ handle create fails on submission error                              0.02s  
+  ✓ handle retry aborts if batch not found                               0.02s  
+  ✓ handle retry fails on retry error                                    0.02s  
+  ✓ job failed method logs error                                         0.02s  
+
+   PASS  Tests\Unit\ProfileUpdateRequestTest
+  ✓ email must be valid email                                            0.03s  
+  ✓ valid email passes validation                                        0.03s  
+  ✓ invalid email fails validation                                       0.02s  
+  ✓ email over 255 chars fails                                           0.02s  
+  ✓ same farmer email passes unique check                                0.02s  
+
+   PASS  Tests\Unit\SecurityHeadersTest
+  ✓ adds strict transport security header                                0.02s  
+  ✓ adds x frame options header                                          0.02s  
+  ✓ adds x content type options header                                   0.02s  
+  ✓ adds referrer policy header                                          0.02s  
+  ✓ adds permissions policy header                                       0.02s  
+  ✓ all five headers present                                             0.02s  
+  ✓ preserves original response content                                  0.02s  
+  ✓ works with post request                                              0.02s  
+
+   PASS  Tests\Unit\UserModelTest
+  ✓ user can be created with factory                                     0.03s  
+  ✓ user has correct fillable attributes                                 0.02s  
+  ✓ user hides sensitive attributes                                      0.02s  
+  ✓ password is not visible in array                                     0.02s  
+  ✓ email verified at is cast to datetime                                0.02s  
+  ✓ unverified user has null email verified at                           0.02s  
+  ✓ password is hashed                                                   0.02s  
+  ✓ user mass assignment                                                 0.02s  
+
+   PASS  Tests\Unit\WalletServiceTest
+  ✓ get wallet balance success                                           0.02s  
+  ✓ get wallet balance returns null on failure                           0.02s  
+  ✓ get wallet balance returns null on http error                        0.02s  
+  ✓ send transaction multi success                                       0.02s  
+  ✓ send transaction multi failure                                       0.02s  
+  ✓ get transaction success                                              0.02s  
+  ✓ get transaction returns null on failure                              0.02s  
+  ✓ test connection success                                              0.02s  
+  ✓ test connection failure                                              0.02s  
+  ✓ test connection exception                                            0.02s  
+  ✓ resolve host sage                                                    0.03s  
+  ✓ resolve host k8s                                                     0.02s  
+  ✓ resolve host chia cloud                                              0.02s  
+  ✓ request exception handling                                           0.02s  
+  ✓ send transaction multi with zero fee                                 0.02s  
+  ✓ send transaction multi null response                                 0.02s  
+  ✓ chia cloud wallet type                                               0.02s  
+  ✓ get transaction http error                                           0.02s  
+  ✓ request enforces tls 1 3                                             0.02s  
+  ✓ send transaction multi falls back to transaction id key              0.02s  
+  ✓ get wallet balance returns null when wallet balance key missing      0.02s  
+  ✓ request with cert and key files                                      0.02s  
+  ✓ send transaction multi unknown error when no error key               0.02s  
+  ✓ test connection returns error array on null balance                  0.02s  
+  ✓ test connection returns error array on exception                     0.02s  
+
+   PASS  Tests\Feature\AdminPanelTest
+  ✓ admin dashboard requires authentication                              0.10s  
+  ✓ admin dashboard denies non admin farmers                             0.03s  
+  ✓ admin dashboard accessible by admin                                  0.16s  
+  ✓ admin settings denies non admin                                      0.03s  
+  ✓ admin wallet denies non admin                                        0.03s  
+  ✓ admin queue denies non admin                                         0.02s  
+  ✓ admin cost report denies non admin                                   0.02s  
+  ✓ admin queue page loads                                               0.04s  
+  ✓ admin cost report page loads                                         0.04s  
+  ✓ admin queue retry calls artisan and redirects                        0.03s  
+  ✓ admin queue forget calls artisan and redirects                       0.02s  
+  ✓ admin dashboard returns metrics                                      0.05s  
+  ✓ admin dashboard shows recent batches                                 0.05s  
+  ✓ admin settings page loads                                            0.04s  
+  ✓ admin can update pool settings                                       0.03s  
+  ✓ settings validation rejects invalid fee                              0.03s  
+  ✓ settings validation rejects invalid time format                      0.03s  
+  ✓ admin wallet config page loads                                       0.04s  
+  ✓ admin can update wallet config                                       0.03s  
+  ✓ wallet config validates type                                         0.03s  
+  ✓ wallet config validates port range                                   0.03s  
+  ✓ farmer is admin defaults to false                                    0.02s  
+  ✓ farmer is admin can be set to true                                   0.02s  
+  ✓ wallet connection api endpoint                                       0.02s  
+  ✓ dashboard metrics with data                                          0.05s  
+  ✓ dashboard system health chia exception                               0.05s  
+  ✓ payout batch detail with more than ten payouts                       0.09s  
+  ✓ queue page shows redis jobs                                          0.04s  
+  ✓ queue page handles redis exception                                   0.04s  
+  ✓ delete pending job success                                           0.02s  
+  ✓ delete pending job not found                                         0.02s  
+  ✓ delete pending job exception                                         0.03s  
+  ✓ admin cost report handles exception reading json                     0.04s  
+  ✓ process pending queue success                                        0.02s  
+  ✓ process pending queue nonzero exit                                   0.02s  
+  ✓ process pending queue exception                                      0.02s  
+
+   PASS  Tests\Feature\AdminPayoutsTest
+  ✓ payouts page requires admin                                          0.05s  
+  ✓ payouts page renders for admin                                       0.04s  
+  ✓ payouts page includes stats and batches                              0.04s  
+  ✓ payouts page filters by status                                       0.05s  
+  ✓ payout batch detail renders                                          0.04s  
+  ✓ payout batch detail includes farmer payouts                          0.05s  
+  ✓ payout batch detail 404 for invalid id                               0.03s  
+  ✓ payout export returns csv                                            0.03s  
+  ✓ payout export filters by status                                      0.03s  
+
+   PASS  Tests\Feature\AuthenticatedSessionControllerTest
+  ✓ user can login with correct credentials                              0.03s  
+  ✓ login regenerates session                                            0.04s  
+  ✓ logout invalidates session and redirects                             0.02s  
+  ✓ login fails with missing fields                                      0.02s  
+  ✓ login fails with invalid credentials                                 0.24s  
+
+   PASS  Tests\Feature\AuthenticationTest
+  ✓ login page renders                                                   0.04s  
+  ✓ login rejects invalid credentials                                    0.23s  
+  ✓ user cannot login with invalid password                              0.25s  
+  ✓ user can logout                                                      0.04s  
+  ✓ registration page renders                                            0.04s  
+  ✓ user can register                                                    0.03s  
+  ✓ registration validates required fields                               0.02s  
+  ✓ forgot password page renders                                         0.03s  
+  ✓ password reset link can be requested                                 0.24s  
+  ✓ password reset link fails for invalid email                          0.25s  
+  ✓ reset password page renders                                          0.05s  
+  ✓ password can be reset                                                0.03s  
+  ✓ password reset fails with invalid token                              0.23s  
+  ✓ password can be updated                                              0.05s  
+  ✓ password update requires correct current                             0.03s  
+  ✓ confirm password page renders                                        0.03s  
+  ✓ confirm password rejects wrong password                              0.23s  
+  ✓ confirm password fails with wrong password                           0.25s  
+  ✓ email verification prompt shows for unverified                       0.05s  
+  ✓ email verification prompt redirects if verified                      0.03s  
+  ✓ email verification notification can be sent                          0.03s  
+  ✓ email verification notification skips if verified                    0.02s  
+  ✓ login rate limited after too many attempts                           1.10s  
+
+   PASS  Tests\Feature\BroadcastPoolStatsCommandTest
+  ✓ broadcasts pool stats with farmers                                   0.16s  
+  ✓ broadcasts pool stats with no blocks                                 0.03s  
+  ✓ broadcasts pool stats with no farmers                                0.02s  
+  ✓ leaderboard ranks top farmers                                        0.03s  
+
+   PASS  Tests\Feature\Broadcasting\ChannelAuthorizationTest
+  ✓ farmer channel authorizes matching launcher id                       0.02s  
+  ✓ farmer channel rejects mismatched launcher id                        0.02s  
+  ✓ admin channel authorizes admin farmers                               0.02s  
+  ✓ admin channel rejects non admin farmers                              0.02s  
+  ✓ post partial dispatches partial received and pool stats events       0.03s  
+  ✓ post farmer dispatches pool stats updated event                      0.02s  
+  ✓ broadcast pool stats command dispatches events                       0.03s  
+  ✓ broadcast admin metrics command dispatches event                     0.04s  
+
+   PASS  Tests\Feature\CheckPayoutStatusCommandTest
+  ✓ no pending batches                                                   0.03s  
+  ✓ checks submitted batches confirmed                                   0.02s  
+  ✓ checks submitted batches still pending                               0.02s  
+  ✓ auto fails stale batches                                             0.03s  
+  ✓ stale batch no retry when max attempts exceeded                      0.03s  
+
+   PASS  Tests\Feature\CollectRewardsCommandTest
+  ✓ fails when peak height unavailable                                   0.02s  
+  ✓ fails when target puzzle hash not configured                         0.02s  
+  ✓ fails when coin records unavailable                                  0.02s  
+  ✓ no unclaimed rewards                                                 0.02s  
+  ✓ finds unclaimed rewards                                              0.02s  
+  ✓ dry run no transactions                                              0.02s  
+  ✓ skips unconfirmed coins                                              0.02s  
+
+   PASS  Tests\Feature\ConfirmablePasswordControllerTest
+  ✓ confirm password page can be rendered                                0.04s  
+  ✓ password can be confirmed with correct password                      0.02s  
+  ✓ password confirmation fails with wrong password                      0.24s  
+  ✓ confirm password requires authentication                             0.04s  
+
+   PASS  Tests\Feature\CreatePayoutsCommandTest
+  ✓ fails when wallet unavailable                                        0.03s  
+  ✓ skips when no balance                                                0.02s  
+  ✓ skips when no eligible farmers                                       0.03s  
+  ✓ dry run creates but does not submit                                  0.03s  
+  ✓ submits batch successfully                                           0.02s  
+  ✓ handles submit failure                                               0.02s  
+  ✓ dispatches job to queue by default                                   0.02s  
+  ✓ dry run fails when wallet unavailable                                0.02s  
+  ✓ dry run skips when no balance                                        0.02s  
+  ✓ dry run skips when no batch created                                  0.02s  
+
+   PASS  Tests\Feature\ExampleTest
+  ✓ the application returns a successful response                        0.05s  
+
+   PASS  Tests\Feature\FarmerProfileTest
+  ✓ farmer profile page loads                                            0.16s  
+  ✓ farmer profile with partials data                                    0.16s  
+  ✓ farmer profile with blocks data                                      0.16s  
+  ✓ farmer profile not found returns 404                                 0.02s  
+  ✓ farmer profile non pool member returns 404                           0.02s  
+  ✓ farmer profile harvester data                                        0.18s  
+  ✓ farmer profile empty data                                            0.16s  
+  ✓ farmer profile stats structure                                       0.16s  
+
+   PASS  Tests\Feature\GenerateLoginLinkCommandTest
+  ✓ fails when farmer not found                                          0.03s  
+  ✓ generates login link with default farmer                             0.02s  
+  ✓ fails on python script error                                         0.02s  
+  ✓ fails on unparseable output                                          0.02s  
+  ✓ uses custom port                                                     0.02s  
+
+   PASS  Tests\Feature\LeaderboardTest
+  ✓ leaderboard requires authentication                                  0.02s  
+  ✓ leaderboard loads for authenticated farmer                           0.04s  
+  ✓ leaderboard paginates at 25 per page                                 0.11s  
+  ✓ leaderboard orders by points descending                              0.04s  
+
+   PASS  Tests\Feature\PoolApiTest
+  ✓ pool info returns config                                             0.02s  
+  ✓ get farmer returns info                                              0.02s  
+  ✓ get farmer unknown returns error                                     0.02s  
+  ✓ get farmer validation fails                                          0.02s  
+  ✓ get farmer without hex prefix                                        0.02s  
+  ✓ post farmer creates farmer                                           0.02s  
+  ✓ post farmer missing payload returns error                            0.02s  
+  ✓ post farmer missing signature returns error                          0.02s  
+  ✓ post partial records and increments points                           0.03s  
+  ✓ post partial unknown farmer returns error                            0.02s  
+  ✓ post partial missing payload returns error                           0.02s  
+  ✓ put farmer updates all fields                                        0.02s  
+  ✓ put farmer partial update                                            0.02s  
+  ✓ put farmer unknown returns error                                     0.02s  
+  ✓ put farmer missing payload returns error                             0.02s  
+
+   PASS  Tests\Feature\PoolControllerTest
+  ✓ welcome page loads                                                   0.05s  
+  ✓ login unknown farmer redirects                                       0.02s  
+  ✓ login expired token redirects                                        0.03s  
+  ✓ login invalid signature redirects                                    0.03s  
+  ✓ login valid signature redirects to dashboard                         0.03s  
+  ✓ login ensures hex prefix                                             0.03s  
+  ✓ dashboard requires authentication                                    0.02s  
+  ✓ dashboard loads for authenticated farmer                             0.18s  
+  ✓ dashboard loads with no data                                         0.17s  
+  ✓ docs loads for guest                                                 0.03s  
+  ✓ docs loads for authenticated user                                    0.03s  
+  ✓ testing page requires admin                                          0.02s  
+  ✓ testing page loads for admin                                         0.07s  
+  ✓ testing page tab param                                               0.07s  
+
+   PASS  Tests\Feature\PoolLoginTest
+  ✓ farmer can login with valid signature                                0.04s  
+  ✓ farmer can login via login route                                     0.03s  
+  ✓ login route shows auth page without chia params                      0.03s  
+  ✓ farmer cannot login with invalid signature                           0.03s  
+  ✓ farmer cannot login with expired token                               0.03s  
+  ✓ unknown farmer cannot login                                          0.02s  
+
+   WARN  Tests\Feature\ProfileTest
+  ✓ profile page is displayed                                            0.04s  
+  ✓ profile information can be updated                                   0.03s  
+  ✓ pool settings can be updated                                         0.03s  
+  ✓ user can delete their account                                        0.02s  
+  ✓ profile picture can be uploaded                                      0.03s  
+  ✓ nft pfp can be set                                                   0.03s  
+  ✓ payout csv can be downloaded                                         0.03s  
+  ✓ payout csv returns empty for no payouts                              0.03s  
+  ✓ profile page with payout history                                     0.04s  
+  ! mysql date expression → This test did not perform any assertions     0.28s  
+  ✓ profile picture upload replaces old                                  0.03s  
+  ✓ nft pfp clears uploaded picture                                      0.03s  
+  ✓ upload clears nft pfp                                                0.03s  
+  ✓ profile picture validation rejects non image                         0.03s  
+  ✓ profile picture validation rejects large file                        0.03s  
+  ✓ delete account cleans up profile picture                             0.03s  
+  ✓ theme can be updated                                                 0.03s  
+  ✓ theme update rejects invalid theme                                   0.03s  
+  ✓ payout csv contains correct data                                     0.03s  
+  ✓ profile update resets email verification                             0.03s  
+
+   PASS  Tests\Feature\SessionLifetimeTest
+  ✓ session lifetime can be updated                                      0.04s  
+  ✓ session lifetime accepts all valid presets                           0.06s  
+  ✓ session lifetime rejects invalid values                              0.05s  
+  ✓ session lifetime requires value                                      0.03s  
+  ✓ session lifetime applied immediately to current session              0.03s  
+  ✓ session lifetime requires authentication                             0.02s  
+  ✓ profile page includes session lifetime prop                          0.04s  
+  ✓ profile page returns default when no custom lifetime                 0.04s  
+  ✓ middleware applies farmer session lifetime on web requests           0.04s  
+
+   PASS  Tests\Feature\ThemeFeatureTest
+  ✓ farmer can update theme to plasma                                    0.03s  
+  ✓ farmer can switch to void theme                                      0.03s  
+  ✓ invalid theme is rejected                                            0.03s  
+  ✓ legacy theme names are rejected                                      0.02s  
+  ✓ theme update requires authentication                                 0.02s  
+  ✓ theme persists across requests                                       0.03s  
+  ✓ default theme is matrix                                              0.02s  
+
+   PASS  Tests\Feature\VerifyEmailControllerTest
+  ✓ already verified user redirects with verified flag                   0.03s  
+  ✓ unverified user can verify email                                     0.03s  
+  ✓ email verification fails with invalid hash                           0.02s  
+
+  Tests:    1 risky, 417 passed (1396 assertions)
+  Duration: 16.55s
+
+  Console/Commands/BroadcastAdminMetrics ....................... 100.0%  
+  Console/Commands/BroadcastPoolStats .......................... 100.0%  
+  Console/Commands/CheckPayoutStatus ........................... 100.0%  
+  Console/Commands/CollectRewards .............................. 100.0%  
+  Console/Commands/CreatePayouts ............................... 100.0%  
+  Console/Commands/GenerateLoginLink ........................... 100.0%  
+  Events/AdminMetricsUpdated ................................... 100.0%  
+  Events/FarmerStatsUpdated .................................... 100.0%  
+  Events/LeaderboardUpdated .................................... 100.0%  
+  Events/NewBlockFound ......................................... 100.0%  
+  Events/PartialReceived ....................................... 100.0%  
+  Events/PayoutProcessed ....................................... 100.0%  
+  Events/PoolStatsUpdated ...................................... 100.0%  
+  Http/Controllers/AdminController ........................ 342 / 99.8%  
+  Http/Controllers/Auth/AuthenticatedSessionController  21..23, 24 / 63.6%  
+  Http/Controllers/Auth/ConfirmablePasswordController .......... 100.0%  
+  Http/Controllers/Auth/EmailVerificationNotificationControlle…  100.0%  
+  Http/Controllers/Auth/EmailVerificationPromptController ...... 100.0%  
+  Http/Controllers/Auth/NewPasswordController .................. 100.0%  
+  Http/Controllers/Auth/PasswordController ..................... 100.0%  
+  Http/Controllers/Auth/PasswordResetLinkController ............ 100.0%  
+  Http/Controllers/Auth/RegisteredUserController ............... 100.0%  
+  Http/Controllers/Auth/VerifyEmailController .................. 100.0%  
+  Http/Controllers/Controller .................................. 100.0%  
+  Http/Controllers/CostReportController ........................ 100.0%  
+  Http/Controllers/FarmerProfileController  202, 204, 213, 295..296 / 98.0%  
+  Http/Controllers/LeaderboardController ....................... 100.0%  
+  Http/Controllers/PoolController ... 33..34, 43, 205, 259, 363 / 97.2%  
+  Http/Controllers/ProfileController .............. 34..35, 211 / 97.4%  
+  Http/Controllers/QueueController ............................. 100.0%  
+  Http/Middleware/AdminMiddleware .............................. 100.0%  
+  Http/Middleware/ApplyFarmerSessionLifetime ................... 100.0%  
+  Http/Middleware/HandleInertiaRequests ........................ 100.0%  
+  Http/Middleware/SecurityHeaders .............................. 100.0%  
+  Http/Requests/Auth/LoginRequest .............................. 100.0%  
+  Http/Requests/ProfileUpdateRequest ........................... 100.0%  
+  Jobs/MockTestJob ............................................. 100.0%  
+  Jobs/ProcessPayoutBatch ...................................... 100.0%  
+  Jobs/TestJob ................................................. 100.0%  
+  Models/Block ................................................. 100.0%  
+  Models/Farmer ................................................ 100.0%  
+  Models/JobMetric ............................................. 100.0%  
+  Models/Partial ............................................... 100.0%  
+  Models/Payout ................................................ 100.0%  
+  Models/PayoutBatch ........................................... 100.0%  
+  Models/PoolSetting ........................................... 100.0%  
+  Models/User .................................................. 100.0%  
+  Providers/AppServiceProvider ................................. 100.0%  
+  Services/BlsService .......................................... 100.0%  
+  Services/ChiaService ......................................... 100.0%  
+  Services/PayoutService ............................... 68..69 / 98.7%  
+  Services/PoolSettingService .................................. 100.0%  
+  Services/WalletService ....................................... 100.0%  
+  ─────────────────────────────────────────────────────────────────────  
+                                                          Total: 98.9 %  

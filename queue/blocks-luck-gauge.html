@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Vast Pool Blocks &amp; Luck Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#38ff14",
+                        "background-light": "#f6f8f5",
+                        "background-dark": "#0D0D0D",
+                        "terminal-gray": "#1a1a1a",
+                        "terminal-border": "#1f331b",
+                        "luck-unlucky": "#ff3b3b",
+                        "luck-neutral": "#ffcc00",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            letter-spacing: 0.05em;
+        }
+        .neon-border {
+            box-shadow: 0 0 10px rgba(56, 255, 20, 0.1);
+            border: 1px solid #38ff14;
+        }
+        .neon-text {
+            text-shadow: 0 0 8px rgba(56, 255, 20, 0.6);
+        }
+        .gauge-container {
+            position: relative;
+            width: 300px;
+            height: 150px;
+            overflow: hidden;
+        }
+        .gauge-arc {
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            border: 12px solid #1a1a1a;
+            border-bottom-color: transparent;
+            border-left-color: transparent;
+            transform: rotate(-45deg);
+        }
+        .gauge-segment {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            border: 12px solid transparent;
+            border-bottom-color: transparent;
+            border-left-color: transparent;
+        }
+        .segment-red { border-top-color: #ff3b3b; transform: rotate(-45deg); }
+        .segment-yellow { border-top-color: #ffcc00; transform: rotate(15deg); }
+        .segment-green { border-top-color: #38ff14; transform: rotate(75deg); }
+        
+        .needle {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 4px;
+            height: 120px;
+            background: #ffffff;
+            transform-origin: bottom center;
+            transform: translateX(-50%) rotate(55deg);
+            z-index: 10;
+        }
+        .scanline {
+            background: linear-gradient(to bottom, rgba(56, 255, 20, 0) 0%, rgba(56, 255, 20, 0.05) 50%, rgba(56, 255, 20, 0) 100%);
+            background-size: 100% 4px;
+        }
+        .chart-grid {
+            background-image: linear-gradient(rgba(56, 255, 20, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 255, 20, 0.05) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+    </style>
+</head>
+<body class="bg-background-dark text-white font-display uppercase scanline min-h-screen">
+<!-- TOP NAVIGATION -->
+<nav class="border-b border-primary/30 bg-background-dark/90 sticky top-0 z-50 backdrop-blur-sm">
+<div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+<div class="flex items-center gap-8">
+<div class="text-primary font-bold text-2xl neon-text tracking-tighter">
+                    VAST_POOL <span class="text-xs font-light border border-primary px-1 ml-2">v2.4.0</span>
+</div>
+<div class="hidden md:flex items-center gap-6 text-sm font-medium">
+<a class="text-primary/60 hover:text-primary transition-colors" href="#">OVERVIEW</a>
+<a class="text-primary/60 hover:text-primary transition-colors" href="#">PARTIALS</a>
+<a class="text-primary/60 hover:text-primary transition-colors" href="#">HARVESTERS</a>
+<a class="text-primary relative py-5 border-b-2 border-primary" href="#">
+                        BLOCKS
+                        <div class="absolute inset-x-0 -bottom-[1px] h-[4px] bg-primary blur-sm"></div>
+</a>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<div class="text-[10px] text-right leading-none">
+<div class="text-primary/40">NODE_STATUS</div>
+<div class="text-primary">SYNCED [OK]</div>
+</div>
+<div class="h-8 w-8 bg-primary/20 border border-primary flex items-center justify-center">
+<span class="material-icons text-primary text-sm">settings</span>
+</div>
+</div>
+</div>
+</nav>
+<main class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+<!-- SUMMARY CARDS -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+<div class="neon-border bg-background-dark p-4 flex flex-col justify-between group hover:bg-primary/5 transition-colors">
+<span class="text-[10px] text-primary/60 tracking-widest">EST_TIME_TO_WIN</span>
+<div class="text-2xl font-bold mt-2 neon-text">4H 12M</div>
+<div class="mt-4 h-1 bg-primary/10 w-full overflow-hidden">
+<div class="h-full bg-primary w-2/3 shadow-[0_0_8px_#38ff14]"></div>
+</div>
+</div>
+<div class="neon-border bg-background-dark p-4 flex flex-col justify-between group hover:bg-primary/5 transition-colors">
+<span class="text-[10px] text-primary/60 tracking-widest">AVG_WIN_TIME_24H</span>
+<div class="text-2xl font-bold mt-2 neon-text text-primary">3H 45M</div>
+<span class="text-[10px] text-primary mt-4 flex items-center gap-1">
+<span class="material-icons text-[12px]">trending_up</span> -12.4% EFFICIENCY
+                </span>
+</div>
+<div class="neon-border bg-background-dark p-4 flex flex-col justify-between group hover:bg-primary/5 transition-colors">
+<span class="text-[10px] text-primary/60 tracking-widest">LUCK_SCORE_PCT</span>
+<div class="text-2xl font-bold mt-2 text-primary neon-text">127%</div>
+<span class="text-[10px] text-primary mt-4">POSITIVE_PHASE</span>
+</div>
+<div class="neon-border bg-background-dark p-4 flex flex-col justify-between group hover:bg-primary/5 transition-colors">
+<span class="text-[10px] text-primary/60 tracking-widest">TOTAL_BLOCKS_WON</span>
+<div class="text-2xl font-bold mt-2 neon-text">1,422</div>
+<div class="flex gap-1 mt-4">
+<div class="w-2 h-2 bg-primary"></div>
+<div class="w-2 h-2 bg-primary"></div>
+<div class="w-2 h-2 bg-primary/20"></div>
+<div class="w-2 h-2 bg-primary/20"></div>
+</div>
+</div>
+</div>
+<!-- CENTER GAUGE & CHART -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<!-- LUCK GAUGE -->
+<div class="neon-border bg-background-dark p-8 flex flex-col items-center justify-center relative lg:col-span-1 min-h-[400px]">
+<div class="absolute top-4 left-4 text-[10px] text-primary/40">ANALYTICS // LUCK_RADAR_V1</div>
+<div class="gauge-container mb-4">
+<div class="gauge-arc"></div>
+<div class="gauge-segment segment-red"></div>
+<div class="gauge-segment segment-yellow"></div>
+<div class="gauge-segment segment-green"></div>
+<div class="needle"></div>
+<div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-8 bg-background-dark border-4 border-primary rounded-full z-20"></div>
+</div>
+<div class="text-center">
+<div class="text-5xl font-bold neon-text text-primary tracking-tighter">127%</div>
+<div class="text-xs text-primary/60 mt-2 tracking-[0.2em]">CURRENT_POOL_LUCK</div>
+<div class="mt-6 flex gap-8 justify-center text-[10px]">
+<div class="flex flex-col">
+<span class="text-luck-unlucky">UNLUCKY</span>
+<span>&lt; 90%</span>
+</div>
+<div class="flex flex-col">
+<span class="text-luck-neutral">NEUTRAL</span>
+<span>90-110%</span>
+</div>
+<div class="flex flex-col">
+<span class="text-primary">LUCKY</span>
+<span>&gt; 110%</span>
+</div>
+</div>
+</div>
+</div>
+<!-- ETW CHART -->
+<div class="neon-border bg-background-dark p-6 lg:col-span-2 relative min-h-[400px] flex flex-col">
+<div class="flex justify-between items-start mb-8">
+<div>
+<div class="text-[10px] text-primary/40">DATA_VIZ // EXPECTED_VS_ACTUAL</div>
+<h3 class="text-lg font-bold text-primary neon-text mt-1">WIN_FREQUENCY_7D</h3>
+</div>
+<div class="flex gap-4 text-[10px]">
+<div class="flex items-center gap-2">
+<div class="w-4 h-0 border-t border-dashed border-white/50"></div>
+<span>EXPECTED (ETW)</span>
+</div>
+<div class="flex items-center gap-2">
+<div class="w-4 h-1 bg-primary"></div>
+<span>ACTUAL_WINS</span>
+</div>
+</div>
+</div>
+<div class="flex-grow chart-grid relative flex items-end">
+<!-- SVG Chart Overlay (Conceptual representation via manual positioning for no-JS) -->
+<svg class="absolute inset-0 w-full h-full overflow-visible" preserveaspectratio="none">
+<!-- Expected line (Dashed) -->
+<line stroke="rgba(255,255,255,0.4)" stroke-dasharray="5,5" stroke-width="1" x1="0" x2="100%" y1="50%" y2="50%"></line>
+<!-- Actual Area & Line -->
+<path d="M0 60% L100 60% L100 100% L0 100% Z" fill="url(#luck-gradient)" opacity="0.1"></path>
+<polyline class="neon-text" fill="none" points="0,150 100,120 200,180 300,90 400,110 500,70 600,100 700,50 800,80" stroke="#38ff14" stroke-width="2" vector-effect="non-scaling-stroke"></polyline>
+<defs>
+<lineargradient id="luck-gradient" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#38ff14"></stop>
+<stop offset="100%" stop-color="transparent"></stop>
+</lineargradient>
+</defs>
+</svg>
+<!-- Axis Labels -->
+<div class="absolute bottom-0 w-full flex justify-between text-[8px] text-primary/30 pt-4 translate-y-full">
+<span>MAY_22</span>
+<span>MAY_23</span>
+<span>MAY_24</span>
+<span>MAY_25</span>
+<span>MAY_26</span>
+<span>MAY_27</span>
+<span>TODAY</span>
+</div>
+</div>
+</div>
+</div>
+<!-- BLOCKS TABLE -->
+<div class="neon-border bg-background-dark overflow-hidden">
+<div class="bg-primary/10 border-b border-primary/30 p-4 flex justify-between items-center">
+<span class="text-xs font-bold text-primary flex items-center gap-2">
+<span class="material-icons text-xs">list</span> HISTORICAL_BLOCK_LEDGER
+                </span>
+<div class="flex gap-4">
+<input class="bg-background-dark border border-primary/30 text-[10px] px-3 py-1 focus:ring-1 focus:ring-primary focus:border-primary outline-none text-primary" placeholder="FILTER_HEIGHT..." type="text"/>
+<button class="bg-primary text-background-dark text-[10px] font-bold px-4 py-1 hover:bg-white transition-colors">EXPORT_CSV</button>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left text-[11px] border-collapse">
+<thead>
+<tr class="text-primary/60 border-b border-primary/20">
+<th class="p-4 font-medium">HEIGHT</th>
+<th class="p-4 font-medium">DATE_TIME_UTC</th>
+<th class="p-4 font-medium">REWARD_XCH</th>
+<th class="p-4 font-medium">EFFORT_PCT</th>
+<th class="p-4 font-medium">STATUS_LUCK</th>
+<th class="p-4 font-medium text-right">ACTION</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-primary/10">
+<tr class="hover:bg-primary/5 transition-colors group cursor-pointer">
+<td class="p-4 text-primary font-bold">5,422,109</td>
+<td class="p-4 text-white/80">2024-05-28 14:22:01</td>
+<td class="p-4">0.25000000</td>
+<td class="p-4">82.4%</td>
+<td class="p-4">
+<span class="px-2 py-0.5 border border-primary text-primary text-[9px] font-bold bg-primary/10">LUCKY</span>
+</td>
+<td class="p-4 text-right">
+<span class="material-icons text-sm text-primary/40 group-hover:text-primary">open_in_new</span>
+</td>
+</tr>
+<tr class="hover:bg-primary/5 transition-colors group cursor-pointer">
+<td class="p-4 text-primary font-bold">5,421,882</td>
+<td class="p-4 text-white/80">2024-05-28 11:45:55</td>
+<td class="p-4">0.25000000</td>
+<td class="p-4">101.2%</td>
+<td class="p-4">
+<span class="px-2 py-0.5 border border-luck-neutral text-luck-neutral text-[9px] font-bold bg-luck-neutral/10">NEUTRAL</span>
+</td>
+<td class="p-4 text-right">
+<span class="material-icons text-sm text-primary/40 group-hover:text-primary">open_in_new</span>
+</td>
+</tr>
+<tr class="hover:bg-primary/5 transition-colors group cursor-pointer">
+<td class="p-4 text-primary font-bold">5,421,440</td>
+<td class="p-4 text-white/80">2024-05-28 07:12:10</td>
+<td class="p-4">0.25000000</td>
+<td class="p-4">154.8%</td>
+<td class="p-4">
+<span class="px-2 py-0.5 border border-luck-unlucky text-luck-unlucky text-[9px] font-bold bg-luck-unlucky/10">UNLUCKY</span>
+</td>
+<td class="p-4 text-right">
+<span class="material-icons text-sm text-primary/40 group-hover:text-primary">open_in_new</span>
+</td>
+</tr>
+<tr class="hover:bg-primary/5 transition-colors group cursor-pointer">
+<td class="p-4 text-primary font-bold">5,421,003</td>
+<td class="p-4 text-white/80">2024-05-28 02:44:12</td>
+<td class="p-4">0.25000000</td>
+<td class="p-4">42.1%</td>
+<td class="p-4">
+<span class="px-2 py-0.5 border border-primary text-primary text-[9px] font-bold bg-primary/10">LUCKY</span>
+</td>
+<td class="p-4 text-right">
+<span class="material-icons text-sm text-primary/40 group-hover:text-primary">open_in_new</span>
+</td>
+</tr>
+<tr class="hover:bg-primary/5 transition-colors group cursor-pointer">
+<td class="p-4 text-primary font-bold">5,420,891</td>
+<td class="p-4 text-white/80">2024-05-27 23:58:33</td>
+<td class="p-4">0.25000000</td>
+<td class="p-4">98.5%</td>
+<td class="p-4">
+<span class="px-2 py-0.5 border border-luck-neutral text-luck-neutral text-[9px] font-bold bg-luck-neutral/10">NEUTRAL</span>
+</td>
+<td class="p-4 text-right">
+<span class="material-icons text-sm text-primary/40 group-hover:text-primary">open_in_new</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="p-4 bg-primary/5 flex justify-between items-center text-[10px] text-primary/40">
+<div>SHOWING 1-5 OF 1,422 BLOCKS FOUND</div>
+<div class="flex gap-2">
+<button class="border border-primary/30 p-1 hover:bg-primary/20"><span class="material-icons text-sm">chevron_left</span></button>
+<button class="border border-primary p-1 bg-primary text-background-dark font-bold px-2">1</button>
+<button class="border border-primary/30 p-1 hover:bg-primary/20 px-2">2</button>
+<button class="border border-primary/30 p-1 hover:bg-primary/20 px-2">3</button>
+<button class="border border-primary/30 p-1 hover:bg-primary/20"><span class="material-icons text-sm">chevron_right</span></button>
+</div>
+</div>
+</div>
+</main>
+<footer class="mt-12 border-t border-primary/10 py-6 text-center text-[10px] text-primary/20">
+<p>© 2024 VAST_POOL_NETWORK // ALL_DATA_CRYPTO_SIGNED</p>
+<div class="mt-2 flex justify-center gap-4">
+<a class="hover:text-primary" href="#">API_DOCS</a>
+<a class="hover:text-primary" href="#">SUPPORT_CHANNEL</a>
+<a class="hover:text-primary" href="#">TERMS_OF_SERVICE</a>
+</div>
+</footer>
+</body></html>

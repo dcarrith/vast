@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>4 — DNS & Traffic Routing</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 20px;
+        }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #58a6ff, #bc8cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .page-subtitle {
+            font-size: 13px;
+            color: #8b949e;
+            margin-bottom: 24px;
+        }
+
+        .diagram-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .mermaid {
+            width: 100%;
+        }
+
+        .legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #8b949e;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page-title">4 — DNS & Traffic Routing</div>
+    <div class="page-subtitle">Route 53 latency-based routing with health checks</div>
+    <div class="diagram-container">
+        <pre class="mermaid">
+flowchart TB
+    USER(("👤 User · vast.farm"))
+
+    subgraph R53["🌍 Route 53"]
+        HZ["Hosted Zone vast.farm"]
+        subgraph REC["Latency Records"]
+            LR1["A · api.vast.farm · us-east-1 · TTL 60s"]
+            LR2["A · api.vast.farm · us-west-2 · TTL 60s"]
+        end
+        subgraph HC["Health Checks"]
+            HC1["HTTPS /readyz · us-east-1 · 30s · 3 fails"]
+            HC2["HTTPS /readyz · us-west-2 · 30s · 3 fails"]
+        end
+        HZ --> LR1 & LR2
+        LR1 -.- HC1
+        LR2 -.- HC2
+    end
+
+    subgraph R1["🏗️ us-east-1 Primary"]
+        EKS1["EKS · Private Endpoint"]
+        ING1["Nginx Ingress · TLS"]
+        SVC1["vast-web Service"]
+        EKS1 --> ING1 --> SVC1
+    end
+
+    subgraph R2["🏗️ us-west-2 Secondary"]
+        EKS2["EKS · Private Endpoint"]
+        ING2["Nginx Ingress · TLS"]
+        SVC2["vast-web Service"]
+        EKS2 --> ING2 --> SVC2
+    end
+
+    USER --> HZ
+    HC1 --> EKS1
+    HC2 --> EKS2
+    LR1 -->|Lowest latency| R1
+    LR2 -->|Lowest latency| R2
+
+    classDef dns fill:#1a73e8,stroke:#0d47a1,color:#fff,stroke-width:2px
+    classDef health fill:#2e7d32,stroke:#1b5e20,color:#fff
+    classDef region fill:#ff6f00,stroke:#e65100,color:#fff
+
+    class R53,HZ dns
+    class HC,HC1,HC2 health
+    class R1,R2 region
+    </pre>
+    </div>
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background:#1a73e8"></div>Route 53
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#2e7d32"></div>Health Checks
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#ff6f00"></div>Regions
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({ startOnLoad: true, theme: 'dark', flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' }, securityLevel: 'loose' });</script>
+</body>
+
+</html>

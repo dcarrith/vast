@@ -26,6 +26,14 @@ export default {
                     black: '#050510',
                     gray: '#1a1a2e',
                 },
+                matrix: {
+                    black: '#000000',
+                    green: '#22c55e', // green-500
+                    'green-dim': '#14532d', // green-900
+                    'green-bright': '#4ade80', // green-400
+                    red: '#ef4444',
+                    yellow: '#eab308',
+                },
             },
             boxShadow: {
                 'neon': '0 0 10px #39ff14, 0 0 20px #39ff14',

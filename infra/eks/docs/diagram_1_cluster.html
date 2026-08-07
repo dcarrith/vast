@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>1 — EKS Cluster Workloads</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 20px;
+        }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #58a6ff, #bc8cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .page-subtitle {
+            font-size: 13px;
+            color: #8b949e;
+            margin-bottom: 24px;
+        }
+
+        .diagram-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .mermaid {
+            width: 100%;
+        }
+
+        .legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #8b949e;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page-title">1 — EKS Cluster Workloads</div>
+    <div class="page-subtitle">Namespaces, Deployments, Services, Ingress, and Autoscaling</div>
+    <div class="diagram-container">
+        <pre class="mermaid">
+flowchart TB
+    subgraph CLUSTER["☸ EKS Cluster — vast-farm-prod v1.34"]
+        subgraph NS_SYS["kube-system"]
+            PIA["Pod Identity Agent"]
+            VCNI["vpc-cni"]
+            CDNS["CoreDNS"]
+            KPR["kube-proxy"]
+            EBSD["EBS CSI Driver"]
+            KARP_CTL["Karpenter"]
+        end
+
+        subgraph NS_VAST["vast namespace"]
+            subgraph APP["⚡ Application"]
+                WEB["vast-web · Nginx+PHP-FPM · 4-10r"]
+                WORKER["vast-worker · Queue · 1r"]
+                REVERB["vast-reverb · WebSocket · 1r"]
+            end
+            subgraph DATA["💾 Data"]
+                DB["MariaDB 10.6 · :3306"]
+                REDIS["Redis Alpine · :6379"]
+            end
+            subgraph SVCS["🔌 Services"]
+                SVC_W["vast-web ClusterIP :80"]
+                SVC_R["vast-reverb ClusterIP :8080"]
+                SVC_D["mariadb ClusterIP :3306"]
+                SVC_RD["vast-redis ClusterIP :6379"]
+            end
+            HPA["📈 HPA · min4/max10 · CPU 60%"]
+            PVC["📦 PVC · Storage"]
+        end
+
+        subgraph NS_ING["ingress-nginx"]
+            ING_CTL["Nginx Ingress Controller"]
+        end
+
+        subgraph NS_TF["terraform-mcp"]
+            TF["terraform-mcp · :8080"]
+        end
+    end
+
+    subgraph RULES["🌐 Ingress Rules — vast.farm"]
+        R1["/ → vast-web:80 · TLS · HSTS · Rate Limit"]
+        R2["/app → vast-reverb:8080 · WebSocket · TLS"]
+    end
+
+    ING_CTL --> R1 & R2
+    R1 --> SVC_W
+    R2 --> SVC_R
+    SVC_W --> WEB
+    SVC_R --> REVERB
+    SVC_D --> DB
+    SVC_RD --> REDIS
+    WEB --> SVC_D & SVC_RD
+    WORKER --> SVC_D & SVC_RD
+    REVERB --> SVC_RD
+    HPA -.-> WEB
+    WEB --> PVC
+
+    classDef ns fill:#1a73e8,stroke:#0d47a1,color:#fff,stroke-width:2px
+    classDef app fill:#ff6f00,stroke:#e65100,color:#fff
+    classDef data fill:#0d7377,stroke:#004d40,color:#fff
+    classDef svc fill:#5c6bc0,stroke:#3949ab,color:#fff
+    classDef ing fill:#7b1fa2,stroke:#4a0072,color:#fff
+    classDef scale fill:#2e7d32,stroke:#1b5e20,color:#fff
+
+    class NS_SYS,NS_VAST,NS_ING,NS_TF ns
+    class WEB,WORKER,REVERB,TF app
+    class DB,REDIS data
+    class SVC_W,SVC_R,SVC_D,SVC_RD svc
+    class ING_CTL,R1,R2 ing
+    class HPA,KARP_CTL scale
+    </pre>
+    </div>
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background:#1a73e8"></div>Namespaces
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#ff6f00"></div>Applications
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#0d7377"></div>Data Stores
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#5c6bc0"></div>Services
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#7b1fa2"></div>Ingress
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#2e7d32"></div>Autoscaling
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({ startOnLoad: true, theme: 'dark', flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' }, securityLevel: 'loose' });
+    </script>
+</body>
+
+</html>

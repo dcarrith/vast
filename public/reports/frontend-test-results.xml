@@ -1,0 +1,491 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="219" failures="0" errors="0" time="4.197785459">
+    <testsuite name="resources/js/test/Components/ApplicationLogo.test.jsx" timestamp="2026-03-20T20:31:12.763Z" hostname="Mac.vast.farm" tests="5" failures="0" errors="0" skipped="0" time="0.015398625">
+        <testcase classname="resources/js/test/Components/ApplicationLogo.test.jsx" name="ApplicationLogo &gt; renders an SVG element" time="0.010837792">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ApplicationLogo.test.jsx" name="ApplicationLogo &gt; has correct viewBox" time="0.001063666">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ApplicationLogo.test.jsx" name="ApplicationLogo &gt; passes through className prop" time="0.000870834">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ApplicationLogo.test.jsx" name="ApplicationLogo &gt; passes through additional props" time="0.000648791">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ApplicationLogo.test.jsx" name="ApplicationLogo &gt; contains a path element" time="0.00103475">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/Checkbox.test.jsx" timestamp="2026-03-20T20:31:12.764Z" hostname="Mac.vast.farm" tests="4" failures="0" errors="0" skipped="0" time="0.238907083">
+        <testcase classname="resources/js/test/Components/Checkbox.test.jsx" name="Checkbox &gt; renders an input checkbox" time="0.162962959">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Checkbox.test.jsx" name="Checkbox &gt; is unchecked by default" time="0.028933541">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Checkbox.test.jsx" name="Checkbox &gt; can be toggled" time="0.033892375">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Checkbox.test.jsx" name="Checkbox &gt; applies custom className" time="0.012008">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/DangerButton.test.jsx" timestamp="2026-03-20T20:31:12.764Z" hostname="Mac.vast.farm" tests="8" failures="0" errors="0" skipped="0" time="0.241098542">
+        <testcase classname="resources/js/test/Components/DangerButton.test.jsx" name="DangerButton &gt; renders children text" time="0.013485">
+        </testcase>
+        <testcase classname="resources/js/test/Components/DangerButton.test.jsx" name="DangerButton &gt; renders as a button element" time="0.126195458">
+        </testcase>
+        <testcase classname="resources/js/test/Components/DangerButton.test.jsx" name="DangerButton &gt; applies red background classes" time="0.01368125">
+        </testcase>
+        <testcase classname="resources/js/test/Components/DangerButton.test.jsx" name="DangerButton &gt; applies opacity-25 when disabled" time="0.010853708">
+        </testcase>
+        <testcase classname="resources/js/test/Components/DangerButton.test.jsx" name="DangerButton &gt; does not apply opacity-25 when not disabled" time="0.018520917">
+        </testcase>
+        <testcase classname="resources/js/test/Components/DangerButton.test.jsx" name="DangerButton &gt; merges custom className" time="0.01007325">
+        </testcase>
+        <testcase classname="resources/js/test/Components/DangerButton.test.jsx" name="DangerButton &gt; handles click events" time="0.04344475">
+        </testcase>
+        <testcase classname="resources/js/test/Components/DangerButton.test.jsx" name="DangerButton &gt; passes through additional props" time="0.00379575">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/Dropdown.test.jsx" timestamp="2026-03-20T20:31:12.765Z" hostname="Mac.vast.farm" tests="10" failures="0" errors="0" skipped="0" time="0.231863416">
+        <testcase classname="resources/js/test/Components/Dropdown.test.jsx" name="Dropdown &gt; renders trigger children" time="0.033235084">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Dropdown.test.jsx" name="Dropdown &gt; renders trigger as a button" time="0.108456583">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Dropdown.test.jsx" name="Dropdown &gt; toggles dropdown open on trigger click" time="0.026404333">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Dropdown.test.jsx" name="Dropdown &gt; renders Dropdown.Link as an anchor" time="0.016489834">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Dropdown.test.jsx" name="Dropdown &gt; applies custom className to Dropdown.Link" time="0.010036083">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Dropdown.test.jsx" name="Dropdown &gt; Dropdown.Content uses default width class w-48" time="0.004908333">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Dropdown.test.jsx" name="Dropdown &gt; Dropdown.Content uses empty width class when width is not 48" time="0.003510542">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Dropdown.test.jsx" name="Dropdown &gt; closes dropdown when clicking the background overlay" time="0.015498833">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Dropdown.test.jsx" name="Dropdown &gt; closes dropdown when clicking the content wrapper" time="0.009485125">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Dropdown.test.jsx" name="Dropdown &gt; does not error if trigger parent is not found" time="0.002678">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/Footer.test.jsx" timestamp="2026-03-20T20:31:12.765Z" hostname="Mac.vast.farm" tests="8" failures="0" errors="0" skipped="0" time="0.4072665">
+        <testcase classname="resources/js/test/Components/Footer.test.jsx" name="Footer &gt; renders without crashing" time="0.014859375">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Footer.test.jsx" name="Footer &gt; contains the VAST.FARM branding" time="0.0093045">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Footer.test.jsx" name="Footer &gt; renders with matrix theme" time="0.003483667">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Footer.test.jsx" name="Footer &gt; renders with plasma theme" time="0.0358675">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Footer.test.jsx" name="Footer &gt; renders with void theme" time="0.011941625">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Footer.test.jsx" name="Footer &gt; renders anonymous links for guest users" time="0.17708">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Footer.test.jsx" name="Footer &gt; renders farmer links for authenticated farmers" time="0.073008">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Footer.test.jsx" name="Footer &gt; renders admin links for admin users" time="0.080684583">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/InputError.test.jsx" timestamp="2026-03-20T20:31:12.766Z" hostname="Mac.vast.farm" tests="8" failures="0" errors="0" skipped="0" time="0.025451791">
+        <testcase classname="resources/js/test/Components/InputError.test.jsx" name="InputError &gt; renders message when provided" time="0.013863292">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputError.test.jsx" name="InputError &gt; renders as a paragraph element" time="0.00576275">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputError.test.jsx" name="InputError &gt; returns null when message is empty" time="0.0005735">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputError.test.jsx" name="InputError &gt; returns null when message is undefined" time="0.000773583">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputError.test.jsx" name="InputError &gt; returns null when message is null" time="0.000674209">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputError.test.jsx" name="InputError &gt; applies error text class" time="0.000815458">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputError.test.jsx" name="InputError &gt; merges custom className" time="0.000615375">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputError.test.jsx" name="InputError &gt; passes through additional props" time="0.001309166">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/InputLabel.test.jsx" timestamp="2026-03-20T20:31:12.766Z" hostname="Mac.vast.farm" tests="7" failures="0" errors="0" skipped="0" time="0.02022125">
+        <testcase classname="resources/js/test/Components/InputLabel.test.jsx" name="InputLabel &gt; renders value prop as text" time="0.013411625">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputLabel.test.jsx" name="InputLabel &gt; renders as a label element" time="0.00127225">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputLabel.test.jsx" name="InputLabel &gt; falls back to children when value is not provided" time="0.001058625">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputLabel.test.jsx" name="InputLabel &gt; prefers value over children" time="0.000826084">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputLabel.test.jsx" name="InputLabel &gt; applies default styling classes" time="0.000920875">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputLabel.test.jsx" name="InputLabel &gt; merges custom className" time="0.0006405">
+        </testcase>
+        <testcase classname="resources/js/test/Components/InputLabel.test.jsx" name="InputLabel &gt; passes through additional props" time="0.000949833">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/Modal.test.jsx" timestamp="2026-03-20T20:31:12.767Z" hostname="Mac.vast.farm" tests="12" failures="0" errors="0" skipped="0" time="0.479160375">
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; does not render children when show=false" time="0.032303958">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; renders children when show=true" time="0.024885834">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; renders the dialog element when show=true" time="0.157996167">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; has closeable behavior wired" time="0.039214458">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; renders with default maxWidth" time="0.006567834">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; renders with sm maxWidth" time="0.005618667">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; renders with lg maxWidth" time="0.059579667">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; renders with xl maxWidth" time="0.021212333">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; does not crash when closeable=false" time="0.005222291">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; calls onClose when closeable is true and Escape is pressed" time="0.042052292">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; does not call onClose when closeable is false and Escape is pressed" time="0.0346545">
+        </testcase>
+        <testcase classname="resources/js/test/Components/Modal.test.jsx" name="Modal &gt; uses default onClose if not provided" time="0.0486565">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/NavLink.test.jsx" timestamp="2026-03-20T20:31:12.767Z" hostname="Mac.vast.farm" tests="7" failures="0" errors="0" skipped="0" time="0.021578042">
+        <testcase classname="resources/js/test/Components/NavLink.test.jsx" name="NavLink &gt; renders children text" time="0.01456125">
+        </testcase>
+        <testcase classname="resources/js/test/Components/NavLink.test.jsx" name="NavLink &gt; renders as an anchor element" time="0.001646333">
+        </testcase>
+        <testcase classname="resources/js/test/Components/NavLink.test.jsx" name="NavLink &gt; applies active styling when active=true" time="0.000938875">
+        </testcase>
+        <testcase classname="resources/js/test/Components/NavLink.test.jsx" name="NavLink &gt; applies inactive styling when active=false" time="0.000757292">
+        </testcase>
+        <testcase classname="resources/js/test/Components/NavLink.test.jsx" name="NavLink &gt; defaults to active=false" time="0.000923292">
+        </testcase>
+        <testcase classname="resources/js/test/Components/NavLink.test.jsx" name="NavLink &gt; includes transition classes" time="0.000959541">
+        </testcase>
+        <testcase classname="resources/js/test/Components/NavLink.test.jsx" name="NavLink &gt; merges custom className" time="0.000822875">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/PixelAvatar.test.jsx" timestamp="2026-03-20T20:31:12.768Z" hostname="Mac.vast.farm" tests="10" failures="0" errors="0" skipped="0" time="0.357022625">
+        <testcase classname="resources/js/test/Components/PixelAvatar.test.jsx" name="PixelAvatar &gt; renders an SVG element" time="0.013578208">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PixelAvatar.test.jsx" name="PixelAvatar &gt; respects the size prop" time="0.0019445">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PixelAvatar.test.jsx" name="PixelAvatar &gt; uses default size of 40" time="0.001594792">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PixelAvatar.test.jsx" name="PixelAvatar &gt; has an accessible aria-label" time="0.157933292">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PixelAvatar.test.jsx" name="PixelAvatar &gt; renders deterministically for the same farmerId" time="0.009111875">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PixelAvatar.test.jsx" name="PixelAvatar &gt; renders different avatars for different farmerIds" time="0.004972542">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PixelAvatar.test.jsx" name="PixelAvatar &gt; handles missing farmerId gracefully" time="0.002748416">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PixelAvatar.test.jsx" name="PixelAvatar &gt; applies custom className" time="0.008940542">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PixelAvatar.test.jsx" name="PixelAvatar &gt; renders colored pixel rects inside the SVG" time="0.005851792">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PixelAvatar.test.jsx" name="PixelAvatar &gt; generates all 8 unique characters across different inputs" time="0.149202041">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/PrimaryButton.test.jsx" timestamp="2026-03-20T20:31:12.768Z" hostname="Mac.vast.farm" tests="8" failures="0" errors="0" skipped="0" time="0.249636208">
+        <testcase classname="resources/js/test/Components/PrimaryButton.test.jsx" name="PrimaryButton &gt; renders children text" time="0.030976333">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PrimaryButton.test.jsx" name="PrimaryButton &gt; renders as a button element" time="0.134711708">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PrimaryButton.test.jsx" name="PrimaryButton &gt; applies gray background classes" time="0.026128583">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PrimaryButton.test.jsx" name="PrimaryButton &gt; applies opacity-25 when disabled" time="0.011432584">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PrimaryButton.test.jsx" name="PrimaryButton &gt; does not apply opacity-25 when not disabled" time="0.01495275">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PrimaryButton.test.jsx" name="PrimaryButton &gt; merges custom className" time="0.009646625">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PrimaryButton.test.jsx" name="PrimaryButton &gt; handles click events" time="0.015343">
+        </testcase>
+        <testcase classname="resources/js/test/Components/PrimaryButton.test.jsx" name="PrimaryButton &gt; passes through additional props" time="0.005036875">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/ProfilePictureForm.test.jsx" timestamp="2026-03-20T20:31:12.769Z" hostname="Mac.vast.farm" tests="2" failures="0" errors="0" skipped="0" time="0.032348875">
+        <testcase classname="resources/js/test/Components/ProfilePictureForm.test.jsx" name="ProfilePictureForm &gt; renders the upload tab by default" time="0.02719875">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ProfilePictureForm.test.jsx" name="ProfilePictureForm &gt; displays the filename correctly and prevents overflow when a file is selected" time="0.004162417">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/ResponsiveNavLink.test.jsx" timestamp="2026-03-20T20:31:12.769Z" hostname="Mac.vast.farm" tests="8" failures="0" errors="0" skipped="0" time="0.023057834">
+        <testcase classname="resources/js/test/Components/ResponsiveNavLink.test.jsx" name="ResponsiveNavLink &gt; renders children text" time="0.0152805">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ResponsiveNavLink.test.jsx" name="ResponsiveNavLink &gt; renders as an anchor element" time="0.001405166">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ResponsiveNavLink.test.jsx" name="ResponsiveNavLink &gt; applies active styling when active=true" time="0.000916291">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ResponsiveNavLink.test.jsx" name="ResponsiveNavLink &gt; applies inactive styling when active=false" time="0.0009805">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ResponsiveNavLink.test.jsx" name="ResponsiveNavLink &gt; defaults to active=false" time="0.001190083">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ResponsiveNavLink.test.jsx" name="ResponsiveNavLink &gt; has border-l-4 for left border indicator" time="0.000764625">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ResponsiveNavLink.test.jsx" name="ResponsiveNavLink &gt; merges custom className" time="0.000678458">
+        </testcase>
+        <testcase classname="resources/js/test/Components/ResponsiveNavLink.test.jsx" name="ResponsiveNavLink &gt; passes through additional props" time="0.000776042">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/SecondaryButton.test.jsx" timestamp="2026-03-20T20:31:12.770Z" hostname="Mac.vast.farm" tests="9" failures="0" errors="0" skipped="0" time="0.307200917">
+        <testcase classname="resources/js/test/Components/SecondaryButton.test.jsx" name="SecondaryButton &gt; renders children text" time="0.019462792">
+        </testcase>
+        <testcase classname="resources/js/test/Components/SecondaryButton.test.jsx" name="SecondaryButton &gt; renders as a button element" time="0.127986458">
+        </testcase>
+        <testcase classname="resources/js/test/Components/SecondaryButton.test.jsx" name="SecondaryButton &gt; defaults to type=&quot;button&quot;" time="0.0137235">
+        </testcase>
+        <testcase classname="resources/js/test/Components/SecondaryButton.test.jsx" name="SecondaryButton &gt; accepts custom type" time="0.049798875">
+        </testcase>
+        <testcase classname="resources/js/test/Components/SecondaryButton.test.jsx" name="SecondaryButton &gt; applies white background classes" time="0.012834833">
+        </testcase>
+        <testcase classname="resources/js/test/Components/SecondaryButton.test.jsx" name="SecondaryButton &gt; applies opacity-25 when disabled" time="0.009631917">
+        </testcase>
+        <testcase classname="resources/js/test/Components/SecondaryButton.test.jsx" name="SecondaryButton &gt; does not apply opacity-25 when not disabled" time="0.014330459">
+        </testcase>
+        <testcase classname="resources/js/test/Components/SecondaryButton.test.jsx" name="SecondaryButton &gt; merges custom className" time="0.014905209">
+        </testcase>
+        <testcase classname="resources/js/test/Components/SecondaryButton.test.jsx" name="SecondaryButton &gt; handles click events" time="0.043402875">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/StatCard.test.jsx" timestamp="2026-03-20T20:31:12.770Z" hostname="Mac.vast.farm" tests="7" failures="0" errors="0" skipped="0" time="0.029236917">
+        <testcase classname="resources/js/test/Components/StatCard.test.jsx" name="StatCard &gt; renders label and value" time="0.018286583">
+        </testcase>
+        <testcase classname="resources/js/test/Components/StatCard.test.jsx" name="StatCard &gt; renders sub text when provided" time="0.00140975">
+        </testcase>
+        <testcase classname="resources/js/test/Components/StatCard.test.jsx" name="StatCard &gt; does not render sub text when not provided" time="0.003933584">
+        </testcase>
+        <testcase classname="resources/js/test/Components/StatCard.test.jsx" name="StatCard &gt; renders with icon when provided" time="0.00178025">
+        </testcase>
+        <testcase classname="resources/js/test/Components/StatCard.test.jsx" name="StatCard &gt; renders with matrix theme styling" time="0.001217875">
+        </testcase>
+        <testcase classname="resources/js/test/Components/StatCard.test.jsx" name="StatCard &gt; renders with plasma theme styling" time="0.000814167">
+        </testcase>
+        <testcase classname="resources/js/test/Components/StatCard.test.jsx" name="StatCard &gt; renders with void theme styling" time="0.0007675">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Components/TextInput.test.jsx" timestamp="2026-03-20T20:31:12.771Z" hostname="Mac.vast.farm" tests="10" failures="0" errors="0" skipped="0" time="0.044881">
+        <testcase classname="resources/js/test/Components/TextInput.test.jsx" name="TextInput &gt; renders an input element" time="0.033526917">
+        </testcase>
+        <testcase classname="resources/js/test/Components/TextInput.test.jsx" name="TextInput &gt; defaults to type=&quot;text&quot;" time="0.001126042">
+        </testcase>
+        <testcase classname="resources/js/test/Components/TextInput.test.jsx" name="TextInput &gt; accepts custom type" time="0.000872083">
+        </testcase>
+        <testcase classname="resources/js/test/Components/TextInput.test.jsx" name="TextInput &gt; applies theme-aware classes" time="0.000707083">
+        </testcase>
+        <testcase classname="resources/js/test/Components/TextInput.test.jsx" name="TextInput &gt; merges custom className" time="0.000877333">
+        </testcase>
+        <testcase classname="resources/js/test/Components/TextInput.test.jsx" name="TextInput &gt; auto-focuses when isFocused is true" time="0.002145542">
+        </testcase>
+        <testcase classname="resources/js/test/Components/TextInput.test.jsx" name="TextInput &gt; does not auto-focus when isFocused is false" time="0.000678959">
+        </testcase>
+        <testcase classname="resources/js/test/Components/TextInput.test.jsx" name="TextInput &gt; exposes focus via imperative handle ref" time="0.000882167">
+        </testcase>
+        <testcase classname="resources/js/test/Components/TextInput.test.jsx" name="TextInput &gt; handles onChange events" time="0.002043959">
+        </testcase>
+        <testcase classname="resources/js/test/Components/TextInput.test.jsx" name="TextInput &gt; passes through additional props" time="0.000820167">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Contexts/ThemeContext.test.jsx" timestamp="2026-03-20T20:31:12.771Z" hostname="Mac.vast.farm" tests="21" failures="0" errors="0" skipped="0" time="0.379746583">
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; defaults to matrix theme" time="0.013840709">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; respects initialTheme prop" time="0.001186625">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; provides correct chart color for matrix" time="0.000902917">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; provides correct chart color for plasma" time="0.000805875">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; provides correct chart color for void" time="0.001020583">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; switches theme on setTheme call" time="0.173927875">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; persists theme to localStorage" time="0.036792667">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; restores theme from localStorage" time="0.00116625">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; falls back to matrix if stored theme is invalid" time="0.001007291">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; ignores invalid theme names" time="0.043702542">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; calls fetch to persist theme to server" time="0.045391791">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="ThemeContext &gt; catches and ignores network errors when persisting theme" time="0.034415792">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="themes object &gt; has exactly 3 themes" time="0.000395167">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="themes object &gt; has matrix, plasma, and void themes" time="0.000183917">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="themes object &gt; matrix theme has all required keys" time="0.0002785">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="themes object &gt; plasma theme has all required keys" time="0.000241458">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="themes object &gt; void theme has all required keys" time="0.000241875">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="themes object &gt; matrix theme colors has primary and background" time="0.000107042">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="themes object &gt; plasma theme colors has primary and background" time="0.000092583">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="themes object &gt; void theme colors has primary and background" time="0.000092709">
+        </testcase>
+        <testcase classname="resources/js/test/Contexts/ThemeContext.test.jsx" name="useTheme &gt; throws when used outside ThemeProvider" time="0.022731916">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" timestamp="2026-03-20T20:31:12.772Z" hostname="Mac.vast.farm" tests="16" failures="0" errors="0" skipped="0" time="0.461525625">
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; renders children content" time="0.0290555">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; displays user name in navigation" time="0.011858625">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; displays user email in mobile nav" time="0.008679417">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; displays VAST.FARM branding" time="0.008507">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; shows navigation links" time="0.023244">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; shows theme switcher with all 3 theme options" time="0.010873875">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; renders header slot when provided" time="0.0067205">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; does not render header element when header prop is null" time="0.008232667">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; hides admin link for non-admin users" time="0.02946975">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; shows admin link for admin users" time="0.008049208">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; has min-h-screen on root" time="0.0047335">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; renders with nav, main, and footer structure" time="0.004870541">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; handles theme switching via buttons" time="0.051020042">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; toggles mobile navigation upon hamburger button click" time="0.029169">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; renders guest login links when user is null" time="0.004626417">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/AuthenticatedLayout.test.jsx" name="AuthenticatedLayout &gt; renders desktop user dropdown and links" time="0.220493917">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Layouts/GuestLayout.test.jsx" timestamp="2026-03-20T20:31:12.773Z" hostname="Mac.vast.farm" tests="9" failures="0" errors="0" skipped="0" time="0.134045417">
+        <testcase classname="resources/js/test/Layouts/GuestLayout.test.jsx" name="GuestLayout &gt; renders children content" time="0.046414375">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/GuestLayout.test.jsx" name="GuestLayout &gt; displays VAST branding" time="0.01019325">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/GuestLayout.test.jsx" name="GuestLayout &gt; displays the terminal header label" time="0.010649292">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/GuestLayout.test.jsx" name="GuestLayout &gt; includes the Footer component" time="0.030353375">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/GuestLayout.test.jsx" name="GuestLayout &gt; renders with matrix theme" time="0.004470458">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/GuestLayout.test.jsx" name="GuestLayout &gt; renders with plasma theme" time="0.018818791">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/GuestLayout.test.jsx" name="GuestLayout &gt; renders with void theme" time="0.004809167">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/GuestLayout.test.jsx" name="GuestLayout &gt; has font-mono class on root" time="0.003511625">
+        </testcase>
+        <testcase classname="resources/js/test/Layouts/GuestLayout.test.jsx" name="GuestLayout &gt; has min-h-screen on root" time="0.003524708">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/hooks/useAdminMetrics.test.jsx" timestamp="2026-03-20T20:31:12.773Z" hostname="Mac.vast.farm" tests="2" failures="0" errors="0" skipped="0" time="0.00961625">
+        <testcase classname="resources/js/test/hooks/useAdminMetrics.test.jsx" name="useAdminMetrics &gt; returns initial metrics" time="0.007213042">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useAdminMetrics.test.jsx" name="useAdminMetrics &gt; updates metrics when channel event is received" time="0.001479542">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/hooks/useChannel.test.jsx" timestamp="2026-03-20T20:31:12.774Z" hostname="Mac.vast.farm" tests="10" failures="0" errors="0" skipped="0" time="0.015154583">
+        <testcase classname="resources/js/test/hooks/useChannel.test.jsx" name="useChannel &gt; does not throw when echo is null" time="0.007565833">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useChannel.test.jsx" name="useChannel &gt; does not throw when channelName is empty" time="0.000634334">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useChannel.test.jsx" name="useChannel &gt; does not throw when channelName is null" time="0.000543209">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useChannel.test.jsx" name="useChannel &gt; does not throw when eventName is empty" time="0.000503083">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useChannel.test.jsx" name="useChannel &gt; does not throw when eventName is null" time="0.00066925">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useChannel.test.jsx" name="useChannel &gt; accepts private option without error" time="0.000482958">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useChannel.test.jsx" name="useChannel &gt; callback ref is updated on rerender" time="0.000742625">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useChannel.test.jsx" name="useChannel &gt; subscribes to public channel and leaves on unmount" time="0.001739875">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useChannel.test.jsx" name="useChannel &gt; subscribes to private channel and leaves on unmount" time="0.000648708">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useChannel.test.jsx" name="useChannel &gt; calls the provided callback when the channel receives an event" time="0.000637958">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/hooks/useFarmerChannel.test.jsx" timestamp="2026-03-20T20:31:12.774Z" hostname="Mac.vast.farm" tests="12" failures="0" errors="0" skipped="0" time="0.015900209">
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; returns default initial state" time="0.00736325">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; returns initial stats when provided" time="0.000619792">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; returns initial payouts when provided" time="0.00089">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; constructs channel name from launcherId" time="0.000792583">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; handles null launcherId gracefully" time="0.000683917">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; handles empty initial object" time="0.000434875">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; does not throw when hook is unmounted" time="0.000584667">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; updates state when PartialReceived event is triggered" time="0.0013365">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; updates FarmerStats when FarmerStatsUpdated event is triggered" time="0.000611792">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; adds payout when PayoutProcessed event is triggered" time="0.000529083">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; updates state when PartialReceived event is triggered and stats are null" time="0.000516417">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useFarmerChannel.test.jsx" name="useFarmerChannel &gt; does not update farmerStats points when new_total_points is undefined" time="0.00055225">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/hooks/usePoolStats.test.jsx" timestamp="2026-03-20T20:31:12.775Z" hostname="Mac.vast.farm" tests="10" failures="0" errors="0" skipped="0" time="0.015574542">
+        <testcase classname="resources/js/test/hooks/usePoolStats.test.jsx" name="usePoolStats &gt; returns default null/empty values when no initial data" time="0.00758675">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/usePoolStats.test.jsx" name="usePoolStats &gt; returns initial globalStats" time="0.000705792">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/usePoolStats.test.jsx" name="usePoolStats &gt; returns initial recentBlocks" time="0.00102825">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/usePoolStats.test.jsx" name="usePoolStats &gt; returns initial rankings as leaderboard" time="0.000699417">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/usePoolStats.test.jsx" name="usePoolStats &gt; handles empty initial object" time="0.000703291">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/usePoolStats.test.jsx" name="usePoolStats &gt; does not throw when hook is unmounted" time="0.000767667">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/usePoolStats.test.jsx" name="usePoolStats &gt; updates poolStats on PoolStatsUpdated event" time="0.001093375">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/usePoolStats.test.jsx" name="usePoolStats &gt; adds new block on NewBlockFound event" time="0.000753375">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/usePoolStats.test.jsx" name="usePoolStats &gt; updates leaderboard on LeaderboardUpdated event" time="0.000683334">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/usePoolStats.test.jsx" name="usePoolStats &gt; does not update leaderboard if rankings is missing in LeaderboardUpdated event" time="0.000641875">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/hooks/useWsGlow.test.jsx" timestamp="2026-03-20T20:31:12.775Z" hostname="Mac.vast.farm" tests="7" failures="0" errors="0" skipped="0" time="0.01474325">
+        <testcase classname="resources/js/test/hooks/useWsGlow.test.jsx" name="useWsGlow &gt; returns empty string on initial mount" time="0.007579625">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useWsGlow.test.jsx" name="useWsGlow &gt; returns glow class when value changes" time="0.001551875">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useWsGlow.test.jsx" name="useWsGlow &gt; glow fades after default duration (1500ms)" time="0.00143475">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useWsGlow.test.jsx" name="useWsGlow &gt; glow fades after custom duration" time="0.000871791">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useWsGlow.test.jsx" name="useWsGlow &gt; uses custom color in class name" time="0.000692833">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useWsGlow.test.jsx" name="useWsGlow &gt; re-triggers glow on rapid successive changes" time="0.001127666">
+        </testcase>
+        <testcase classname="resources/js/test/hooks/useWsGlow.test.jsx" name="useWsGlow &gt; does not glow when value stays the same" time="0.000613875">
+        </testcase>
+    </testsuite>
+    <testsuite name="resources/js/test/Pages/Admin/Login.test.jsx" timestamp="2026-03-20T20:31:12.776Z" hostname="Mac.vast.farm" tests="9" failures="0" errors="0" skipped="0" time="0.427149">
+        <testcase classname="resources/js/test/Pages/Admin/Login.test.jsx" name="Admin/Login Component &gt; renders the login form correctly" time="0.236847792">
+        </testcase>
+        <testcase classname="resources/js/test/Pages/Admin/Login.test.jsx" name="Admin/Login Component &gt; displays status message if provided" time="0.00961775">
+        </testcase>
+        <testcase classname="resources/js/test/Pages/Admin/Login.test.jsx" name="Admin/Login Component &gt; updates email on input" time="0.010284875">
+        </testcase>
+        <testcase classname="resources/js/test/Pages/Admin/Login.test.jsx" name="Admin/Login Component &gt; updates password on input" time="0.011704125">
+        </testcase>
+        <testcase classname="resources/js/test/Pages/Admin/Login.test.jsx" name="Admin/Login Component &gt; updates remember checkbox on click" time="0.009200084">
+        </testcase>
+        <testcase classname="resources/js/test/Pages/Admin/Login.test.jsx" name="Admin/Login Component &gt; submits the form to admin.login route" time="0.085492208">
+        </testcase>
+        <testcase classname="resources/js/test/Pages/Admin/Login.test.jsx" name="Admin/Login Component &gt; disables the submit button while processing" time="0.048002042">
+        </testcase>
+        <testcase classname="resources/js/test/Pages/Admin/Login.test.jsx" name="Admin/Login Component &gt; displays validation errors" time="0.01035725">
+        </testcase>
+        <testcase classname="resources/js/test/Pages/Admin/Login.test.jsx" name="Admin/Login Component &gt; clears the password field on unmount" time="0.004583417">
+        </testcase>
+    </testsuite>
+</testsuites>

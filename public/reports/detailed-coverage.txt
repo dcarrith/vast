@@ -1,0 +1,136 @@
+
+Deprecated: Tests\Unit\SecurityHeadersTest::sendThroughMiddleware(): Implicitly marking parameter $request as nullable is deprecated, the explicit nullable type must be used instead in /Users/dcarrith/Repositories/vast/tests/Unit/SecurityHeadersTest.php on line 12
+PHPUnit 11.5.52 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.2 with Xdebug 3.5.0
+Configuration: /Users/dcarrith/Repositories/vast/phpunit.xml
+
+...............................................................  63 / 418 ( 15%)
+............................................................... 126 / 418 ( 30%)
+............................................................... 189 / 418 ( 45%)
+............................................................... 252 / 418 ( 60%)
+............................................................... 315 / 418 ( 75%)
+............................................................... 378 / 418 ( 90%)
+..........R.............................                        418 / 418 (100%)
+
+Time: 00:17.093, Memory: 108.50 MB
+
+There was 1 risky test:
+
+1) Tests\Feature\ProfileTest::test_mysql_date_expression
+This test did not perform any assertions
+
+/Users/dcarrith/Repositories/vast/tests/Feature/ProfileTest.php:193
+
+OK, but there were issues!
+Tests: 418, Assertions: 1396, Risky: 1.
+
+Generating code coverage report in HTML format ... done [00:00.126]
+
+
+Code Coverage Report:
+  2026-03-06 00:08:23
+
+ Summary:
+  Classes: 87.76% (43/49)
+  Methods: 94.35% (167/177)
+  Lines:   98.94% (1966/1987)
+
+App\Console\Commands\BroadcastAdminMetrics
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  7/  7)
+App\Console\Commands\BroadcastPoolStats
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 22/ 22)
+App\Console\Commands\CheckPayoutStatus
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 35/ 35)
+App\Console\Commands\CollectRewards
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 40/ 40)
+App\Console\Commands\CreatePayouts
+  Methods: 100.00% ( 6/ 6)   Lines: 100.00% ( 80/ 80)
+App\Console\Commands\GenerateLoginLink
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 37/ 37)
+App\Events\AdminMetricsUpdated
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  5/  5)
+App\Events\FarmerStatsUpdated
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  5/  5)
+App\Events\LeaderboardUpdated
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  5/  5)
+App\Events\NewBlockFound
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  5/  5)
+App\Events\PartialReceived
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  5/  5)
+App\Events\PayoutProcessed
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  5/  5)
+App\Events\PoolStatsUpdated
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  5/  5)
+App\Http\Controllers\AdminController
+  Methods:  95.45% (21/22)   Lines:  99.77% (431/432)
+App\Http\Controllers\Auth\AuthenticatedSessionController
+  Methods:  66.67% ( 2/ 3)   Lines:  63.64% (  7/ 11)
+App\Http\Controllers\Auth\ConfirmablePasswordController
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 11/ 11)
+App\Http\Controllers\Auth\EmailVerificationNotificationController
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  5/  5)
+App\Http\Controllers\Auth\EmailVerificationPromptController
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  4/  4)
+App\Http\Controllers\Auth\NewPasswordController
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 24/ 24)
+App\Http\Controllers\Auth\PasswordController
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  9/  9)
+App\Http\Controllers\Auth\PasswordResetLinkController
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 14/ 14)
+App\Http\Controllers\Auth\RegisteredUserController
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 14/ 14)
+App\Http\Controllers\Auth\VerifyEmailController
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  7/  7)
+App\Http\Controllers\CostReportController
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 21/ 21)
+App\Http\Controllers\FarmerProfileController
+  Methods:   0.00% ( 0/ 1)   Lines:  97.97% (241/246)
+App\Http\Controllers\LeaderboardController
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 17/ 17)
+App\Http\Controllers\PoolController
+  Methods:  63.64% ( 7/11)   Lines:  97.21% (209/215)
+App\Http\Controllers\ProfileController
+  Methods:  77.78% ( 7/ 9)   Lines:  97.37% (111/114)
+App\Http\Middleware\AdminMiddleware
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  4/  4)
+App\Http\Middleware\ApplyFarmerSessionLifetime
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  4/  4)
+App\Http\Middleware\HandleInertiaRequests
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  8/  8)
+App\Http\Middleware\SecurityHeaders
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  7/  7)
+App\Http\Requests\Auth\LoginRequest
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 23/ 23)
+App\Http\Requests\ProfileUpdateRequest
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 11/ 11)
+App\Jobs\MockTestJob
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  4/  4)
+App\Jobs\ProcessPayoutBatch
+  Methods: 100.00% ( 6/ 6)   Lines: 100.00% ( 45/ 45)
+App\Jobs\TestJob
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  2/  2)
+App\Models\Farmer
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 10/ 10)
+App\Models\Partial
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Models\Payout
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  3/  3)
+App\Models\PayoutBatch
+  Methods: 100.00% (10/10)   Lines: 100.00% ( 30/ 30)
+App\Models\PoolSetting
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  7/  7)
+App\Models\User
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  4/  4)
+App\Providers\AppServiceProvider
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 30/ 30)
+App\Services\BlsService
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 52/ 52)
+App\Services\ChiaService
+  Methods: 100.00% ( 6/ 6)   Lines: 100.00% ( 35/ 35)
+App\Services\PayoutService
+  Methods:  85.71% ( 6/ 7)   Lines:  98.72% (154/156)
+App\Services\PoolSettingService
+  Methods: 100.00% (13/13)   Lines: 100.00% ( 60/ 60)
+App\Services\WalletService
+  Methods: 100.00% ( 8/ 8)   Lines: 100.00% ( 91/ 91)

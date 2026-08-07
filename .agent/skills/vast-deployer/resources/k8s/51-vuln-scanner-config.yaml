@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vuln-scanner-config
+  namespace: vast
+data:
+  targets.txt: |
+    # Internal Kubernetes services (direct cluster DNS)
+    http://vast-web.vast.svc.cluster.local
+    http://vast-reverb.vast.svc.cluster.local:8080
+    http://ingress-nginx-controller.ingress-nginx.svc.cluster.local
+
+    # External-facing ingress endpoints (scanned via ingress controller)
+    https://vast.farm
+    https://mcpch.ai
+    https://data.higgs.global

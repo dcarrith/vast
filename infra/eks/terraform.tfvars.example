@@ -1,0 +1,41 @@
+# =============================================================================
+# Vast EKS Infrastructure — Example Variable Values
+# =============================================================================
+# Copy this file to a .tfvars file and customize for your environment:
+#   cp terraform.tfvars.example environments/myenv.tfvars
+#
+# Apply with:
+#   terraform plan -var-file=environments/myenv.tfvars
+# =============================================================================
+
+# General
+region       = "us-east-1"
+environment  = "dev"
+cluster_name = "vast-eks"
+
+# Networking
+vpc_cidr                = "10.0.0.0/16"
+availability_zone_count = 3
+
+# EKS
+kubernetes_version             = "1.34"
+cluster_endpoint_public_access = false
+cluster_log_types              = ["audit", "api", "authenticator", "controllerManager", "scheduler"]
+
+# Node Group
+node_instance_types = ["m6i.large"]
+node_capacity_type  = "ON_DEMAND"
+node_min_size       = 2
+node_max_size       = 6
+node_desired_size   = 3
+node_disk_size      = 50
+
+# DNS
+enable_dns_routing = false
+domain_names       = []
+
+# Tags
+tags = {
+  Team    = "platform"
+  Service = "vast-farm"
+}

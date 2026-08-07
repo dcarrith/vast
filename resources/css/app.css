@@ -1,3 +1,84 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer utilities {
+    .terminal-text {
+        @apply font-mono tracking-widest uppercase;
+    }
+
+    .blinking-cursor::after {
+        content: '_';
+        @apply animate-pulse text-matrix-green;
+    }
+
+    .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+    }
+
+    .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+}
+
+/* ─── WebSocket Glow Debug Effect ─────────────────────────────── */
+/* Applied via useWsGlow hook when a value is updated in realtime  */
+
+@keyframes ws-glow-pulse {
+    0% {
+        filter: brightness(1);
+        transform: scale(1);
+    }
+
+    15% {
+        filter: brightness(1.6);
+        transform: scale(1.05);
+    }
+
+    40% {
+        filter: brightness(1.3);
+        transform: scale(1.02);
+    }
+
+    100% {
+        filter: brightness(1);
+        transform: scale(1);
+    }
+}
+
+.ws-glow {
+    animation: ws-glow-pulse 1.5s ease-out;
+    display: inline-block;
+    /* needed for transform */
+    transition: text-shadow 0.3s ease-out;
+}
+
+/* Color variants */
+.ws-glow--cyan {
+    text-shadow:
+        0 0 6px rgba(0, 255, 255, 0.9),
+        0 0 14px rgba(0, 255, 255, 0.6),
+        0 0 28px rgba(0, 255, 255, 0.3);
+}
+
+.ws-glow--green {
+    text-shadow:
+        0 0 6px rgba(0, 255, 65, 0.9),
+        0 0 14px rgba(0, 255, 65, 0.6),
+        0 0 28px rgba(0, 255, 65, 0.3);
+}
+
+.ws-glow--amber {
+    text-shadow:
+        0 0 6px rgba(255, 191, 0, 0.9),
+        0 0 14px rgba(255, 191, 0, 0.6),
+        0 0 28px rgba(255, 191, 0, 0.3);
+}
+
+.ws-glow--magenta {
+    text-shadow:
+        0 0 6px rgba(255, 0, 200, 0.9),
+        0 0 14px rgba(255, 0, 200, 0.6),
+        0 0 28px rgba(255, 0, 200, 0.3);
+}

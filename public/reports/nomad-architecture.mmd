@@ -1,0 +1,46 @@
+graph TD
+    subgraph AWS["AWS Cloud"]
+        ALB["Application Load Balancer"]
+        
+        subgraph Tiers["Nomad Clusters (Cost Tiers)"]
+            subgraph Minimal["1. Minimal Tier (~$6/mo)"]
+                N1["1x t4g.nano (Server + Client)"]
+            end
+            subgraph Standard["2. Standard Tier (~$36/mo)"]
+                N2["3x t4g.micro (Servers)"]
+                N3["3x t4g.micro (Clients)"]
+            end
+            subgraph HA["3. High Availability (~$98/mo)"]
+                N4["3x t4g.small (Servers)"]
+                N5["5x t4g.small (Clients)"]
+            end
+        end
+
+        subgraph Workloads["Web3 Workloads"]
+            W1["Web3 Sites"]
+            W2["Chia Node"]
+            W3["Datalayer Node"]
+            W4["Dig Network Node"]
+        end
+        
+        EFS["Elastic File System (EFS)"]
+        RDS["RDS PostgreSQL"]
+    end
+
+    Users(("Users")) --> ALB
+    ALB --> Tiers
+    Tiers --> Workloads
+    Workloads --> EFS
+    Workloads --> RDS
+    
+    classDef aws fill:#FF9900,stroke:#232F3E,stroke-width:2px,color:white;
+    classDef compute fill:#E7157B,stroke:#232F3E,stroke-width:2px,color:white;
+    classDef storage fill:#3F8624,stroke:#232F3E,stroke-width:2px,color:white;
+    classDef db fill:#336690,stroke:#232F3E,stroke-width:2px,color:white;
+    classDef web3 fill:#27B376,stroke:#232F3E,stroke-width:2px,color:white;
+    
+    class ALB aws;
+    class N1,N2,N3,N4,N5 compute;
+    class EFS storage;
+    class RDS db;
+    class W1,W2,W3,W4 web3;

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Vast Pool Horizon Console</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#38ff14",
+                        "primary-dim": "#22C55E",
+                        "background-light": "#f6f8f5",
+                        "background-dark": "#0D0D0D",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "monospace"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                },
+            },
+        }
+    </script>
+<style>
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: #0D0D0D;
+            color: #38ff14;
+        }
+        .scanline-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.02), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.02));
+            background-size: 100% 4px, 3px 100%;
+            pointer-events: none;
+            z-index: 100;
+            opacity: 0.3;
+        }
+        .neon-glow {
+            text-shadow: 0 0 8px rgba(56, 255, 20, 0.6);
+        }
+        .neon-border {
+            box-shadow: 0 0 5px rgba(56, 255, 20, 0.2);
+        }
+        .pulsing-dot {
+            box-shadow: 0 0 10px #38ff14;
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(1.2); }
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-primary overflow-x-hidden selection:bg-primary selection:text-background-dark">
+<div class="scanline-overlay"></div>
+<div class="flex h-screen overflow-hidden">
+<!-- Sidebar Navigation -->
+<aside class="w-72 flex-shrink-0 flex flex-col border-r border-primary/20 bg-background-dark/80 backdrop-blur-md z-10">
+<div class="p-6 border-b border-primary/20">
+<div class="flex flex-col">
+<h1 class="text-primary text-xl font-bold tracking-widest neon-glow">VAST_POOL</h1>
+<p class="text-primary-dim text-xs font-medium mt-1">HORIZON_CONSOLE_V3.0</p>
+</div>
+</div>
+<nav class="flex-1 overflow-y-auto py-6 px-4 space-y-2">
+<div class="group flex items-center gap-3 px-3 py-2.5 rounded bg-primary/10 border border-primary/30 text-primary">
+<span class="material-symbols-outlined text-lg">terminal</span>
+<span class="text-sm font-bold tracking-tight uppercase">&gt; DASHBOARD</span>
+</div>
+<div class="group flex items-center gap-3 px-3 py-2.5 rounded hover:bg-primary/5 transition-colors cursor-pointer text-primary/70 hover:text-primary">
+<span class="material-symbols-outlined text-lg">monitoring</span>
+<span class="text-sm font-bold tracking-tight uppercase">&gt; MONITORING</span>
+</div>
+<div class="group flex items-center gap-3 px-3 py-2.5 rounded hover:bg-primary/5 transition-colors cursor-pointer text-primary/70 hover:text-primary">
+<span class="material-symbols-outlined text-lg">bar_chart</span>
+<span class="text-sm font-bold tracking-tight uppercase">&gt; METRICS</span>
+</div>
+<div class="group flex items-center gap-3 px-3 py-2.5 rounded hover:bg-primary/5 transition-colors cursor-pointer text-primary/70 hover:text-primary">
+<span class="material-symbols-outlined text-lg">layers</span>
+<span class="text-sm font-bold tracking-tight uppercase">&gt; BATCHES</span>
+</div>
+<div class="group flex items-center gap-3 px-3 py-2.5 rounded hover:bg-primary/5 transition-colors cursor-pointer text-primary/70 hover:text-primary">
+<span class="material-symbols-outlined text-lg">schedule</span>
+<span class="text-sm font-bold tracking-tight uppercase">&gt; PENDING_JOBS</span>
+</div>
+<div class="group flex items-center gap-3 px-3 py-2.5 rounded hover:bg-primary/5 transition-colors cursor-pointer text-primary/70 hover:text-primary">
+<span class="material-symbols-outlined text-lg) check_circle&lt;/span&gt; &lt;span class=" font-bold="" text-sm="" tracking-tight="" uppercase"="">work_history</span>
+</div>
+<div class="group flex items-center gap-3 px-3 py-2.5 rounded hover:bg-primary/5 transition-colors cursor-pointer text-primary/70 hover:text-primary">
+<span class="material-symbols-outlined text-lg">warning</span>
+<span class="text-sm font-bold tracking-tight uppercase">&gt; FAILED_JOBS</span>
+</div>
+</nav>
+<div class="p-6 border-t border-primary/20 bg-primary/5">
+<button class="w-full flex items-center justify-center gap-2 h-10 px-4 bg-primary text-background-dark text-xs font-black rounded tracking-widest hover:brightness-110 active:scale-[0.98] transition-all">
+<span class="material-symbols-outlined text-sm">power_settings_new</span>
+                    TERMINAL_LOGOUT
+                </button>
+</div>
+</aside>
+<!-- Main Content -->
+<main class="flex-1 flex flex-col overflow-hidden">
+<!-- Header Metrics -->
+<header class="h-20 border-b border-primary/20 bg-background-dark/50 flex items-center px-8 gap-12 overflow-x-auto no-scrollbar">
+<div class="flex items-center gap-3 whitespace-nowrap">
+<div class="w-2.5 h-2.5 rounded-full bg-primary pulsing-dot"></div>
+<div>
+<p class="text-[10px] text-primary/50 font-bold uppercase leading-none mb-1">SYS_STATUS</p>
+<p class="text-primary text-sm font-bold tracking-widest">ACTIVE</p>
+</div>
+</div>
+<div class="h-8 w-px bg-primary/20"></div>
+<div class="flex flex-col whitespace-nowrap">
+<p class="text-[10px] text-primary/50 font-bold uppercase leading-none mb-1">JOBS_PER_MINUTE</p>
+<div class="flex items-baseline gap-2">
+<p class="text-primary text-lg font-bold tracking-tight neon-glow">452</p>
+<span class="text-[10px] text-primary font-bold">+12% ↑</span>
+</div>
+</div>
+<div class="flex flex-col whitespace-nowrap">
+<p class="text-[10px] text-primary/50 font-bold uppercase leading-none mb-1">PROCESSES</p>
+<div class="flex items-baseline gap-2">
+<p class="text-primary text-lg font-bold tracking-tight neon-glow">12</p>
+<span class="text-[10px] text-red-500 font-bold">-2% ↓</span>
+</div>
+</div>
+<div class="flex flex-col whitespace-nowrap">
+<p class="text-[10px] text-primary/50 font-bold uppercase leading-none mb-1">TOTAL_THROUGHPUT</p>
+<p class="text-primary text-lg font-bold tracking-tight neon-glow">894,221</p>
+</div>
+<div class="flex flex-col whitespace-nowrap ml-auto">
+<p class="text-[10px] text-primary/50 font-bold uppercase leading-none mb-1">UPTIME_CLOCK</p>
+<p class="text-primary text-sm font-bold tracking-widest font-mono">14D:02H:44M:12S</p>
+</div>
+</header>
+<!-- Dashboard Body -->
+<div class="flex-1 overflow-y-auto p-8 space-y-8">
+<!-- Main Job Console Table -->
+<div class="space-y-4">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary neon-glow">list_alt</span>
+<h2 class="text-primary text-lg font-bold tracking-[0.2em] uppercase neon-glow">RECENT_JOBS_LOG</h2>
+</div>
+<div class="text-[10px] text-primary/40 font-mono italic">
+                            LAST_UPDATE: 2023-10-24_14:02:44
+                        </div>
+</div>
+<div class="rounded-lg border border-primary-dim/40 bg-background-dark/60 overflow-hidden neon-border">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-primary/10 border-b border-primary-dim/40">
+<th class="px-6 py-4 text-[11px] font-black uppercase tracking-wider text-primary">JOB_IDENTIFIER</th>
+<th class="px-6 py-4 text-[11px] font-black uppercase tracking-wider text-primary">QUEUE_CH</th>
+<th class="px-6 py-4 text-[11px] font-black uppercase tracking-wider text-primary">STATUS_CODE</th>
+<th class="px-6 py-4 text-[11px] font-black uppercase tracking-wider text-primary">DURATION</th>
+<th class="px-6 py-4 text-[11px] font-black uppercase tracking-wider text-primary">COMPLETED_AT</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-primary/10">
+<tr class="group hover:bg-primary/5 transition-colors duration-150">
+<td class="px-6 py-4 text-sm font-medium text-primary/90 group-hover:text-primary transition-colors">
+                                        ProcessNewsletterDispatch
+                                    </td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">default</td>
+<td class="px-6 py-4">
+<span class="inline-flex px-2 py-0.5 border border-primary text-[10px] font-bold text-primary bg-primary/10 tracking-widest uppercase">
+                                            [SUCCESS]
+                                        </span>
+</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">1.24s</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">2023-10-24 14:02:11</td>
+</tr>
+<tr class="group hover:bg-primary/5 transition-colors duration-150">
+<td class="px-6 py-4 text-sm font-medium text-primary/90 group-hover:text-primary transition-colors">
+                                        SyncCustomerElasticIndex
+                                    </td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">high_priority</td>
+<td class="px-6 py-4">
+<span class="inline-flex px-2 py-0.5 border border-primary text-[10px] font-bold text-primary bg-primary/10 tracking-widest uppercase">
+                                            [SUCCESS]
+                                        </span>
+</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">0.78s</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">2023-10-24 14:01:55</td>
+</tr>
+<tr class="group hover:bg-primary/5 transition-colors duration-150">
+<td class="px-6 py-4 text-sm font-medium text-primary/90 group-hover:text-primary transition-colors">
+                                        GenerateInvoicePDFBatch
+                                    </td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">reports</td>
+<td class="px-6 py-4">
+<span class="inline-flex px-2 py-0.5 border border-yellow-500 text-[10px] font-bold text-yellow-500 bg-yellow-500/10 tracking-widest uppercase">
+                                            [PENDING]
+                                        </span>
+</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">--</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">--</td>
+</tr>
+<tr class="group hover:bg-primary/5 transition-colors duration-150">
+<td class="px-6 py-4 text-sm font-medium text-primary/90 group-hover:text-primary transition-colors">
+                                        RemoteApiSyncService
+                                    </td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">low_priority</td>
+<td class="px-6 py-4">
+<span class="inline-flex px-2 py-0.5 border border-red-500 text-[10px] font-bold text-red-500 bg-red-500/10 tracking-widest uppercase">
+                                            [FAILED]
+                                        </span>
+</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">4.52s</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">2023-10-24 13:58:22</td>
+</tr>
+<tr class="group hover:bg-primary/5 transition-colors duration-150">
+<td class="px-6 py-4 text-sm font-medium text-primary/90 group-hover:text-primary transition-colors">
+                                        WelcomeEmailResponder
+                                    </td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">default</td>
+<td class="px-6 py-4">
+<span class="inline-flex px-2 py-0.5 border border-primary text-[10px] font-bold text-primary bg-primary/10 tracking-widest uppercase">
+                                            [SUCCESS]
+                                        </span>
+</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">0.45s</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">2023-10-24 13:55:10</td>
+</tr>
+<tr class="group hover:bg-primary/5 transition-colors duration-150">
+<td class="px-6 py-4 text-sm font-medium text-primary/90 group-hover:text-primary transition-colors">
+                                        DatabasePruningJob
+                                    </td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">system</td>
+<td class="px-6 py-4">
+<span class="inline-flex px-2 py-0.5 border border-primary text-[10px] font-bold text-primary bg-primary/10 tracking-widest uppercase">
+                                            [SUCCESS]
+                                        </span>
+</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">2.11s</td>
+<td class="px-6 py-4 text-xs font-mono text-primary/60">2023-10-24 13:50:04</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Secondary Row -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+<!-- System Diagnostics -->
+<div class="p-6 border border-primary/20 bg-background-dark/40 rounded-lg space-y-4">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary">shield_with_heart</span>
+<h3 class="text-primary font-bold tracking-widest uppercase text-sm">SYSTEM_DIAGNOSTICS</h3>
+</div>
+<p class="text-primary/70 text-sm leading-relaxed">
+<span class="text-primary font-bold">INFO:</span> CURRENT_LOAD IS WITHIN OPTIMAL PARAMETERS. ALL WORKER NODES REPORTING ACTIVE AT 100% HEALTH. NO LATENCY SPIKES DETECTED IN REDIS_BACKEND.
+                        </p>
+<button class="flex items-center gap-2 h-8 px-4 bg-primary/10 border border-primary/40 text-primary text-[10px] font-bold uppercase tracking-widest hover:bg-primary/20 transition-all">
+                            RUN_HEALTH_CHECK
+                            <span class="material-symbols-outlined text-xs">analytics</span>
+</button>
+</div>
+<!-- Worker Nodes -->
+<div class="p-6 border border-primary/20 bg-background-dark/40 rounded-lg space-y-4">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary">dns</span>
+<h3 class="text-primary font-bold tracking-widest uppercase text-sm">WORKER_POOLS</h3>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between items-center text-xs">
+<span class="text-primary/60 font-mono">NODE_ALPHA_01</span>
+<span class="text-primary font-bold">STABLE</span>
+</div>
+<div class="w-full bg-primary/10 h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary h-full w-[85%]"></div>
+</div>
+<div class="flex justify-between items-center text-xs">
+<span class="text-primary/60 font-mono">NODE_BETA_02</span>
+<span class="text-primary font-bold">STABLE</span>
+</div>
+<div class="w-full bg-primary/10 h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary h-full w-[42%]"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer Status Bar -->
+<footer class="h-8 bg-primary/5 border-t border-primary/10 flex items-center px-6 justify-between">
+<div class="flex items-center gap-4 text-[10px] font-mono text-primary/50">
+<span>PATH: /HOME/CONSOLE/DASHBOARD</span>
+<span>USER: ROOT_VAST_ADMIN</span>
+<span>CPU_LOAD: 12.4%</span>
+</div>
+<div class="text-[10px] font-mono text-primary/50 flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+                    SYNC_CONNECTED_V.2.1.0
+                </div>
+</footer>
+</main>
+</div>
+</body></html>

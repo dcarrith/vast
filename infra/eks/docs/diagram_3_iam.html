@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>3 — IAM, Security & Encryption</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 20px;
+        }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #58a6ff, #bc8cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .page-subtitle {
+            font-size: 13px;
+            color: #8b949e;
+            margin-bottom: 24px;
+        }
+
+        .diagram-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .mermaid {
+            width: 100%;
+        }
+
+        .legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #8b949e;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page-title">3 — IAM, Security & Encryption</div>
+    <div class="page-subtitle">IAM roles, Pod Identity associations, KMS encryption, and observability</div>
+    <div class="diagram-container">
+        <pre class="mermaid">
+flowchart TB
+    subgraph CP["🔒 EKS Control Plane"]
+        API["API Server"]
+        AUTH["Auth: API + CONFIG_MAP"]
+    end
+
+    subgraph KMS["🔑 KMS Encryption"]
+        KEY["KMS Key aws/eks"]
+        ENC["Envelope Encryption · Secrets at rest"]
+        KEY --> ENC
+    end
+
+    subgraph CW["📊 CloudWatch"]
+        LOG["Log Group"]
+        L1["API"] & L2["Audit"] & L3["Auth"] & L4["Controller"] & L5["Scheduler"]
+        LOG --> L1 & L2 & L3 & L4 & L5
+    end
+
+    subgraph ROLES["👤 IAM Roles"]
+        subgraph CR["Cluster Role"]
+            CRR["vast-farm-prod-cluster"]
+            CP1["EKSClusterPolicy"]
+            CP2["EKSVPCResourceController"]
+            CRR --> CP1 & CP2
+        end
+        subgraph NR["Node Role"]
+            NRR["vast-farm-prod-node"]
+            NP1["EKSWorkerNodePolicy"]
+            NP2["EKS_CNI_Policy"]
+            NP3["EC2ContainerRegistryReadOnly"]
+            NP4["SSMManagedInstanceCore"]
+            NRR --> NP1 & NP2 & NP3 & NP4
+        end
+    end
+
+    subgraph PODID["🪪 Pod Identity"]
+        subgraph EBS["EBS CSI"]
+            ER["EBS CSI Role"]
+            ES["SA: ebs-csi-controller-sa"]
+            EP["EBSCSIDriverPolicy"]
+            ER --> ES & EP
+        end
+        subgraph KP["Karpenter"]
+            KR["Karpenter Role"]
+            KS["SA: karpenter"]
+            KPP["Custom: EC2 Fleet + SQS + SSM"]
+            KR --> KS & KPP
+        end
+    end
+
+    subgraph SEC["🛡️ Node Security"]
+        LT["Launch Template"]
+        IMDS["IMDSv2 hop-limit=1"]
+        EBS_ENC["GP3 Encrypted 50GiB"]
+        LT --> IMDS & EBS_ENC
+    end
+
+    API --> KEY
+    API --> LOG
+    CRR --> API
+    NRR --> LT
+
+    classDef cp fill:#ff6f00,stroke:#e65100,color:#fff
+    classDef kms fill:#c62828,stroke:#8e0000,color:#fff
+    classDef cw fill:#0d7377,stroke:#004d40,color:#fff
+    classDef iam fill:#7b1fa2,stroke:#4a0072,color:#fff
+    classDef podid fill:#1a73e8,stroke:#0d47a1,color:#fff
+    classDef sec fill:#5d4037,stroke:#3e2723,color:#fff
+
+    class CP,API,AUTH cp
+    class KMS,KEY,ENC kms
+    class CW,LOG,L1,L2,L3,L4,L5 cw
+    class ROLES,CR,NR iam
+    class PODID,EBS,KP podid
+    class SEC,LT,IMDS,EBS_ENC sec
+    </pre>
+    </div>
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background:#ff6f00"></div>Control Plane
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#c62828"></div>KMS
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#0d7377"></div>CloudWatch
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#7b1fa2"></div>IAM Roles
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#1a73e8"></div>Pod Identity
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#5d4037"></div>Node Security
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({ startOnLoad: true, theme: 'dark', flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' }, securityLevel: 'loose' });</script>
+</body>
+
+</html>

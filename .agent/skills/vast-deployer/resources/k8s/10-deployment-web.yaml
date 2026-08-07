@@ -25,8 +25,8 @@ spec:
           ports:
             - containerPort: 80
           env:
-            - name: APP_ENV
-              value: "production"
+            - name: APP_NAME
+              value: "VAST.FARM"
             - name: APP_KEY
               valueFrom:
                 secretKeyRef:
@@ -60,6 +60,8 @@ spec:
             - name: chia-certificates
               mountPath: /etc/chia/ssl/certificates
               readOnly: true
+            - name: vast-storage
+              mountPath: /var/www/html/storage/app/public
           resources:
             requests:
               memory: "128Mi"
@@ -86,3 +88,6 @@ spec:
         - name: chia-certificates
           secret:
             secretName: chia-certificates-secret
+        - name: vast-storage
+          persistentVolumeClaim:
+            claimName: vast-storage

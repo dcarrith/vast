@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>6 — Tooling Pipeline & State</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 20px;
+        }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #58a6ff, #bc8cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .page-subtitle {
+            font-size: 13px;
+            color: #8b949e;
+            margin-bottom: 24px;
+        }
+
+        .diagram-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .mermaid {
+            width: 100%;
+        }
+
+        .legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #8b949e;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page-title">6 — Tooling Pipeline & State</div>
+    <div class="page-subtitle">Terraform state backend, linting, security scanning, and testing</div>
+    <div class="diagram-container">
+        <pre class="mermaid">
+flowchart TB
+    DEV(("👨‍💻 Developer"))
+
+    subgraph TG["🔧 Terragrunt"]
+        TGH["terragrunt.hcl"]
+        subgraph HOOKS["Pre-Plan Hooks"]
+            LINT["TFLint"]
+            SCAN["Terrascan"]
+        end
+        TGH --> LINT & SCAN
+    end
+
+    subgraph TFLINT["📏 TFLint Config"]
+        AWS["AWS Plugin v0.33.0"]
+        TF["TF Plugin v0.9.1"]
+        subgraph RULES["Rules"]
+            R1["naming_convention"]
+            R2["documented_outputs"]
+            R3["documented_variables"]
+            R4["typed_variables"]
+            R5["module_structure"]
+        end
+        AWS & TF --> RULES
+    end
+
+    subgraph TSCAN["🛡️ Terrascan"]
+        POL["Policy: aws · Severity: medium"]
+        subgraph CHECKS["Checks"]
+            C1["IAM best practices"]
+            C2["Network exposure"]
+            C3["Encryption at rest"]
+            C4["Logging enabled"]
+        end
+        POL --> CHECKS
+    end
+
+    subgraph TESTS["✅ Tests"]
+        subgraph VT["vpc_test"]
+            V1["CIDR allocation"]
+            V2["6 subnets"]
+            V3["3 NATs"]
+        end
+        subgraph ET["eks_test"]
+            E1["Naming"]
+            E2["K8s >= 1.34"]
+            E3["Node IAM"]
+            E4["Karpenter"]
+        end
+        subgraph VA["validation_test"]
+            A1["Invalid CIDR rejects"]
+            A2["Invalid env rejects"]
+            A3["Valid passes"]
+        end
+    end
+
+    subgraph STATE["💾 State Backend"]
+        S3["S3 · vast-farm-terraform-state · Encrypted · Versioned"]
+        DDB["DynamoDB · vast-farm-terraform-locks"]
+        S3 --- DDB
+    end
+
+    subgraph ENVS["🌐 Environments"]
+        DEV_E["dev · t3.medium · public"]
+        STG_E["staging · m6i.large · private"]
+        PROD_E["prod · m6i.xlarge · DNS"]
+    end
+
+    DEV --> TGH
+    LINT --> TFLINT
+    SCAN --> TSCAN
+    TGH --> TESTS
+    TGH --> STATE
+    TGH --> ENVS
+
+    classDef tg fill:#ff6f00,stroke:#e65100,color:#fff,stroke-width:2px
+    classDef lint fill:#1a73e8,stroke:#0d47a1,color:#fff
+    classDef scan fill:#c62828,stroke:#8e0000,color:#fff
+    classDef test fill:#2e7d32,stroke:#1b5e20,color:#fff
+    classDef state fill:#5d4037,stroke:#3e2723,color:#fff
+    classDef env fill:#5c6bc0,stroke:#3949ab,color:#fff
+
+    class TG tg
+    class TFLINT lint
+    class TSCAN scan
+    class TESTS test
+    class STATE state
+    class ENVS env
+    </pre>
+    </div>
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background:#ff6f00"></div>Terragrunt
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#1a73e8"></div>TFLint
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#c62828"></div>Terrascan
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#2e7d32"></div>Tests
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#5d4037"></div>State
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#5c6bc0"></div>Environments
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({ startOnLoad: true, theme: 'dark', flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' }, securityLevel: 'loose' });</script>
+</body>
+
+</html>

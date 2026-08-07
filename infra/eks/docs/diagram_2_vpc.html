@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>2 — VPC & Networking</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 20px;
+        }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #58a6ff, #bc8cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .page-subtitle {
+            font-size: 13px;
+            color: #8b949e;
+            margin-bottom: 24px;
+        }
+
+        .diagram-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .mermaid {
+            width: 100%;
+        }
+
+        .legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: #8b949e;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="page-title">2 — VPC & Networking</div>
+    <div class="page-subtitle">Multi-AZ VPC with NAT-per-AZ for high availability</div>
+    <div class="diagram-container">
+        <pre class="mermaid">
+flowchart TB
+    INTERNET(("🌐 Internet"))
+
+    subgraph VPC["VPC — 10.0.0.0/16"]
+        IGW["Internet Gateway"]
+
+        subgraph AZ_A["us-east-1a"]
+            PUB_A["Public 10.0.0.0/20"]
+            NAT_A["NAT GW + EIP"]
+            PRIV_A["Private 10.0.64.0/18"]
+        end
+
+        subgraph AZ_B["us-east-1b"]
+            PUB_B["Public 10.0.16.0/20"]
+            NAT_B["NAT GW + EIP"]
+            PRIV_B["Private 10.0.128.0/18"]
+        end
+
+        subgraph AZ_C["us-east-1c"]
+            PUB_C["Public 10.0.32.0/20"]
+            NAT_C["NAT GW + EIP"]
+            PRIV_C["Private 10.0.192.0/18"]
+        end
+
+        RT_PUB["Public RT → IGW"]
+        RT_A["Private RT-A → NAT-A"]
+        RT_B["Private RT-B → NAT-B"]
+        RT_C["Private RT-C → NAT-C"]
+    end
+
+    subgraph TAGS["🏷️ Subnet Tags"]
+        T1["kubernetes.io/role/elb=1 · Public"]
+        T2["kubernetes.io/role/internal-elb=1 · Private"]
+        T3["karpenter.sh/discovery · Private"]
+    end
+
+    INTERNET --> IGW
+    IGW --> PUB_A & PUB_B & PUB_C
+    PUB_A --> NAT_A
+    PUB_B --> NAT_B
+    PUB_C --> NAT_C
+    NAT_A -.-> PRIV_A
+    NAT_B -.-> PRIV_B
+    NAT_C -.-> PRIV_C
+    RT_PUB --> PUB_A & PUB_B & PUB_C
+    RT_A --> PRIV_A
+    RT_B --> PRIV_B
+    RT_C --> PRIV_C
+
+    classDef vpc fill:#0d7377,stroke:#004d40,color:#fff,stroke-width:2px
+    classDef pub fill:#1a73e8,stroke:#0d47a1,color:#fff
+    classDef priv fill:#e65100,stroke:#bf360c,color:#fff
+    classDef nat fill:#ff6f00,stroke:#e65100,color:#fff
+    classDef rt fill:#5d4037,stroke:#3e2723,color:#fff
+    classDef tag fill:#2e7d32,stroke:#1b5e20,color:#fff
+
+    class VPC vpc
+    class PUB_A,PUB_B,PUB_C pub
+    class PRIV_A,PRIV_B,PRIV_C priv
+    class NAT_A,NAT_B,NAT_C nat
+    class RT_PUB,RT_A,RT_B,RT_C rt
+    class T1,T2,T3 tag
+    </pre>
+    </div>
+    <div class="legend">
+        <div class="legend-item">
+            <div class="legend-color" style="background:#0d7377"></div>VPC
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#1a73e8"></div>Public Subnets
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#e65100"></div>Private Subnets
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#ff6f00"></div>NAT Gateways
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#5d4037"></div>Route Tables
+        </div>
+        <div class="legend-item">
+            <div class="legend-color" style="background:#2e7d32"></div>Tags
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({ startOnLoad: true, theme: 'dark', flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' }, securityLevel: 'loose' });</script>
+</body>
+
+</html>
