@@ -7,6 +7,7 @@ use App\Models\Partial;
 use App\Events\PartialReceived;
 use App\Events\PoolStatsUpdated;
 use App\Services\BlsService;
+use App\Services\PoolEngineService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,10 +18,12 @@ use Inertia\Response;
 class PoolController extends Controller
 {
     protected BlsService $blsService;
+    protected PoolEngineService $engine;
 
-    public function __construct(BlsService $blsService)
+    public function __construct(BlsService $blsService, PoolEngineService $engine)
     {
         $this->blsService = $blsService;
+        $this->engine = $engine;
     }
 
     public function index(): Response
@@ -77,14 +80,14 @@ class PoolController extends Controller
         $blocks = \App\Models\Block::with('farmer')->latest('timestamp')->take(20)->get();
 
         $recentBlocks = $blocks->map(function ($block) {
-            $luck = rand(50, 300); // 50 to 300 effort (randomized until real luck is calculated)
+            $luck = $block->luck;
             return [
                 'height' => number_format($block->height, 0, '.', ','),
                 'timestamp' => \Carbon\Carbon::createFromTimestamp($block->timestamp)->toIso8601String(),
                 'farmer' => $block->farmer ? $block->farmer->launcher_id : 'Unknown',
                 'reward' => number_format($block->amount / pow(10, 12), 2) . ' XCH',
-                'luck' => $luck,
-                'luck_class' => $luck < 100 ? 'text-green-500' : ($luck < 200 ? 'text-yellow-500' : 'text-red-500'),
+                'luck' => $luck !== null ? $luck : '—',
+                'luck_class' => $luck === null ? 'text-gray-400' : ($luck < 100 ? 'text-green-500' : ($luck < 200 ? 'text-yellow-500' : 'text-red-500')),
             ];
         });
 
@@ -104,18 +107,8 @@ class PoolController extends Controller
 
     public function poolInfo(): JsonResponse
     {
-        return response()->json([
-            'description' => config('pool.description'),
-            'fee' => config('pool.fee'),
-            'logo_url' => config('pool.logo_url'),
-            'minimum_difficulty' => (int) config('pool.minimum_difficulty'),
-            'name' => config('pool.name'),
-            'protocol_version' => (int) config('pool.protocol_version'),
-            'relative_lock_height' => (int) config('pool.relative_lock_height'),
-            'target_puzzle_hash' => config('pool.target_puzzle_hash'),
-            'authentication_token_timeout' => (int) config('pool.authentication_token_timeout'),
-            'genesis_challenge' => config('pool.genesis_challenge'),
-        ]);
+        // The pool engine (app_protocol) is the source of truth for pool identity.
+        return response()->json($this->engine->poolInfo());
     }
 
     public function getFarmer(Request $request): JsonResponse
@@ -128,169 +121,73 @@ class PoolController extends Controller
 
         $launcherId = $this->ensureHex($validated['launcher_id']);
 
-        $farmer = Farmer::find($launcherId);
-        if (!$farmer) {
-            return $this->errorResponse(0x0A, 'Farmer not known');
-        }
-
-        // Verify Signature
-        // content = method_name + launcher_id + target_puzzle_hash + authentication_token
-        // method_name = "get_farmer"
-        // Need to serialize and hash. 
-        // For simplicity, we are skipping the exact serialization logic here and assuming the BlsService or python script handles the "Augmented Scheme" logic for identifying the message.
-        // real implementation requires exact serialization of these fields.
-        // Note: The python script expects a message HASH. We need to construct the message and hash it.
-        // Constructing the message correctly (ChiaStreamable) in PHP is hard.
-        // Strategy: Pass the raw components to the python script if possible? Or implement specific hashing logic.
-        // For this prototype, I will stub the verification or use a simplified hash if the reference implementation does concatenation.
-        // Reference uses `chia.util.streamable`.
-
-        // Return farmer info
-        return response()->json([
-            'authentication_public_key' => $farmer->authentication_public_key,
-            'payout_instructions' => $farmer->payout_instructions,
-            'current_difficulty' => $farmer->difficulty,
-            'current_points' => $farmer->points,
-        ]);
+        // The engine enforces the authentication token + BLS signature and
+        // returns the farmer's live record (difficulty, points, payout).
+        return response()->json($this->engine->getFarmer(
+            $launcherId,
+            (string) $validated['authentication_token'],
+            $validated['signature'],
+        ));
     }
 
     public function postFarmer(Request $request): JsonResponse
     {
-        $payload = $request->input('payload');
-        $signature = $request->input('signature');
-
-        if (!$payload || !$signature) {
+        $body = $request->json()->all();
+        if (empty($body['payload']) || empty($body['signature'])) {
             return $this->errorResponse(0x10, 'Request failed: missing payload or signature');
         }
 
-        $launcherId = $this->ensureHex($payload['launcher_id']);
-        $authPk = $this->ensureHex($payload['authentication_public_key']);
-        $payoutInstructions = $this->ensureHex($payload['payout_instructions']);
+        // The engine verifies the authentication token, resolves + validates the
+        // singleton on-chain, verifies the owner signature, derives the correct
+        // p2_singleton_puzzle_hash / delay, and registers the farmer.
+        $result = $this->engine->postFarmer($body);
 
-        // Verify Signature (stubbed for now, waiting for python script completion and exact serialization)
-        // In a real app, we MUST verify signature before creating/updating.
+        // On success, mirror the farmer into the local dashboard DB so the
+        // human-facing UI (leaderboard, profile, stats) has a row to read.
+        if (! isset($result['error_code'])) {
+            $this->mirrorFarmerFromEngine($body['payload'] ?? []);
+        }
 
-        $farmer = Farmer::updateOrCreate(
-            ['launcher_id' => $launcherId],
-            [
-                // The p2_singleton_puzzle_hash is validated against the singleton on blockchain.
-                // For now we might need to fetch it or default it. The reference store has it.
-                // For this prototype, we'll store a placeholder or derive it if possible.
-                'p2_singleton_puzzle_hash' => 'placeholder',
-                'delay_time' => 0,
-                'delay_puzzle_hash' => '',
-                'authentication_public_key' => $authPk,
-                'payout_instructions' => $payoutInstructions,
-                'difficulty' => config('pool.minimum_difficulty'), // Start with min diff
-                'points' => 0,
-                'is_pool_member' => 1,
-            ]
-        );
-
-        // Broadcast pool stats update (new farmer joined)
-        event(new PoolStatsUpdated([
-            'pool_space' => number_format(Farmer::sum('points') / 100, 2) . ' PiB',
-            'farmers_online' => Farmer::where('is_pool_member', true)->count(),
-            'time_since_block' => \App\Models\Block::latest()->first()
-                ? now()->diffForHumans(\App\Models\Block::latest()->first()->created_at, \Carbon\CarbonInterface::DIFF_ABSOLUTE)
-                : 'N/A',
-        ]));
-
-        return response()->json([
-            'welcome_message' => 'Welcome to ' . config('pool.name') . '. Happy farming.',
-        ]);
+        return response()->json($result);
     }
 
     public function postPartial(Request $request): JsonResponse
     {
-        $payload = $request->input('payload');
-        $aggregateSignature = $request->input('aggregate_signature');
-
-        if (!$payload || !$aggregateSignature) {
+        $body = $request->json()->all();
+        if (empty($body['payload']) || empty($body['aggregate_signature'])) {
             return $this->errorResponse(0x10, 'Request failed');
         }
 
-        $launcherId = $this->ensureHex($payload['launcher_id']);
-        $farmer = Farmer::find($launcherId);
+        // The engine performs the full verification: aggregate BLS signature,
+        // pool-contract hash match, signage-point liveness + TOCTOU limit,
+        // proof-of-space (quality string), and difficulty adjustment — then
+        // queues the partial for reorg-safe confirmation and point crediting.
+        $result = $this->engine->postPartial($body);
 
-        if (!$farmer) {
-            return $this->errorResponse(0x0A, 'Farmer not known');
+        if (! isset($result['error_code'])) {
+            $this->mirrorPartialFromEngine($body['payload'] ?? [], $result);
         }
 
-        // Logic to validate proof of space, difficulty, etc.
-        // Calculate points.
-        $difficulty = $farmer->difficulty;
-        $points = $difficulty; // Linear scaling
-
-        $farmer->increment('points', $points);
-
-        $partial = Partial::create([
-            'launcher_id' => $launcherId,
-            'timestamp' => time(),
-            'difficulty' => $difficulty,
-            'harvester_id' => $request->input('payload.harvester_id'),
-            'points' => $points,
-        ]);
-
-        // Broadcast real-time events
-        event(new PartialReceived($launcherId, [
-            'id' => $partial->id,
-            'launcher_id' => $launcherId,
-            'difficulty' => $difficulty,
-            'points' => $points,
-            'timestamp' => $partial->timestamp,
-            'new_total_points' => ($fresh = $farmer->fresh()) ? $fresh->points : $farmer->points,
-        ]));
-
-        event(new PoolStatsUpdated([
-            'pool_space' => number_format(Farmer::sum('points') / 100, 2) . ' PiB',
-            'farmers_online' => Farmer::where('is_pool_member', true)->count(),
-            'time_since_block' => \App\Models\Block::latest()->first()
-                ? now()->diffForHumans(\App\Models\Block::latest()->first()->created_at, \Carbon\CarbonInterface::DIFF_ABSOLUTE)
-                : 'N/A',
-        ]));
-
-        return response()->json([
-            'new_difficulty' => $farmer->difficulty, // Can adjust based on recent partials
-        ]);
+        return response()->json($result);
     }
 
     public function putFarmer(Request $request): JsonResponse
     {
-        $payload = $request->input('payload');
-        $signature = $request->input('signature');
-
-        if (!$payload || !$signature) {
+        $body = $request->json()->all();
+        if (empty($body['payload']) || empty($body['signature'])) {
             return $this->errorResponse(0x10, 'Request failed');
         }
 
-        $launcherId = $this->ensureHex($payload['launcher_id']);
-        $farmer = Farmer::find($launcherId);
+        // The engine validates the token, re-resolves the singleton, verifies the
+        // owner signature, applies the payout / auth-key / suggested-difficulty
+        // updates (with the difficulty-change cooldown).
+        $result = $this->engine->putFarmer($body);
 
-        if (!$farmer) {
-            return $this->errorResponse(0x0A, 'Farmer not known');
+        if (! isset($result['error_code'])) {
+            $this->mirrorFarmerFromEngine($body['payload'] ?? []);
         }
 
-        // Verify Signature
-        // ...
-
-        if (isset($payload['payout_instructions'])) {
-            $farmer->payout_instructions = $this->ensureHex($payload['payout_instructions']);
-        }
-        if (isset($payload['authentication_public_key'])) {
-            $farmer->authentication_public_key = $this->ensureHex($payload['authentication_public_key']);
-        }
-        if (isset($payload['suggested_difficulty'])) {
-            $farmer->difficulty = $payload['suggested_difficulty'];
-        }
-
-        $farmer->save();
-
-        return response()->json([
-            'authentication_public_key' => isset($payload['authentication_public_key']),
-            'payout_instructions' => isset($payload['payout_instructions']),
-            'suggested_difficulty' => isset($payload['suggested_difficulty']),
-        ]);
+        return response()->json($result);
     }
 
     public function login(Request $request): Response|RedirectResponse

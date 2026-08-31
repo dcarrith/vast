@@ -13,6 +13,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Pool Protocol Engine
+    |--------------------------------------------------------------------------
+    | The Python pool engine (app_protocol) is the pool's source of truth for
+    | the Chia protocol: farmer registry, partial verification (BLS + PoS),
+    | singleton resolution, difficulty, reward collection and payouts. The PHP
+    | API endpoints (routes/api.php) forward to it over HTTP.
+    */
+    'engine_url' => env('POOL_ENGINE_URL', 'http://127.0.0.1:8443'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Engine Internal API
+    |--------------------------------------------------------------------------
+    | Shared secret for the engine's non-protocol /internal/* endpoints (the
+    | dashboard mirror). Must match the engine's POOL_INTERNAL_API_TOKEN.
+    | Unset => the mirror falls back to payload-only best-effort sync.
+    */
+    'engine_internal_token' => env('POOL_ENGINE_INTERNAL_TOKEN'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Network Configuration
     |--------------------------------------------------------------------------
     | genesis_challenge identifies which Chia network the pool operates on.

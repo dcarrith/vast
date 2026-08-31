@@ -18,6 +18,7 @@ class Block extends Model
         'pool_puzzle_hash',
         'amount',
         'timestamp',
+        'luck',
         'confirmed',
     ];
 
