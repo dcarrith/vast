@@ -20,6 +20,7 @@ from typing import List, Optional, Set, Tuple
 
 import aiosqlite
 from chia.pools.pool_wallet_info import PoolState
+from chia.util.byte_types import hexstr_to_bytes
 from chia_rs import CoinSpend, G1Element
 from chia_rs.sized_bytes import bytes32
 from chia_rs.sized_ints import uint64
@@ -123,7 +124,7 @@ class PoolStore:
                 bytes(farmer_record.authentication_public_key).hex(),
                 farmer_record.singleton_tip.to_bytes() if farmer_record.singleton_tip else None,
                 (
-                    farmer_record.singleton_tip_state.to_bytes()
+                    farmer_record.singleton_tip_state.stream_to_bytes()
                     if farmer_record.singleton_tip_state
                     else None
                 ),
@@ -167,7 +168,7 @@ class PoolStore:
             " WHERE launcher_id = ?",
             (
                 singleton_tip.to_bytes(),
-                singleton_tip_state.to_bytes(),
+                singleton_tip_state.stream_to_bytes(),
                 1 if is_pool_member else 0,
                 bytes(launcher_id).hex(),
             ),
@@ -222,7 +223,10 @@ class PoolStore:
         rows = await cursor.fetchall()
         await cursor.close()
         return [
-            (bytes32(bytes.fromhex(row[0])), uint64(row[1]), row[2]) for row in rows
+            # payout_instructions is normalized at write time (validate_payout_instructions)
+            # to a 32-byte hex, but farmers may have submitted it 0x-prefixed; accept both
+            # so a legacy row can never wedge the payout loop.
+            (bytes32(hexstr_to_bytes(row[0])), uint64(row[1]), row[2]) for row in rows
         ]
 
     async def clear_farmer_points(

@@ -151,6 +151,14 @@ class PoolServer:
     async def _index(self, request: web.Request) -> web.Response:
         return web.Response(text="vast.farm Chia pool")
 
+    async def _health(self, request: web.Request) -> web.Response:
+        """Liveness/readiness probe. Not part of the Chia pool protocol.
+
+        Deliberately unwrapped: a probe must never be masked by the protocol
+        error envelope (which always answers 200).
+        """
+        return web.json_response({"status": "ok"})
+
     async def _get_pool_info(self, request: web.Request) -> web.Response:
         info = self.pool.get_pool_info()
         res = GetPoolInfoResponse(
@@ -332,6 +340,7 @@ class PoolServer:
             [
                 web.get("/", self._wrap(self._index)),
                 web.options("/", self._wrap(self._index)),
+                web.get("/health", self._health),
                 web.get("/pool_info", self._wrap(self._get_pool_info)),
                 web.get("/farmer", self._wrap(self._get_farmer)),
                 web.post("/farmer", self._wrap(self._post_farmer)),

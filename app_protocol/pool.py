@@ -54,7 +54,13 @@ from chia.types.blockchain_format.proof_of_space import verify_and_get_quality_s
 from chia.util.bech32m import decode_puzzle_hash
 from chia.util.byte_types import hexstr_to_bytes
 from chia.util.lru_cache import LRUCache
-from chia.wallet.wallet_request_types import LogIn
+from chia.wallet.wallet_request_types import (
+    Addition,
+    GetTransaction,
+    GetWalletBalance,
+    LogIn,
+    SendTransactionMulti,
+)
 from chia_rs import AugSchemeMPL, CoinRecord, CoinSpend, G1Element, G2Element
 from chia_rs.sized_bytes import bytes32
 from chia_rs.sized_ints import uint16, uint32, uint64
@@ -193,10 +199,26 @@ class PoolProtocol:
             self.log.warning("Wallet RPC unavailable (payouts disabled): %s", e)
             self.wallet_rpc_client = None
 
-        self.blockchain_state = await self.node_rpc_client.get_blockchain_state()
+        # Initial blockchain state. The node may still be booting or syncing
+        # (fresh cluster, node restart); retry with backoff instead of crashing
+        # the process. If the node stays down past the k8s liveness budget the
+        # pod restarts and re-enters this loop — no state is lost either way.
+        _retry_delay = 5
+        while True:
+            try:
+                self.blockchain_state = await self.node_rpc_client.get_blockchain_state()
+                break
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                self.log.warning("Node RPC not ready (%s); retrying in %ss", e, _retry_delay)
+                await asyncio.sleep(_retry_delay)
+                _retry_delay = min(_retry_delay * 2, 60)
         if self.wallet_rpc_client is not None:
             if await self._wallet_log_in():
-                balance = await self.wallet_rpc_client.get_wallet_balance(self.wallet_id)
+                balance = await self.wallet_rpc_client.get_wallet_balance(
+                    GetWalletBalance(wallet_id=uint32(self.wallet_id))
+                )
                 self.log.info("Wallet balance: %s", balance)
 
         self.scan_p2_singleton_puzzle_hashes = await self.store.get_pay_to_singleton_phs()
@@ -461,11 +483,33 @@ class PoolProtocol:
                     min_coin_amount=uint64(0),
                     excluded_coin_amounts=[uint64(0)],
                     excluded_coin_ids=[],
+                    included_coin_ids=[],
+                    primary_coin=None,
                     reuse_puzhash=False,
                 )
                 try:
+                    # 2.7.3 typed API: each {"puzzle_hash", "amount"} target becomes
+                    # an Addition; puzzle_hash arrives as bytes32 (fee row) or hex str
+                    # (store payout_instructions) — normalize to bytes32.
+                    additions = [
+                        Addition(
+                            amount=uint64(target["amount"]),
+                            puzzle_hash=(
+                                bytes32.from_hexstr(target["puzzle_hash"])
+                                if isinstance(target["puzzle_hash"], str)
+                                else target["puzzle_hash"]
+                            ),
+                        )
+                        for target in payment_targets
+                    ]
                     response = await self.wallet_rpc_client.send_transaction_multi(
-                        self.wallet_id, payment_targets, tx_config, fee=uint64(0)
+                        SendTransactionMulti(
+                            fee=uint64(0),
+                            allow_unsynced=False,
+                            wallet_id=uint32(self.wallet_id),
+                            additions=additions,
+                        ),
+                        tx_config,
                     )
                     transaction = response.transaction
                 except ValueError as e:
@@ -479,7 +523,9 @@ class PoolProtocol:
                     not transaction.confirmed
                     or not (peak_height - transaction.confirmed_at_height) > self.confirmation_security_threshold
                 ):
-                    transaction = await self.wallet_rpc_client.get_transaction(transaction.name)
+                    transaction = await self.wallet_rpc_client.get_transaction(
+                        GetTransaction(transaction_id=transaction.name)
+                    )
                     peak = self.blockchain_state["peak"]
                     peak_height = peak.height
                     if not transaction.confirmed:

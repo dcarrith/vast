@@ -41,11 +41,7 @@ class PoolConfig:
     )
     fee_puzzle_hash: Optional[bytes32] = None
     authentication_token_timeout: int = 5  # minutes
-    genesis_challenge: bytes32 = field(
-        default_factory=lambda: _hex_to_bytes32(
-            "37a90eb5185a9c4439a91ddc98bbadce7b4feba060d50116a067de66bf236615"
-        )
-    )
+    genesis_challenge: Optional[bytes32] = None
     min_payout: int = 100_000_000  # mojos (0.1 XCH)
     max_additions_per_tx: int = 400
     max_payout_attempts: int = 3
@@ -82,6 +78,8 @@ class PoolConfig:
 
     @property
     def genesis_challenge_hex(self) -> str:
+        if self.genesis_challenge is None:
+            raise ValueError("genesis_challenge is not set")
         return "0x" + self.genesis_challenge.hex()
 
 

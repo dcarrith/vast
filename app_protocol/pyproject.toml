@@ -1,0 +1,23 @@
+[project]
+name = "vast-pool-engine"
+version = "1.0.0"
+description = "vast.farm Chia pool protocol engine (pool protocol v1, Chia 2.x)"
+requires-python = ">=3.10,<3.15"
+dependencies = [
+    # Pinned to the chia node build the pool serves (cluster image: chia:2.7.3).
+    "chia-blockchain==2.7.3",
+    "aiosqlite>=0.20,<1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["app_protocol"]

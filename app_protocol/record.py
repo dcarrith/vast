@@ -44,7 +44,7 @@ class FarmerRecord:
             "authentication_public_key": bytes(self.authentication_public_key).hex(),
             "singleton_tip": self.singleton_tip.to_bytes().hex() if self.singleton_tip else None,
             "singleton_tip_state": (
-                self.singleton_tip_state.to_bytes().hex() if self.singleton_tip_state else None
+                self.singleton_tip_state.stream_to_bytes().hex() if self.singleton_tip_state else None
             ),
             "points": int(self.points),
             "difficulty": int(self.difficulty),

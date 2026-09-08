@@ -38,6 +38,7 @@ from chia_rs.sized_ints import uint32, uint64
 from chia.wallet.conditions import AssertCoinAnnouncement, Condition
 from chia.wallet.util.tx_config import DEFAULT_TX_CONFIG
 from chia.wallet.wallet_rpc_client import WalletRpcClient
+from chia.wallet.wallet_request_types import Addition, CreateSignedTransaction
 
 from chia_rs import CoinRecord, CoinSpend, G2Element, SpendBundle
 
@@ -247,9 +248,14 @@ async def create_absorb_transaction(
     if len(coin_announcements) > 0:
         assert wallet_rpc_client is not None
         signed_transaction = await wallet_rpc_client.create_signed_transactions(
-            additions=[{"amount": uint64(1), "puzzle_hash": fee_target_puzzle_hash}],
+            CreateSignedTransaction(
+                fee=uint64(fee_amount * len(coin_announcements)),
+                allow_unsynced=False,
+                additions=[Addition(amount=uint64(1), puzzle_hash=fee_target_puzzle_hash)],
+                coin_announcements=[],
+                puzzle_announcements=[],
+            ),
             tx_config=DEFAULT_TX_CONFIG,
-            fee=uint64(fee_amount * len(coin_announcements)),
             extra_conditions=(*coin_announcements,),
         )
         fee_spend_bundle = signed_transaction.signed_tx.spend_bundle

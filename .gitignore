@@ -22,3 +22,9 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+# Python / agent state (never commit)
+__pycache__/
+.tmp/
+.gbrain/
+.gbrain-source
+.omp/

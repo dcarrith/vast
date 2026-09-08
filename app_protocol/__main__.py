@@ -16,8 +16,10 @@ import logging
 import os
 import signal
 import sys
+from typing import Optional
 
 from aiohttp import web
+from chia_rs.sized_bytes import bytes32
 
 from .server import PoolServer
 from .types import PoolConfig
@@ -34,6 +36,19 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_bytes32(name: str, default: Optional[str] = None) -> Optional["bytes32"]:
+    """Read a 32-byte hex value from the environment (optional 0x prefix)."""
+    raw = os.environ.get(name)
+    if raw is None:
+        raw = default
+    if raw is None:
+        return None
+    value = raw.removeprefix("0x")
+    if len(value) != 64:
+        raise ValueError(f"{name} must be a 32-byte hex value, got {raw!r}")
+    return bytes32(bytes.fromhex(value))
+
+
 def build_config_from_env() -> PoolConfig:
     """Assemble a :class:`PoolConfig` from ``POOL_*`` environment variables."""
     return PoolConfig(
@@ -45,6 +60,11 @@ def build_config_from_env() -> PoolConfig:
         default_difficulty=_env_int("POOL_DEFAULT_DIFFICULTY", 10),
         protocol_version=_env_int("POOL_PROTOCOL_VERSION", 1),
         relative_lock_height=_env_int("POOL_RELATIVE_LOCK_HEIGHT", 100),
+        target_puzzle_hash=_env_bytes32(
+            "POOL_TARGET_PUZZLE_HASH",
+            "344587cf06a39db471d2cc027504e8688a0a67cce961253500c956c73603fd58",
+        ),
+        genesis_challenge=_env_bytes32("CHIA_GENESIS_CHALLENGE"),
         authentication_token_timeout=_env_int("POOL_AUTH_TOKEN_TIMEOUT", 5),
         min_payout=_env_int("POOL_MIN_PAYOUT", 100_000_000),
         max_additions_per_tx=_env_int("POOL_MAX_ADDITIONS", 400),
