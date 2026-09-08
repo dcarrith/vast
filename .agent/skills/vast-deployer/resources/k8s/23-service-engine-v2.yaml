@@ -1,0 +1,21 @@
+# vast-engine-v2 Service — ClusterIP for the pool2 (Chia 3.0 / PoS2) engine
+# (8443). Consumed in-cluster by vast-web / vast-worker
+# (config('pool.engine_v2_url')); never exposed externally — the Laravel API
+# is the public surface.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vast-engine-v2
+  namespace: vast
+  labels:
+    app: vast
+    tier: engine-v2
+spec:
+  type: ClusterIP
+  selector:
+    app: vast
+    tier: engine-v2
+  ports:
+    - protocol: TCP
+      port: 8443
+      targetPort: 8443

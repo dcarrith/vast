@@ -1,0 +1,43 @@
+# vast-engine ConfigMap — pool protocol engine (v1) configuration.
+#
+# The engine is the source of truth for the Chia pool protocol. Pool identity
+# values here MUST mirror config/pool.php (they are embedded in farmer
+# singletons on-chain and cannot change without re-locking).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vast-pool-engine
+  namespace: vast
+  labels:
+    app: vast
+    tier: engine
+data:
+  # --- pool identity (embedded in farmer singletons; mirrors config/pool.php) ---
+  POOL_NAME: "Vast.Farm"
+  POOL_DESCRIPTION: "The Vast Farming Pool. High performance, low fees."
+  POOL_LOGO_URL: "https://vast.farm/logo.png"
+  POOL_FEE: "0.01"
+  POOL_MIN_DIFFICULTY: "10"
+  POOL_PROTOCOL_VERSION: "1"
+  POOL_RELATIVE_LOCK_HEIGHT: "100"
+  POOL_AUTH_TOKEN_TIMEOUT: "5"
+  POOL_MIN_PAYOUT: "100000000"
+  # Rewards pool address (testnet11 pool puzzle). Must match the puzzle the
+  # pool's singletons are locked to.
+  POOL_TARGET_PUZZLE_HASH: "0x344587cf06a39db471d2cc027504e8688a0a67cce961253500c956c73603fd58"
+  # --- network (testnet11 pre-3.0; flip both at the Chia 3.0 cutover) ---
+  POOL_NETWORK: "testnet11"
+  CHIA_GENESIS_CHALLENGE: "0x37a90eb5185a9c4439a91ddc98bbadce7b4feba060d50116a067de66bf236615"
+  # --- chia node / wallet RPC (chia namespace, testnet11 stack) ---
+  POOL_NODE_HOST: "chia-node-rpc.chia.svc.cluster.local"
+  POOL_NODE_PORT: "8555"
+  POOL_WALLET_HOST: "chia-wallet-rpc.chia.svc.cluster.local"
+  POOL_WALLET_PORT: "9256"
+  POOL_WALLET_ID: "1"
+  # --- runtime ---
+  CHIA_ROOT: "/root/.chia/testnet11"
+  POOL_DB_PATH: "/var/pool/pooldb.sqlite"
+  POOL_SERVER_HOST: "0.0.0.0"
+  POOL_SERVER_PORT: "8443"
+  # POOL_ENGINE_URL / POOL_ENGINE_V2_URL live in vast-chia-config (02-configmap.yaml),
+  # consumed by the PHP pods, not the engine.

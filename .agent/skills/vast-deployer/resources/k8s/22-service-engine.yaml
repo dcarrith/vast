@@ -1,0 +1,20 @@
+# vast-engine Service — ClusterIP for the pool protocol engine (8443).
+# Consumed in-cluster by vast-web / vast-worker (config('pool.engine_url'));
+# never exposed externally — the Laravel API is the public surface.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vast-engine
+  namespace: vast
+  labels:
+    app: vast
+    tier: engine
+spec:
+  type: ClusterIP
+  selector:
+    app: vast
+    tier: engine
+  ports:
+    - protocol: TCP
+      port: 8443
+      targetPort: 8443

@@ -68,7 +68,10 @@ spec:
             - name: REVERB_APP_KEY
               value: "vast-reverb-key"
             - name: REVERB_APP_SECRET
-              value: "vast-reverb-secret"
+              valueFrom:
+                secretKeyRef:
+                  name: vast-secrets
+                  key: reverb-app-secret
           envFrom:
             - configMapRef:
                 name: vast-chia-config

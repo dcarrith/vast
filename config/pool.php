@@ -21,6 +21,10 @@ return [
     | API endpoints (routes/api.php) forward to it over HTTP.
     */
     'engine_url' => env('POOL_ENGINE_URL', 'http://127.0.0.1:8443'),
+    // Pool protocol engine (v2) — the pool2 / Chia 3.0 (PoS2) engine. The
+    // public /v2/* routes forward here; it runs in parallel with engine_url
+    // (v1) until the 3.0 fork cutover.
+    'engine_v2_url' => env('POOL_ENGINE_V2_URL', 'http://127.0.0.1:8443'),
 
     /*
     |--------------------------------------------------------------------------

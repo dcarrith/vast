@@ -1,0 +1,62 @@
+# syntax=docker/dockerfile:1
+#
+# vast.farm pool protocol engine (v2) — Chia 3.0 / PoS2 pooling, built from the
+# Chia-Network/pool2-reference implementation (third_party/pool2-reference,
+# pinned submodule) against its exact pinned dependency set (chia-blockchain
+# @ git 23d9f9d282ffb0220f04a74cade227b42dab97d6, chia_rs 0.44.0).
+#
+# requirements-engine-v2.txt is frozen from the venv in which pool2-reference's
+# full test suite passed (83/83). Note: chia-blockchain is installed from git
+# with --no-deps because its `zstd>=1.5.7.3` pin was yanked upstream ("buggy -
+# not thread safe"); the requirements file pins the last good zstd==1.5.7.2.
+#
+# A testnet11 chia root is baked in at build time (config.yaml + ssl layout);
+# Kubernetes mounts the cluster's chia CA and per-service certs over
+# /root/.chia/testnet11/config/ssl/{ca,daemon} and the five pool config files
+# under /root/.chia-pool (ConfigMap). Only the SQLite store (/var/pool-v2) is
+# PVC-backed.
+FROM python:3.12-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir uv==0.6.5
+
+WORKDIR /opt/pool2
+
+ENV PYTHONUNBUFFERED=1 \
+    VIRTUAL_ENV=/opt/venv \
+    PATH="/opt/venv/bin:${PATH}" \
+    CHIA_ROOT="/root/.chia/testnet11" \
+    POOL_ROOT="/root/.chia-pool"
+
+# Pinned dependency set (frozen from the 83/83-tested venv), then the pinned
+# chia-blockchain git rev (source install, --no-deps; pure Python build).
+COPY .agent/skills/vast-deployer/resources/requirements-engine-v2.txt /opt/pool2/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv venv /opt/venv --python 3.12 \
+    && uv pip install --python /opt/venv/bin/python \
+        --index-strategy unsafe-best-match \
+        --extra-index-url https://pypi.chia.net/simple/ \
+        -r /opt/pool2/requirements.txt \
+    && uv pip install --python /opt/venv/bin/python --no-deps \
+        "chia-blockchain @ git+https://github.com/Chia-Network/chia-blockchain.git@23d9f9d282ffb0220f04a74cade227b42dab97d6" \
+    && chia init --testnet
+
+# The pool2 reference package (pinned submodule), installed from source.
+COPY third_party/pool2-reference /opt/pool2/pool2-reference
+RUN uv pip install --python /opt/venv/bin/python --no-deps /opt/pool2/pool2-reference \
+    && rm -rf /opt/pool2/pool2-reference/.git /opt/pool2/requirements.txt
+
+# Entrypoint: the reference CLI takes the JWT signing key as a CLI arg; the
+# container reads it from POOL_V2_AUTH_SK (vast-secrets/pool-v2-auth-sk).
+RUN printf '%s\n' \
+    '#!/bin/sh' \
+    'set -e' \
+    'exec /opt/venv/bin/python -m chia_pool.reference start --root-path "$POOL_ROOT" --auth-sk "$POOL_V2_AUTH_SK"' \
+    > /entrypoint.sh && chmod +x /entrypoint.sh
+
+# Pool protocol API port (web_config.port in pool_server_config.yaml).
+EXPOSE 8443
+
+ENTRYPOINT ["/entrypoint.sh"]

@@ -1,0 +1,36 @@
+# syntax=docker/dockerfile:1
+#
+# vast.farm pool protocol engine (v1) — the pool's source of truth for the Chia
+# pooling protocol. Based on the official chia node image so chia-blockchain,
+# chia_rs, chiapos and chiavdf are the exact native builds the pool verifies
+# against (no source recompiles, reproducible crypto).
+#
+# A testnet11 chia root (config.yaml + ssl layout) is baked in at build time.
+# Kubernetes mounts the cluster's chia CA and per-service certs over
+# $CHIA_ROOT/config/ssl/{ca,daemon}; the RPC clients (chia 2.7.3) trust the
+# private CA and present the daemon cert. Only the SQLite pool store
+# (POOL_DB_PATH) is externalized on a PersistentVolumeClaim.
+FROM ghcr.io/chia-network/chia:2.7.3
+
+# The image ships chia in /chia-blockchain/venv; put it on PATH so `chia` and
+# `python` resolve, keep python output unbuffered for container logs, and pin
+# the chia root the engine reads (rpc.py loads $CHIA_ROOT/config/config.yaml).
+ENV PATH="/chia-blockchain/venv/bin:${PATH}" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH="/chia-blockchain" \
+    CHIA_ROOT="/root/.chia/testnet11"
+
+# Bake a testnet11 chia root: config.yaml (network + ssl sections) and the
+# ssl directory layout. Runtime secret mounts shadow config/ssl/{ca,daemon}
+# with the cluster's certificates, so the baked self-signed certs are never
+# used in the cluster. (Local runs without those mounts still work with the
+# baked certs.)
+RUN chia init --testnet
+
+# The pool engine package (imported as `app_protocol`, run via `python -m app_protocol`).
+COPY app_protocol/ /chia-blockchain/app_protocol/
+
+# Pool protocol API port (POOL_SERVER_PORT default 8443).
+EXPOSE 8443
+
+CMD ["python", "-m", "app_protocol"]

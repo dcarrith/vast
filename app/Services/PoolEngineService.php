@@ -19,10 +19,12 @@ use Illuminate\Support\Facades\Log;
 class PoolEngineService
 {
     protected string $baseUrl;
+    protected string $v2BaseUrl;
 
     public function __construct()
     {
         $this->baseUrl = rtrim((string) config('pool.engine_url', 'http://127.0.0.1:8443'), '/');
+        $this->v2BaseUrl = rtrim((string) config('pool.engine_v2_url', 'http://127.0.0.1:8443'), '/');
     }
 
     /**
@@ -31,9 +33,9 @@ class PoolEngineService
      * @param  array<string, mixed>|null  $json  JSON body for POST/PUT
      * @return array<string, mixed>  The engine's response (success or error wire format)
      */
-    public function forward(string $method, string $path, array $query = [], ?array $json = null): array
+    public function forward(string $method, string $path, array $query = [], ?array $json = null, ?string $base = null): array
     {
-        $url = $this->baseUrl . $path;
+        $url = ($base ?? $this->baseUrl) . $path;
         if ($query !== []) {
             $url .= '?' . http_build_query($query);
         }
@@ -111,6 +113,39 @@ class PoolEngineService
             'authentication_token' => $authenticationToken,
             'signature' => $signature,
         ]);
+    }
+
+    // ------------------------------------------------------------------ #
+    // V2 (pool2 / Chia 3.0 PoS2) protocol endpoints
+    // ------------------------------------------------------------------ #
+    public function poolInfoV2(): array
+    {
+        return $this->forward('GET', '/v2/pool_info', base: $this->v2BaseUrl);
+    }
+
+    public function authV2(array $query): array
+    {
+        return $this->forward('GET', '/v2/auth', $query, base: $this->v2BaseUrl);
+    }
+
+    public function getFarmerV2(array $query): array
+    {
+        return $this->forward('GET', '/v2/farmer', $query, base: $this->v2BaseUrl);
+    }
+
+    public function postFarmerV2(array $body): array
+    {
+        return $this->forward('POST', '/v2/farmer', [], $body, base: $this->v2BaseUrl);
+    }
+
+    public function putFarmerV2(array $body): array
+    {
+        return $this->forward('PUT', '/v2/farmer', [], $body, base: $this->v2BaseUrl);
+    }
+
+    public function postPartialV2(array $body): array
+    {
+        return $this->forward('POST', '/v2/partial', [], $body, base: $this->v2BaseUrl);
     }
 
     // ------------------------------------------------------------------ #

@@ -1,0 +1,87 @@
+# vast-engine Deployment — the pool protocol engine (single replica; SQLite is
+# single-writer). Serves the Chia pool HTTP API on 8443 and runs the background
+# loops (peak watcher, singleton state, partial confirmation, reward collection,
+# payouts).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vast-engine
+  namespace: vast
+  labels:
+    app: vast
+    tier: engine
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vast
+      tier: engine
+  template:
+    metadata:
+      labels:
+        app: vast
+        tier: engine
+    spec:
+      containers:
+        - name: vast-engine
+          image: vast-engine:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: pool-api
+              containerPort: 8443
+          envFrom:
+            - configMapRef:
+                name: vast-pool-engine
+          env:
+            - name: POOL_INTERNAL_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: vast-secrets
+                  key: pool-internal-token
+          volumeMounts:
+            # Persistent pool store (SQLite).
+            - name: pool-db
+              mountPath: /var/pool
+            # Cluster chia CA (trust anchor for node/wallet RPC TLS).
+            - name: chia-ca
+              mountPath: /root/.chia/testnet11/config/ssl/ca
+              readOnly: true
+            # Cluster per-service certs; the 2.7.3 RPC clients present the
+            # daemon cert (config/ssl/daemon/private_daemon.crt).
+            - name: chia-daemon-certs
+              mountPath: /root/.chia/testnet11/config/ssl/daemon
+              readOnly: true
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "100m"
+            limits:
+              memory: "2Gi"
+              cpu: "2"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8443
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8443
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 5
+      volumes:
+        - name: pool-db
+          persistentVolumeClaim:
+            claimName: vast-engine-db
+        - name: chia-ca
+          secret:
+            secretName: chia-ca-secret
+            defaultMode: 384 # 0600 — chia keys must not be group/world readable
+        - name: chia-daemon-certs
+          secret:
+            secretName: chia-certificates-secret
+            defaultMode: 384

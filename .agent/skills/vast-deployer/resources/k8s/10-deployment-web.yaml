@@ -50,6 +50,11 @@ spec:
                 secretKeyRef:
                   name: vast-secrets
                   key: db-password
+            - name: REVERB_APP_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: vast-secrets
+                  key: reverb-app-secret
           envFrom:
             - configMapRef:
                 name: vast-chia-config

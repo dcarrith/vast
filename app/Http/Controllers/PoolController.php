@@ -258,6 +258,54 @@ class PoolController extends Controller
         return redirect()->route('dashboard');
     }
 
+    // ------------------------------------------------------------------ #
+    // V2 (pool2 / Chia 3.0 PoS2) pool API — pure forwarding to the v2 engine.
+    // ------------------------------------------------------------------ #
+    public function poolInfoV2(): JsonResponse
+    {
+        return response()->json($this->engine->poolInfoV2());
+    }
+
+    public function authV2(Request $request): JsonResponse
+    {
+        return response()->json($this->engine->authV2($request->query()));
+    }
+
+    public function getFarmerV2(Request $request): JsonResponse
+    {
+        return response()->json($this->engine->getFarmerV2($request->query()));
+    }
+
+    public function postFarmerV2(Request $request): JsonResponse
+    {
+        $body = $request->json()->all();
+        if (empty($body['payload']) || empty($body['signature'])) {
+            return $this->errorResponse(0x10, 'Request failed: missing payload or signature');
+        }
+
+        return response()->json($this->engine->postFarmerV2($body));
+    }
+
+    public function putFarmerV2(Request $request): JsonResponse
+    {
+        $body = $request->json()->all();
+        if (empty($body['payload']) || empty($body['signature'])) {
+            return $this->errorResponse(0x10, 'Request failed: missing payload or signature');
+        }
+
+        return response()->json($this->engine->putFarmerV2($body));
+    }
+
+    public function postPartialV2(Request $request): JsonResponse
+    {
+        $body = $request->json()->all();
+        if (empty($body['payload']) || empty($body['aggregate_signature'])) {
+            return $this->errorResponse(0x10, 'Request failed: missing payload or aggregate_signature');
+        }
+
+        return response()->json($this->engine->postPartialV2($body));
+    }
+
     public function dashboard(?string $tab = null): Response
     {
         /** @var \App\Models\Farmer $farmer */
