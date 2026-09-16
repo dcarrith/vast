@@ -48,12 +48,19 @@ COPY third_party/pool2-reference /opt/pool2/pool2-reference
 RUN uv pip install --python /opt/venv/bin/python --no-deps /opt/pool2/pool2-reference \
     && rm -rf /opt/pool2/pool2-reference/.git /opt/pool2/requirements.txt
 
-# Entrypoint: the reference CLI takes the JWT signing key as a CLI arg; the
-# container reads it from POOL_V2_AUTH_SK (vast-secrets/pool-v2-auth-sk).
+# The vast_pool overlay: secure-the-bag payout core (bag.py, payouts.py) plus
+# the BagService v2 engine service + entrypoint. Copied straight into the venv's
+# site-packages (pure Python; imports are satisfied by the pinned chia_pool +
+# chia set above, so no package metadata or install step is needed).
+COPY vast_pool /opt/venv/lib/python3.12/site-packages/vast_pool
+
+# Entrypoint: the vast_pool overlay swaps in BagService (secure-the-bag
+# payouts) and runs a bag-maintenance loop; auth key from POOL_V2_AUTH_SK
+# (vast-secrets/pool-v2-auth-sk), config root from POOL_ROOT.
 RUN printf '%s\n' \
     '#!/bin/sh' \
     'set -e' \
-    'exec /opt/venv/bin/python -m chia_pool.reference start --root-path "$POOL_ROOT" --auth-sk "$POOL_V2_AUTH_SK"' \
+    'exec /opt/venv/bin/python -m vast_pool.entrypoint' \
     > /entrypoint.sh && chmod +x /entrypoint.sh
 
 # Pool protocol API port (web_config.port in pool_server_config.yaml).
