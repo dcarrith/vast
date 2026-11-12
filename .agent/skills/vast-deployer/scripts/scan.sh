@@ -1,19 +1,21 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
-IMAGE="vast-pool:latest"
+VERSION="$(tr -d '[:space:]' < VERSION)"
+DEFAULT_IMAGE="vast-pool:v${VERSION//+/_}"
+IMAGE="${1:-$DEFAULT_IMAGE}"
 
-echo "Scanning $IMAGE for vulnerabilities..."
+echo "Scanning $IMAGE (SemVer release v${VERSION}) for vulnerabilities..."
 
 mkdir -p public/reports
 
 if command -v trivy &> /dev/null; then
     echo "Running Trivy..."
-    trivy image --format json --output public/reports/security-scan.json $IMAGE
+    trivy image --skip-version-check --format json --output public/reports/security-scan.json "$IMAGE"
     echo "Report saved to public/reports/security-scan.json"
 elif command -v grype &> /dev/null; then
     echo "Running Grype..."
-    grype $IMAGE -o json > public/reports/security-scan.json
+    grype "$IMAGE" -o json > public/reports/security-scan.json
     echo "Report saved to public/reports/security-scan.json"
 else
     echo "No scanner found. Please install trivy or grype."
@@ -22,15 +24,16 @@ else
 fi
 
 # Generate human-readable markdown security report
-python3 -c "
-import json, sys
+VAST_REL_VERSION="$VERSION" python3 -c "
+import json, os, sys
 from datetime import datetime
 
+rel_ver = os.environ.get('VAST_REL_VERSION', '0.0.0')
 with open('public/reports/security-scan.json') as f:
     data = json.load(f)
 
 if data.get('status') == 'skipped':
-    report = '# Security Scan Report\n\n> **Skipped**: No scanner installed.\n'
+    report = f'# Security Scan Report — Vast.Farm v{rel_ver}\n\n> **Skipped**: No scanner installed.\n'
     open('public/reports/security-report.md', 'w').write(report)
     sys.exit(0)
 
@@ -58,8 +61,9 @@ total = sum(severity_counts.values())
 metadata = data.get('Metadata', {})
 os_info = metadata.get('OS', {})
 
-report = f'# Security Scan Report\n\n'
+report = f'# Security Scan Report — Vast.Farm v{rel_ver}\n\n'
 report += f'**Generated**: {datetime.now().strftime(\"%Y-%m-%d %H:%M:%S\")}\n'
+report += f'**Release**: v{rel_ver}\n'
 report += f'**Image**: {data.get(\"ArtifactName\", \"unknown\")}\n'
 report += f'**OS**: {os_info.get(\"Family\", \"?\")} {os_info.get(\"Name\", \"?\")}\n\n'
 
@@ -91,6 +95,6 @@ print('Wrote: public/reports/security-report.md')
 "
 
 echo ""
-echo "Scan Complete."
+echo "Scan Complete (v${VERSION})."
 echo "JSON report:    public/reports/security-scan.json"
 echo "Scan report:    public/reports/security-report.md"

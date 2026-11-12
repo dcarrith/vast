@@ -1,218 +1,78 @@
 ---
 name: vast-deployer
 description: >
-  Deploys the Vast Chia Pool application to a local Kubernetes cluster (kind) as microservices. Includes build, deployment, testing with coverage reports, security scanning with vulnerability reports, and Larastan static analysis. Use this skill when the user wants to deploy the application to a Kubernetes environment, run tests in a containerized environment, generate test, security, or analysis reports, or perform security scans on the application image.
+  Deploys the Vast.Farm Chia Pool application (Rust Axum Gateway + WebAssembly + Chia 3.0 PoS 2.0 + Chia DataLayer + DIG Network Serverless Capsule + DID-Gated Founder Admin) to a local or production Kubernetes cluster (`kind`) using strict SemVer 2.0.0 release governance. Includes SemVer lockstep synchronization, immutable `:vX.Y.Z` multi-stage Rust/WASM/Node22/Alpine3.21 container builds, Chia Pooling v1 & v2 consensus engine deployment, `cargo test` & `vitest` coverage reports, `cargo clippy` static analysis, and Trivy security scanning.
 ---
 
-# Vast Deployer Skill
+# Vast Deployer Skill (SemVer 2.0.0 — Rust + Chia 3.0 PoS 2.0 + DataLayer + DIG + DID Admin)
 
-Packages and deploys the Vast Chia Pool application to a Kubernetes cluster, runs tests with coverage, and performs security scanning.
+Packages, versions, tests, audits, and deploys the Vast.Farm decentralized Chia pool to Kubernetes following strict **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`).
 
-## Prerequisites
+## Architecture
 
-- Docker installed and running
-- `kind` cluster running (context: `kind-higgs-cluster`)
-- `kubectl` installed and configured
-- `php` and `composer` installed locally (for testing)
-- `trivy` or `grype` installed (for security scanning)
+- **`vast-web` (`rust/vast-gateway` + `rust/vast-core`)**: Hardened non-root (`uid=1001`) `alpine:3.21` container running a compiled Rust `axum` + `tokio` + `rusqlite` (WAL) + `vast_core.wasm` binary (~7.2 MiB RSS, ~20 MB image, 0 CVEs). Replaces PHP-FPM, Nginx, Supervisor, MariaDB, Redis, Laravel Worker, and Laravel Reverb.
+- **`vast-engine`**: Chia 2.7.x Pooling Protocol v1 consensus engine (`vast-engine.vast.svc.cluster.local:8443`).
+- **`vast-engine-v2`**: Chia 3.0 Proof-of-Space 2.0 (`CHIP-0048` / `CHIP-0059` + `BagService`) Pooling Protocol v2 consensus engine (`vast-engine-v2.vast.svc.cluster.local:8443`).
+- **Chia DataLayer & DIG Network Capsule (`/dApp/` + `/dig.json` + `/api/dl/*`)**: Self-contained serverless dApp & SHA-256 Merkle KV store enabling client-side balance verification and permissionless CLVM `Secure-The-Bag` `SpendBundle` unwinding without trusting any server.
+- **DID-Gated Founder `/admin` Vault (`VASTADMIN`)**: Restricts `/api/admin/*` and `/api/reports` to Founder DID `did:chia:txch1377s2ss0n6wh0z29rxny7dlyjf8akt2hstrwnsknxzjaflm04sfsuz5c96` (`VAST_ADMIN_DIDS`), while direct `/reports/*` returns `403 Forbidden`.
+- **Agentic Telemetry, `dbrain.to` Cortex Bridge & MCP (`GET /api/stream` + `/api/dbrain/*` + `/api/agents/*` + `POST /api/mcp`)**: Unbuffered Streamable HTTP NDJSON telemetry, Model Context Protocol (`2025-03-26`) JSON-RPC 2.0 server (10 tools), and cross-namespace `DBRAIN-v1.3` (`http://dbrain-web.dbrain.svc.cluster.local:80/api/mcp`) integration.
+  - *Operational Note (Self-Annealed)*: `vast-gateway` enforces a strict `2 MiB` streaming byte ceiling in `call_dbrain_mcp` and uses `dbrain_bootstrap` (`maxTokens: 192`, <8 KB) for background health probes so steady-state pod RSS stays ~5–8 MiB.
+  - *TLS / Ingress Note (Self-Annealed)*: `04-issuer.yaml` and `30-ingress.yaml` use `ClusterIssuer/letsencrypt-prod` with isolated per-host TLS secrets (`vast-farm-tls` and `www-vast-farm-tls`).
+
+## SemVer 2.0.0 Governance Rules (MANDATORY)
+
+Every `vast-deployer` rollout MUST follow Semantic Versioning 2.0.0 (`https://semver.org`):
+
+1. **Single Canonical Version (`VERSION` + `CHANGELOG.md`)**:
+   - **MAJOR (`--bump major`)**: Incompatible Chia Pooling protocol, REST/MCP API, or DataLayer/DIG capsule schema changes.
+   - **MINOR (`--bump minor`)**: Backward-compatible new features, dashboards, visualizations, MCP tools, or protocol extensions.
+   - **PATCH (`--bump patch`)**: Backward-compatible bug fixes, performance tuning, or base-image CVE remediations.
+   - Update `CHANGELOG.md` for every release and commit with a Conventional Commit (`feat(...)`, `fix(...)`, `chore(release): ...`) + annotated Git tag `vX.Y.Z`.
+2. **Zero-Drift Lockstep (`scripts/version.mjs` / `version.sh`)**:
+   - `VERSION`, `package.json`, `rust/vast-core/Cargo.toml`, `rust/vast-gateway/Cargo.toml`, `rust/Cargo.lock`, `resources/js/lib/seedCapsule.js`, all 3 Dockerfiles (`ARG VAST_VERSION` + OCI `org.opencontainers.image.*` labels), `02-configmap.yaml`, and all 3 Kubernetes Deployment manifests (`10-deployment-web.yaml`, `13-deployment-engine.yaml`, `14-deployment-engine-v2.yaml`) are locked to the exact same SemVer string.
+   - `vast-gateway` reads `env!("CARGO_PKG_VERSION")` at compile time so `/api/health`, `/api/dashboard`, `/dig.json`, `/api/stream`, and `/api/mcp` never drift from `Cargo.toml`.
+3. **Immutable Image Tags (Never `:latest` in K8s Manifests)**:
+   - Kubernetes Deployments pin immutable SemVer tags (`vast-pool:vX.Y.Z`, `vast-engine:vX.Y.Z`, `vast-engine-v2:vX.Y.Z`) and record rollout provenance via `kubernetes.io/change-cause="vast-deployer release vX.Y.Z (<git-sha>)"`.
+   - `deploy.sh` automatically runs `version.mjs --check` before building and aborts if drift or `:latest` tags are present in Kubernetes manifests.
 
 ## Workflows
 
-### 1. Build and Deploy
-
+### 1. SemVer Lockstep Check or Bump
 ```bash
-./.agent/skills/vast-deployer/scripts/deploy.sh
+# Verify all 13 files are synchronized and K8s manifests avoid :latest
+./.agent/skills/vast-deployer/scripts/version.sh --check
+
+# Bump version (patch | minor | major) across all 13 files
+./.agent/skills/vast-deployer/scripts/version.sh --bump patch
 ```
 
-Builds the Docker image (`vast-pool:latest`), loads it into the kind cluster, applies K8s manifests, copies Chia secrets from `chia` to `vast` namespace, runs `migrate:fresh --seed` to refresh all farmer data and statistics with current timestamps, and waits for rollout.
-
-After deployment: `kubectl port-forward service/vast-web -n vast 8989:80`
-
-### 2. Run Tests with Reports
-
+### 2. Backend Rust Unit & Integration Tests
 ```bash
 ./.agent/skills/vast-deployer/scripts/test.sh
 ```
 
-Runs all unit and feature tests and produces three outputs:
-
-| Output | Path | Format |
-|--------|------|--------|
-| Coverage | `public/coverage/index.html` | HTML |
-| JUnit results | `public/reports/test-results.xml` | XML |
-| Test report | `public/reports/test-report.md` | Markdown |
-
-**Test report** includes per-suite/per-test pass/fail status, assertion counts, and timing.
-
-#### Test Coverage Areas (197 tests)
-
-##### Unit Tests
-
-| Suite | Tests | Covers |
-|-------|-------|--------|
-| FarmerModelTest | 9 | Name accessor, primary key, boolean casts, relationships, fillable, profile picture URL accessor (upload/NFT/fallback) |
-| BlockModelTest | 6 | Fillable attributes, boolean cast, factory states, stored values, mass assignment protection |
-| UserModelTest | 8 | Fillable, hidden attributes, datetime/hashed casts, factory states, mass assignment protection |
-| PoolSettingModelTest | 10 | Factory creation, fillable attributes, `typed_value` accessor (integer/decimal/boolean/json/string/unknown), mass assignment |
-| PayoutModelTest | 5 | XCH accessor, farmer/batch relationships, data casts |
-| PartialModelTest | 2 | Farmer relationship, fillable attributes |
-| PayoutBatchTest | 8 | Model status transitions, XCH accessors, relationships |
-| PayoutServiceTest | 16 | Proportional distribution, minimums, batch submission, confirmation, exception handling |
-| PoolSettingServiceTest | 13 | DB override, config fallback, typed values, caching, bulk updates |
-| BlsServiceTest | 6 | Signature verify (success/fail/error/exception), hex prefix handling |
-| ChiaServiceTest | 11 | Blockchain state, peak height, coin records, tx push, error handling, connection exceptions |
-| WalletServiceTest | 14 | Balance, send tx, connection test, host resolution (sage/k8s/chia_cloud), exception handling |
-| AdminMiddlewareTest | 4 | Admin pass-through, non-admin 403, unauthenticated 403, status code verification |
-| HandleInertiaRequestsTest | 2 | Shares authenticated user data, null when guest |
-| ProfileUpdateRequestTest | 5 | Email format validation, max length, unique scoping |
-| AppServiceProviderTest | 1 | ChiaService singleton registration |
-
-##### Feature Tests
-
-| Suite | Tests | Covers |
-|-------|-------|--------|
-| AdminPanelTest | 17 | Auth gates, admin middleware, CRUD, validation, metrics |
-| PoolLoginTest | 4 | Signature-based auth, expiry, invalid sigs |
-| ProfileTest | 8 | Profile CRUD, pool settings, account deletion, profile picture upload, NFT PFP selection, payout CSV download |
-| PoolControllerTest | 13 | Welcome page, login flow (5 scenarios), dashboard, docs, reports |
-| CheckPayoutStatusCommandTest | 4 | No batches, confirmed, pending, stale warning |
-| CollectRewardsCommandTest | 7 | Peak height, puzzle hash, coin records, dry-run, unconfirmed |
-| CreatePayoutsCommandTest | 6 | Wallet unavail, no balance, dry-run, submit success/failure |
-| GenerateLoginLinkCommandTest | 5 | Farmer not found, success, python error, parse error, custom port |
-| LeaderboardTest | 4 | Auth guard, page rendering, pagination (25/page), descending sort order |
-
-### 3. Security Scan
-
-```bash
-./.agent/skills/vast-deployer/scripts/scan.sh
-```
-
-Scans `vast-pool:latest` with Trivy (preferred) or Grype. Produces two outputs:
-
-| Output | Path | Format |
-|--------|------|--------|
-| Raw scan | `public/reports/security-scan.json` | JSON |
-| Scan report | `public/reports/security-report.md` | Markdown |
-
-**Scan report** includes severity breakdown (CRITICAL/HIGH/MEDIUM/LOW), scan targets (OS, Composer, npm, pip), and a vulnerability table with CVE IDs, affected packages, and fix versions.
-
-### 3b. Network Vulnerability Scan (Nuclei)
-
-```bash
-./.agent/skills/vast-deployer/scripts/vuln-scan.sh
-```
-
-Deploys a Nuclei scanner as a K8s Job to probe live services across the cluster (vast, chia, ingress-nginx, default namespaces). Produces:
-
-| Output | Path | Format |
-|--------|------|--------|
-| Raw scan | `public/reports/vuln-scan.json` | JSON |
-| Scan report | `public/reports/vuln-scan-report.md` | Markdown |
-| JSONL findings | `public/reports/vuln-scan.jsonl` | JSONL |
-| Scan log | `public/reports/scan-log.txt` | Text |
-
-**Scan report** includes per-service severity breakdown, template IDs, matched URLs, and detailed finding descriptions.
-
-### 3c. AI Pentest Scan (NeuroSploit)
-
-```bash
-./.agent/skills/vast-deployer/scripts/pentest.sh [--full]
-```
-
-Deploys an AI pentesting agent targeting `http://vast-web.vast.svc.cluster.local:80/` and interacting with the NeuroSploit unified Backend API. By default, it runs a "quick" scan. Pass `--full` for a comprehensive, in-depth audit (takes significantly longer). Produces:
-
-| Output | Path | Format |
-|--------|------|--------|
-| Scan report | `public/reports/neurosploit-report.json` | JSON |
-
-**Scan report** includes an executive summary, total endpoints scanned, vulnerability severities, impacted parameters, and PoC payloads/requests.
-
-### 4. Static Analysis (Larastan)
-
-```bash
-./.agent/skills/vast-deployer/scripts/analyze.sh
-```
-
-Runs Larastan (PHPStan for Laravel) at level 6. Produces two outputs:
-
-| Output | Path | Format |
-|--------|------|--------|
-| Raw analysis | `public/reports/analysis-report.json` | JSON |
-| Analysis report | `public/reports/analysis-report.md` | Markdown |
-
-**Analysis report** includes total errors, files with errors, and per-file error breakdown with line numbers.
-
-### 5. Frontend Tests with Coverage
-
+### 3. Frontend, SemVer Lockstep & Serverless dApp Tests (Vitest + V8 Coverage)
 ```bash
 ./.agent/skills/vast-deployer/scripts/test-frontend.sh
 ```
 
-Runs all React component, hook, and context tests using Vitest + React Testing Library. Produces:
+### 4. Static Analysis (`cargo clippy --all-targets -- -D warnings`)
+```bash
+./.agent/skills/vast-deployer/scripts/analyze.sh
+```
 
-| Output | Path | Format |
-|--------|------|--------|
-| Coverage | `public/frontend-coverage/index.html` | HTML |
-| Coverage JSON | `public/frontend-coverage/coverage-summary.json` | JSON |
-| JUnit results | `public/reports/frontend-test-results.xml` | XML |
-| Test report | `public/reports/frontend-test-report.md` | Markdown |
+### 5. Build and Deploy Immutable SemVer Release to `kind`
+```bash
+# Deploy current VERSION (or pass --bump patch|minor|major and --tag)
+./.agent/skills/vast-deployer/scripts/deploy.sh --tag
+```
 
-#### Frontend Test Suites (56 tests)
+### 6. Container Security Scan (`trivy image vast-pool:v<VERSION>`)
+```bash
+./.agent/skills/vast-deployer/scripts/scan.sh
+```
 
-| Suite | Tests | Covers |
-|-------|-------|--------|
-| PixelAvatar | 10 | SVG rendering, deterministic characters, aria-label, size prop, className, all 8 character types |
-| StatCard | 6 | Label/value/sub rendering, themed styling across all 3 themes |
-| InputError | 5 | Message display, hidden when empty/undefined, className, red styling |
-| Checkbox | 4 | Renders checkbox, unchecked default, toggle interaction, className |
-| Footer | 5 | Renders, branding content, matrix/plasma/void theme rendering |
-| ThemeContext | 19 | Default theme, initialTheme, chart colors, switching, localStorage, server persist, invalid themes, theme keys validation, useTheme outside provider |
-| useWsGlow | 7 | No glow on mount, glow on change, fade after duration, custom duration/color, rapid re-triggers, same-value stability |
-
-### 6. Sync Reports to K8s Pods
-
+### 7. Sync Audit Reports to Running Pods (DID-Gated via `/admin`)
 ```bash
 ./.agent/skills/vast-deployer/scripts/sync-reports.sh
 ```
-
-Copies all locally-generated reports and coverage HTML into every running `vast-web` pod. Run this after test, scan, and analyze to make reports visible in the deployed application.
-
-### 7. Full CI Pipeline
-
-Run all steps in sequence:
-
-```bash
-./.agent/skills/vast-deployer/scripts/deploy.sh && \
-./.agent/skills/vast-deployer/scripts/test.sh && \
-./.agent/skills/vast-deployer/scripts/test-frontend.sh && \
-./.agent/skills/vast-deployer/scripts/scan.sh && \
-./.agent/skills/vast-deployer/scripts/vuln-scan.sh && \
-./.agent/skills/vast-deployer/scripts/pentest.sh --full && \
-./.agent/skills/vast-deployer/scripts/analyze.sh && \
-./.agent/skills/vast-deployer/scripts/sync-reports.sh
-```
-
-All reports are generated in `public/reports/` and synced to the K8s pods.
-
-## Architecture
-
-- **vast-web**: Nginx + PHP-FPM serving HTTP requests
-- **vast-worker**: PHP Artisan Queue worker for async tasks (payout calculations, reward collection)
-- **Database**: MariaDB via `higgs-db` service
-- **Redis**: Caching and queue backend
-- **Ingress**: Nginx Ingress controller routing `vast.local` to the web service
-- **HPA**: Horizontal Pod Autoscaler for the web deployment
-- **Storage**: PersistentVolumeClaim for application storage (profile pictures, uploads)
-
-## Frontend Pages (Inertia/React)
-
-- Welcome, Dashboard, Docs, DevLogin
-- Leaderboard with pagination
-- FarmerProfile — tabbed view with partials (24h), harvesters, blocks, effort/luck stats
-- Admin panel — Dashboard, Settings, WalletConfig
-- Profile — Edit, password, pool settings, profile picture, payout CSV download
-- Reports — Testing page with tabbed Coverage/Security/Analysis views
-
-## Configuration
-
-K8s ConfigMaps and Secrets in `resources/k8s/`. Ensure `vast-config` and `vast-secrets` are present or created by `deploy.sh`.

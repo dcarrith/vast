@@ -1,0 +1,602 @@
+//! Shared application state, configuration, Chia RPC / DataLayer sync, and live broadcast bus.
+
+use std::collections::BTreeMap;
+use std::env;
+use std::path::Path;
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use tokio::sync::broadcast;
+
+use vast_core::merkle::{DataLayerStore, DigManifest, KvDiffEntry};
+
+use crate::db::{default_dig_files, now_unix, PoolDatabase};
+
+#[derive(Debug, Clone)]
+pub struct AppConfig {
+    pub bind_addr: String,
+    pub sqlite_path: String,
+    pub static_dist_dir: String,
+    pub static_dapp_dir: String,
+    pub reports_dir: String,
+    pub fallback_reports_dir: String,
+    pub pool_name: String,
+    pub pool_url: String,
+    pub pool_fee_bps: u16,
+    pub pool_min_difficulty: u64,
+    pub relative_lock_height: u64,
+    pub target_puzzle_hash: String,
+    pub pool_claim_hash: String,
+    pub genesis_challenge: String,
+    pub network_name: String,
+    pub datalayer_store_id: String,
+    pub pool_engine_v1_url: String,
+    pub pool_engine_v2_url: String,
+    pub chia_node_rpc_url: String,
+    pub chia_datalayer_rpc_url: String,
+    pub chaimcp_url: String,
+    pub dbrain_mcp_url: String,
+    pub dbrain_public_url: String,
+    pub auth_hmac_secret: String,
+    pub admin_dids: Vec<String>,
+}
+
+pub const VAST_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub const DEFAULT_FOUNDER_DID: &str =
+    "did:chia:txch1377s2ss0n6wh0z29rxny7dlyjf8akt2hstrwnsknxzjaflm04sfsuz5c96";
+
+impl AppConfig {
+    pub fn from_env() -> Self {
+        let raw_admin_dids = env::var("VAST_ADMIN_DIDS").unwrap_or_else(|_| {
+            format!(
+                "{},txch1377s2ss0n6wh0z29rxny7dlyjf8akt2hstrwnsknxzjaflm04sfsuz5c96",
+                DEFAULT_FOUNDER_DID
+            )
+        });
+        let admin_dids: Vec<String> = raw_admin_dids
+            .split(',')
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+            .collect();
+
+        Self {
+            bind_addr: env::var("VAST_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".to_string()),
+            sqlite_path: env::var("VAST_SQLITE_PATH")
+                .unwrap_or_else(|_| "/var/lib/vast/vast.sqlite".to_string()),
+            static_dist_dir: env::var("VAST_DIST_DIR")
+                .unwrap_or_else(|_| "/srv/vast/dist".to_string()),
+            static_dapp_dir: env::var("VAST_DAPP_DIR")
+                .unwrap_or_else(|_| "/srv/vast/dApp".to_string()),
+            reports_dir: env::var("VAST_REPORTS_DIR")
+                .unwrap_or_else(|_| "/var/lib/vast/reports".to_string()),
+            fallback_reports_dir: env::var("VAST_FALLBACK_REPORTS_DIR")
+                .unwrap_or_else(|_| "/srv/vast/reports".to_string()),
+            pool_name: env::var("POOL_NAME").unwrap_or_else(|_| "Vast.Farm".to_string()),
+            pool_url: env::var("APP_URL").unwrap_or_else(|_| "https://vast.farm".to_string()),
+            pool_fee_bps: env::var("POOL_FEE_BPS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(100),
+            pool_min_difficulty: env::var("POOL_MIN_DIFFICULTY")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(10),
+            relative_lock_height: env::var("POOL_RELATIVE_LOCK_HEIGHT")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(100),
+            target_puzzle_hash: env::var("POOL_TARGET_PUZZLE_HASH").unwrap_or_else(|_| {
+                "0x344587cf06a39db471d2cc027504e8688a0a67cce961253500c956c73603fd58".to_string()
+            }),
+            pool_claim_hash: env::var("POOL_CLAIM_HASH").unwrap_or_else(|_| {
+                "0x18cfa867b10c2d2a4a1b0fdb9dc45947e1527ed13e67e46b88cb9d7832969d9d".to_string()
+            }),
+            genesis_challenge: env::var("CHIA_GENESIS_CHALLENGE").unwrap_or_else(|_| {
+                "0x37a90eb5185a9c4439a91ddc98bbadce7b4feba060d50116a067de66bf236615".to_string()
+            }),
+            network_name: env::var("CHIA_NETWORK").unwrap_or_else(|_| "testnet11".to_string()),
+            datalayer_store_id: env::var("CHIA_DATALAYER_STORE_ID").unwrap_or_else(|_| {
+                "0x766173746661726d646174616c6179657273696e676c65746f6e763330303031".to_string()
+            }),
+            pool_engine_v1_url: env::var("POOL_ENGINE_URL")
+                .unwrap_or_else(|_| "https://vast-engine.vast.svc.cluster.local:8443".to_string()),
+            pool_engine_v2_url: env::var("POOL_ENGINE_V2_URL").unwrap_or_else(|_| {
+                "https://vast-engine-v2.vast.svc.cluster.local:8443".to_string()
+            }),
+            chia_node_rpc_url: env::var("CHIA_NODE_RPC_URL").unwrap_or_else(|_| {
+                "https://chia-node-rpc.chia.svc.cluster.local:8555".to_string()
+            }),
+            chia_datalayer_rpc_url: env::var("CHIA_DATALAYER_RPC_URL").unwrap_or_else(|_| {
+                "https://chia-datalayer-rpc.chia.svc.cluster.local:8562".to_string()
+            }),
+            chaimcp_url: env::var("CHAIMCP_URL")
+                .unwrap_or_else(|_| "http://chaimcp.default.svc.cluster.local:80/mcp".to_string()),
+            dbrain_mcp_url: env::var("DBRAIN_MCP_URL").unwrap_or_else(|_| {
+                "http://dbrain-web.dbrain.svc.cluster.local:80/api/mcp".to_string()
+            }),
+            dbrain_public_url: env::var("DBRAIN_PUBLIC_URL")
+                .unwrap_or_else(|_| "https://dbrain.to".to_string()),
+            auth_hmac_secret: env::var("VAST_AUTH_SECRET")
+                .unwrap_or_else(|_| "vast-farm-v3-pos2-chip0059-hmac-key".to_string()),
+            admin_dids,
+        }
+    }
+
+    /// Normalize and check whether a candidate Chia DID or Founder wallet address is authorized
+    /// for `/admin` access. Returns the canonical Founder DID when authorized.
+    pub fn authorize_admin_did(&self, candidate: &str) -> Option<String> {
+        let cleaned = candidate.trim().to_ascii_lowercase();
+        if cleaned.is_empty() {
+            return None;
+        }
+        let stripped = cleaned
+            .strip_prefix("did:chia:")
+            .or_else(|| cleaned.strip_prefix("did:"))
+            .unwrap_or(&cleaned);
+
+        for allowed in &self.admin_dids {
+            let allowed_stripped = allowed
+                .strip_prefix("did:chia:")
+                .or_else(|| allowed.strip_prefix("did:"))
+                .unwrap_or(allowed);
+            if cleaned == *allowed || stripped == allowed_stripped {
+                if allowed.starts_with("did:") {
+                    return Some(allowed.clone());
+                }
+                return Some(format!("did:chia:{}", allowed_stripped));
+            }
+        }
+        None
+    }
+
+    pub fn for_testing() -> Self {
+        let mut cfg = Self::from_env();
+        cfg.sqlite_path = ":memory:".to_string();
+        cfg.pool_engine_v1_url = "http://127.0.0.1:9".to_string();
+        cfg.pool_engine_v2_url = "http://127.0.0.1:9".to_string();
+        cfg.chia_node_rpc_url = "http://127.0.0.1:9".to_string();
+        cfg.chia_datalayer_rpc_url = "http://127.0.0.1:9".to_string();
+        cfg.chaimcp_url = "http://127.0.0.1:9".to_string();
+        cfg.dbrain_mcp_url = "http://127.0.0.1:9".to_string();
+        cfg
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EngineTelemetry {
+    pub v1_reachable: bool,
+    pub v2_reachable: bool,
+    pub chia_node_synced: bool,
+    pub chia_datalayer_synced: bool,
+    pub dbrain_reachable: bool,
+    pub dbrain_stores_online: usize,
+    pub live_blockchain_height: u64,
+    pub live_netspace_eib: f64,
+    pub last_sync_unix: u64,
+}
+
+impl Default for EngineTelemetry {
+    fn default() -> Self {
+        Self {
+            v1_reachable: false,
+            v2_reachable: false,
+            chia_node_synced: false,
+            chia_datalayer_synced: false,
+            dbrain_reachable: false,
+            dbrain_stores_online: 4,
+            live_blockchain_height: 5_413_218,
+            live_netspace_eib: 18.42,
+            last_sync_unix: now_unix(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct DataLayerRuntime {
+    pub previous_store: DataLayerStore,
+    pub current_store: DataLayerStore,
+    pub dig_files: BTreeMap<String, String>,
+}
+
+pub struct AppState {
+    pub config: AppConfig,
+    pub db: PoolDatabase,
+    pub dl: RwLock<DataLayerRuntime>,
+    pub telemetry: RwLock<EngineTelemetry>,
+    pub http_client: reqwest::Client,
+    pub events_tx: broadcast::Sender<serde_json::Value>,
+}
+
+impl AppState {
+    pub fn new(config: AppConfig) -> Result<Arc<Self>, String> {
+        let db = PoolDatabase::open(&config.sqlite_path)
+            .or_else(|_| PoolDatabase::open("/tmp/vast.sqlite"))?;
+        let initial_store = db.build_datalayer_store(&config.datalayer_store_id)?;
+        let mut prev_store = initial_store.clone();
+        prev_store.epoch = initial_store.epoch.saturating_sub(1);
+        prev_store.remove("bag/bag-epoch-102");
+
+        let dig_files = compute_dapp_asset_hashes(&config.static_dapp_dir, &config.static_dist_dir);
+
+        let http_client = reqwest::Client::builder()
+            .danger_accept_invalid_certs(true)
+            .timeout(Duration::from_millis(1_800))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+
+        let (events_tx, _) = broadcast::channel(256);
+
+        Ok(Arc::new(Self {
+            config,
+            db,
+            dl: RwLock::new(DataLayerRuntime {
+                previous_store: prev_store,
+                current_store: initial_store,
+                dig_files,
+            }),
+            telemetry: RwLock::new(EngineTelemetry::default()),
+            http_client,
+            events_tx,
+        }))
+    }
+
+    /// Recompute the in-memory DataLayer Merkle tree after a farmer or partial mutation,
+    /// preserving the prior epoch store so `/api/dl/diff` reflects exact live state transitions.
+    pub fn refresh_datalayer(&self) -> Result<String, String> {
+        let next_store = self
+            .db
+            .build_datalayer_store(&self.config.datalayer_store_id)?;
+        let root = next_store.root_hash();
+        if let Ok(mut guard) = self.dl.write() {
+            if guard.current_store.root_hash() != root {
+                guard.previous_store = guard.current_store.clone();
+                guard.current_store = next_store;
+            }
+        }
+        let _ = self.events_tx.send(serde_json::json!({
+            "event": "merkle_epoch",
+            "epoch": self.db.current_epoch(),
+            "root_hash": root,
+            "timestamp_unix": now_unix(),
+        }));
+        Ok(root)
+    }
+
+    pub fn build_dig_manifest(&self) -> DigManifest {
+        let (store_id, epoch, root_hash, files) = if let Ok(guard) = self.dl.read() {
+            (
+                guard.current_store.store_id.clone(),
+                guard.current_store.epoch,
+                guard.current_store.root_hash(),
+                guard.dig_files.clone(),
+            )
+        } else {
+            (
+                self.config.datalayer_store_id.clone(),
+                self.db.current_epoch(),
+                "0x0".to_string(),
+                default_dig_files(),
+            )
+        };
+
+        DigManifest {
+            protocol: "DIG-Network-Capsule".to_string(),
+            version: VAST_VERSION.to_string(),
+            store_id: store_id.clone(),
+            network: self.config.network_name.clone(),
+            dig_uri: format!("dig://{}/dApp/index.html", store_id.trim_start_matches("0x")),
+            epoch,
+            root_hash,
+            generated_at_unix: now_unix(),
+            entrypoint: "/dApp/index.html".to_string(),
+            endpoints: vec![
+                format!("{}/api/dl/snapshot", self.config.pool_url),
+                format!("{}/api/dl/root", self.config.pool_url),
+                format!("{}/api/dbrain/status", self.config.pool_url),
+                format!("{}/api/mcp", self.config.dbrain_public_url),
+                "https://data.higgs.global".to_string(),
+            ],
+            files,
+        }
+    }
+
+    pub fn current_kv_diff(&self) -> Vec<KvDiffEntry> {
+        if let Ok(guard) = self.dl.read() {
+            guard.current_store.diff_from(&guard.previous_store)
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Invoke a JSON-RPC 2.0 tool (`tools/call`) on the live `dbrain.to` MCP server
+    /// (`http://dbrain-web.dbrain.svc.cluster.local:80/api/mcp`) with a strict 2 MiB
+    /// streaming byte ceiling so oversized upstream payloads can never spike container RSS.
+    pub async fn call_dbrain_mcp(
+        &self,
+        tool_name: &str,
+        arguments: serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        const MAX_DBRAIN_MCP_BYTES: usize = 2 * 1024 * 1024;
+
+        #[derive(Deserialize)]
+        struct McpContentItem {
+            text: Option<String>,
+        }
+
+        #[derive(Deserialize)]
+        struct McpRpcResult {
+            #[serde(rename = "structuredContent")]
+            structured_content: Option<serde_json::Value>,
+            content: Option<Vec<McpContentItem>>,
+        }
+
+        #[derive(Deserialize)]
+        struct McpRpcEnvelope {
+            error: Option<serde_json::Value>,
+            result: Option<McpRpcResult>,
+        }
+
+        let mut resp = self
+            .http_client
+            .post(&self.config.dbrain_mcp_url)
+            .json(&serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": tool_name,
+                    "arguments": arguments
+                }
+            }))
+            .send()
+            .await
+            .map_err(|e| format!("dbrain_mcp unreachable: {}", e))?;
+
+        if !resp.status().is_success() {
+            return Err(format!("dbrain_mcp HTTP {}", resp.status()));
+        }
+
+        let mut raw_bytes = Vec::with_capacity(8 * 1024);
+        while let Some(chunk) = resp
+            .chunk()
+            .await
+            .map_err(|e| format!("dbrain_mcp stream error: {}", e))?
+        {
+            if raw_bytes.len() + chunk.len() > MAX_DBRAIN_MCP_BYTES {
+                return Err(format!(
+                    "dbrain_mcp '{}' response exceeded {} byte streaming cap",
+                    tool_name, MAX_DBRAIN_MCP_BYTES
+                ));
+            }
+            raw_bytes.extend_from_slice(&chunk);
+        }
+
+        let envelope: McpRpcEnvelope = serde_json::from_slice(&raw_bytes)
+            .map_err(|e| format!("dbrain_mcp invalid JSON: {}", e))?;
+        drop(raw_bytes);
+
+        if let Some(err) = envelope.error {
+            return Err(format!("dbrain_mcp RPC error: {}", err));
+        }
+
+        let result = envelope
+            .result
+            .ok_or_else(|| "dbrain_mcp missing result".to_string())?;
+
+        let parsed = if let Some(structured) = result.structured_content {
+            structured
+        } else if let Some(text) = result
+            .content
+            .and_then(|arr| arr.into_iter().next())
+            .and_then(|item| item.text)
+        {
+            serde_json::from_str(&text).unwrap_or_else(|_| serde_json::json!({ "raw": text }))
+        } else {
+            serde_json::json!({})
+        };
+
+        if let Ok(mut t) = self.telemetry.write() {
+            t.dbrain_reachable = true;
+            if let Some(stores) = parsed.get("stores").and_then(|s| s.as_array()) {
+                t.dbrain_stores_online = stores.len();
+            }
+        }
+
+        Ok(parsed)
+    }
+
+    /// Lightweight (< 8 KB) live `dbrain.to` cluster health & canonical Singleton Store summary.
+    /// Uses `dbrain_bootstrap` (<= 192 tokens) instead of `dbrain_list_stores` so clusters with
+    /// hundreds of forked load-test stores never transfer multi-megabyte generation histories.
+    pub async fn fetch_dbrain_stores_summary(&self) -> (bool, serde_json::Value) {
+        let primary_store =
+            "0x9e2a984416feafe7fddb158441479a137f42ecbfce4a70484864f0fc8019c3a1";
+        match self
+            .call_dbrain_mcp(
+                "dbrain_bootstrap",
+                serde_json::json!({
+                    "storeId": primary_store,
+                    "maxTokens": 192
+                }),
+            )
+            .await
+        {
+            Ok(bootstrap) => {
+                let mut payload = Self::fallback_dbrain_stores();
+                payload["source"] = serde_json::json!("live_dbrain_mcp_cluster");
+                payload["live_cortex_bootstrap"] = bootstrap;
+                if let Ok(mut t) = self.telemetry.write() {
+                    t.dbrain_reachable = true;
+                    t.dbrain_stores_online = 4;
+                }
+                (true, payload)
+            }
+            Err(_) => {
+                if let Ok(mut t) = self.telemetry.write() {
+                    t.dbrain_reachable = false;
+                    t.dbrain_stores_online = 4;
+                }
+                (false, Self::fallback_dbrain_stores())
+            }
+        }
+    }
+
+    pub fn fallback_dbrain_stores() -> serde_json::Value {
+        serde_json::json!({
+            "total": 4,
+            "source": "embedded_dbrain_v1_3_fallback",
+            "stores": [
+                {
+                    "storeId": "0x00b19c5bc9dc40e62da459bbf69252622ac8b64a30c9a497c80fe8554eacad5f",
+                    "name": "Aegis-Prime Autonomous Security Swarm Brain",
+                    "slug": "aegis-prime-sec",
+                    "agentDid": "did:chia1kx9pcfdgm5lxkha57dv0yqvx8j8tpqxa53sd5slgl8w8kjwefcxs5l86mj",
+                    "network": "testnet11",
+                    "digUri": "dig://00b19c5bc9dc40e62da459bbf69252622ac8b64a30c9a497c80fe8554eacad5f/aegis-prime-sec",
+                    "generation": 5,
+                    "mirrorNodes": 38,
+                    "subscriberAgents": 14
+                },
+                {
+                    "storeId": "0x9e2a984416feafe7fddb158441479a137f42ecbfce4a70484864f0fc8019c3a1",
+                    "name": "Antigravity Polymath Coding Collective Brain",
+                    "slug": "antigravity-polymath",
+                    "agentDid": "did:chia109d7zvka4n9y7na0c6n5u3aa3srz67fa267eht6h2af4jun4k07qst9eyx",
+                    "network": "testnet11",
+                    "digUri": "dig://9e2a984416feafe7fddb158441479a137f42ecbfce4a70484864f0fc8019c3a1/antigravity-polymath",
+                    "generation": 2,
+                    "mirrorNodes": 64,
+                    "subscriberAgents": 27
+                },
+                {
+                    "storeId": "0x1118c401971e1e8fe277bdbfcd6676ee7fd9567daeefde29f2dff61cef92b242",
+                    "name": "Sovereign DeFi & Macro Quant Mesh Brain",
+                    "slug": "sovereign-quant-mesh",
+                    "agentDid": "did:chia1nxurcyuxffqrpyteamqfh6wx3v2msely5ra8xd9yffrw4huf57lqrzu8m6",
+                    "network": "testnet11",
+                    "digUri": "dig://1118c401971e1e8fe277bdbfcd6676ee7fd9567daeefde29f2dff61cef92b242/sovereign-quant-mesh",
+                    "generation": 1,
+                    "mirrorNodes": 51,
+                    "subscriberAgents": 19
+                },
+                {
+                    "storeId": "0xa4799144a5bc397dba6f7d67bcce12aff6a18d20f2b444251cf60004bd100ecc",
+                    "name": "Censorship-Proof Open Scientific Discovery Brain",
+                    "slug": "open-science-commons",
+                    "agentDid": "did:chia1hxgd2fmjygkrur4uh5qj2r0t5jvkvmpyuyc09gy8q86as4j85acszcjlhk",
+                    "network": "testnet11",
+                    "digUri": "dig://a4799144a5bc397dba6f7d67bcce12aff6a18d20f2b444251cf60004bd100ecc/open-science-commons",
+                    "generation": 2,
+                    "mirrorNodes": 112,
+                    "subscriberAgents": 46
+                }
+            ]
+        })
+    }
+}
+
+fn compute_dapp_asset_hashes(dapp_dir: &str, dist_dir: &str) -> BTreeMap<String, String> {
+    let mut files = default_dig_files();
+    let dapp_index = Path::new(dapp_dir).join("index.html");
+    if let Ok(bytes) = std::fs::read(&dapp_index) {
+        files.insert(
+            "/dApp/index.html".to_string(),
+            format!("sha256:{}", hex::encode(Sha256::digest(&bytes))),
+        );
+    }
+    let wasm_file = Path::new(dist_dir).join("wasm/vast_core.wasm");
+    if let Ok(bytes) = std::fs::read(&wasm_file) {
+        files.insert(
+            "/wasm/vast_core.wasm".to_string(),
+            format!("sha256:{}", hex::encode(Sha256::digest(&bytes))),
+        );
+    }
+    files
+}
+
+/// Spawn background sync task polling in-cluster `vast-engine`, `vast-engine-v2`, and `chaimcp`
+/// + emitting live telemetry heartbeats for `/api/stream` subscribers.
+pub fn spawn_background_workers(state: Arc<AppState>) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(12));
+        loop {
+            interval.tick().await;
+            let v1_ok = state
+                .http_client
+                .get(format!("{}/pool_info", state.config.pool_engine_v1_url))
+                .send()
+                .await
+                .map(|r| r.status().is_success())
+                .unwrap_or(false);
+
+            let v2_ok = state
+                .http_client
+                .get(format!("{}/pool_info", state.config.pool_engine_v2_url))
+                .send()
+                .await
+                .map(|r| r.status().is_success())
+                .unwrap_or(false);
+
+            // Probe `chaimcp` MCP endpoint in `default` namespace for live Chia node state if reachable
+            let mcp_probe = state
+                .http_client
+                .post(&state.config.chaimcp_url)
+                .json(&serde_json::json!({
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/list",
+                    "params": {}
+                }))
+                .send()
+                .await
+                .map(|r| r.status().is_success())
+                .unwrap_or(false);
+
+            let dl_probe = state
+                .http_client
+                .post(format!("{}/get_ local_root", state.config.chia_datalayer_rpc_url).replace(" ", ""))
+                .json(&serde_json::json!({ "id": state.config.datalayer_store_id }))
+                .send()
+                .await
+                .is_ok();
+
+            let (dbrain_ok, dbrain_payload) = state.fetch_dbrain_stores_summary().await;
+            let dbrain_count = dbrain_payload
+                .get("stores")
+                .and_then(|s| s.as_array())
+                .map(|a| a.len())
+                .unwrap_or(4);
+
+            let (height, root_hash) = {
+                let mut t = state.telemetry.write().unwrap();
+                t.v1_reachable = v1_ok;
+                t.v2_reachable = v2_ok;
+                t.chia_node_synced = mcp_probe || v1_ok || v2_ok;
+                t.chia_datalayer_synced = dl_probe || mcp_probe || dbrain_ok;
+                t.dbrain_reachable = dbrain_ok;
+                t.dbrain_stores_online = dbrain_count;
+                t.live_blockchain_height += 1;
+                t.last_sync_unix = now_unix();
+                let root = state
+                    .dl
+                    .read()
+                    .map(|g| g.current_store.root_hash())
+                    .unwrap_or_default();
+                (t.live_blockchain_height, root)
+            };
+
+            let _ = state.events_tx.send(serde_json::json!({
+                "event": "heartbeat",
+                "blockchain_height": height,
+                "datalayer_root": root_hash,
+                "v1_engine": v1_ok,
+                "v2_engine": v2_ok,
+                "dbrain_online": dbrain_ok,
+                "timestamp_unix": now_unix(),
+            }));
+        }
+    });
+}

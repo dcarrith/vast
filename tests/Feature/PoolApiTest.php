@@ -324,4 +324,314 @@ class PoolApiTest extends TestCase
         $response->assertStatus(200)
             ->assertJson(['error_code' => 0x10]);
     }
+
+    // --- Chia 3.0 Proof of Space 2.0 (CHIP-0048) & Pooling V2 (CHIP-0059) ---
+
+    public function test_v2_pool_info_returns_protocol_version_2_and_memoization(): void
+    {
+        $response = $this->getJson('/v2/pool_info');
+
+        $response->assertStatus(200)
+            ->assertJsonStructure([
+                'description',
+                'fee',
+                'logo_url',
+                'minimum_difficulty',
+                'name',
+                'protocol_version',
+                'relative_lock_height',
+                'target_puzzle_hash',
+                'pool_memoization',
+                'authentication_token_timeout',
+            ])
+            ->assertJson([
+                'protocol_version' => 2,
+            ]);
+    }
+
+    public function test_v2_auth_issues_authentication_token_v2(): void
+    {
+        $response = $this->getJson('/v2/auth?' . http_build_query([
+            'launcher_id' => '0x' . str_repeat('a', 64),
+            'authentication_token' => time(),
+            'signature' => '0x' . str_repeat('b', 192),
+        ]));
+
+        $response->assertStatus(200)
+            ->assertJsonStructure(['token']);
+    }
+
+    public function test_v2_post_farmer_registers_v2_farmer(): void
+    {
+        $launcherId = '0x' . str_repeat('7', 64);
+        $authPk = '0x' . str_repeat('8', 96);
+        $payoutInstr = '0x' . str_repeat('9', 64);
+
+        $response = $this->postJson('/v2/farmer', [
+            'payload' => [
+                'launcher_id' => $launcherId,
+                'authentication_token_v2' => 'v2.jwt.token',
+                'authentication_public_key' => $authPk,
+                'payout_instructions' => $payoutInstr,
+                'suggested_difficulty' => 20,
+            ],
+            'signature' => '0x' . str_repeat('c', 192),
+        ]);
+
+        $response->assertStatus(200);
+
+        $this->assertDatabaseHas('farmers', [
+            'launcher_id' => $launcherId,
+            'authentication_public_key' => $authPk,
+            'payout_instructions' => $payoutInstr,
+            'difficulty' => 20,
+            'protocol_version' => 2,
+            'is_pool_member' => 1,
+        ]);
+    }
+
+    public function test_v2_get_and_put_farmer(): void
+    {
+        $farmer = Farmer::factory()->create([
+            'difficulty' => 12,
+            'points' => 240,
+            'protocol_version' => 2,
+        ]);
+
+        $getResponse = $this->getJson('/v2/farmer?' . http_build_query([
+            'launcher_id' => $farmer->launcher_id,
+            'authentication_token_v2' => 'v2.jwt.token',
+        ]));
+
+        $getResponse->assertStatus(200)
+            ->assertJson([
+                'current_difficulty' => 12,
+                'current_points' => 240,
+            ]);
+
+        $newPayout = '0x' . str_repeat('5', 64);
+        $putResponse = $this->putJson('/v2/farmer', [
+            'payload' => [
+                'launcher_id' => $farmer->launcher_id,
+                'authentication_token_v2' => 'v2.jwt.token',
+                'payout_instructions' => $newPayout,
+                'suggested_difficulty' => 30,
+            ],
+            'signature' => '0x' . str_repeat('d', 192),
+        ]);
+
+        $putResponse->assertStatus(200)
+            ->assertJson([
+                'payout_instructions' => true,
+                'suggested_difficulty' => true,
+            ]);
+
+        $this->assertEquals($newPayout, $farmer->fresh()->payout_instructions);
+        $this->assertEquals(30, $farmer->fresh()->difficulty);
+    }
+
+    public function test_v2_post_partial_records_pos2_metadata(): void
+    {
+        $farmer = Farmer::factory()->create([
+            'difficulty' => 20,
+            'points' => 100,
+            'protocol_version' => 2,
+        ]);
+
+        $plotPk = '0x' . str_repeat('a', 96);
+        $spHash = '0x' . str_repeat('b', 64);
+        $harvesterId = '0x' . str_repeat('e', 64);
+
+        $response = $this->postJson('/v2/partial', [
+            'payload' => [
+                'launcher_id' => $farmer->launcher_id,
+                'authentication_token_v2' => 'v2.jwt.token',
+                'harvester_id' => $harvesterId,
+                'sp_hash' => $spHash,
+                'end_of_sub_slot' => false,
+                'proof_of_space' => [
+                    'challenge' => '0x' . str_repeat('1', 64),
+                    'pool_public_key' => null,
+                    'pool_contract_puzzle_hash' => $farmer->p2_singleton_puzzle_hash,
+                    'plot_public_key' => $plotPk,
+                    'version' => 1,
+                    'plot_index' => 512,
+                    'meta_group' => 7,
+                    'strength' => 4,
+                    'size' => 0,
+                    'proof' => '0x' . str_repeat('f', 64),
+                ],
+            ],
+            'aggregate_signature' => '0x' . str_repeat('c', 192),
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJson(['new_difficulty' => 20]);
+
+        $this->assertEquals(120, $farmer->fresh()->points);
+
+        $this->assertDatabaseHas('partials', [
+            'launcher_id' => $farmer->launcher_id,
+            'difficulty' => 20,
+            'points' => 20,
+            'pos_version' => 1,
+            'plot_size' => 28,
+            'plot_strength' => 4,
+            'plot_index' => 512,
+            'meta_group' => 7,
+            'protocol_version' => 2,
+            'plot_public_key' => $plotPk,
+            'signage_point' => $spHash,
+        ]);
+    }
+
+    public function test_v1_post_partial_supports_pos2_transition_plots(): void
+    {
+        $farmer = Farmer::factory()->create([
+            'difficulty' => 15,
+            'points' => 50,
+            'protocol_version' => 1,
+        ]);
+
+        $response = $this->postJson('/partial', [
+            'payload' => [
+                'launcher_id' => $farmer->launcher_id,
+                'authentication_token' => 12345,
+                'harvester_id' => '0x' . str_repeat('e', 64),
+                'sp_hash' => '0x' . str_repeat('b', 64),
+                'end_of_sub_slot' => false,
+                'proof_of_space' => [
+                    'challenge' => '0x' . str_repeat('1', 64),
+                    'pool_public_key' => null,
+                    'pool_contract_puzzle_hash' => $farmer->p2_singleton_puzzle_hash,
+                    'plot_public_key' => '0x' . str_repeat('a', 96),
+                    'version' => 1,
+                    'plot_index' => 19,
+                    'meta_group' => 2,
+                    'strength' => 3,
+                    'size' => 0,
+                    'proof' => '0x' . str_repeat('f', 64),
+                ],
+            ],
+            'aggregate_signature' => '0x' . str_repeat('c', 192),
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJson(['new_difficulty' => 15]);
+
+        $this->assertDatabaseHas('partials', [
+            'launcher_id' => $farmer->launcher_id,
+            'pos_version' => 1,
+            'plot_size' => 28,
+            'plot_strength' => 3,
+            'plot_index' => 19,
+            'meta_group' => 2,
+            'protocol_version' => 1,
+        ]);
+    }
+
+    public function test_pos2_partial_rejects_invalid_strength_or_version(): void
+    {
+        $farmer = Farmer::factory()->create(['difficulty' => 10]);
+
+        // PoS2 requires strength >= 2
+        $badStrength = $this->postJson('/v2/partial', [
+            'payload' => [
+                'launcher_id' => $farmer->launcher_id,
+                'proof_of_space' => [
+                    'version' => 1,
+                    'size' => 0,
+                    'strength' => 1,
+                    'plot_index' => 0,
+                    'meta_group' => 0,
+                ],
+            ],
+            'aggregate_signature' => '0xsig',
+        ]);
+
+        $badStrength->assertStatus(200)
+            ->assertJson(['error_code' => 0x05]);
+
+        // Pooling v2 rejects PoS1 (version=0) proofs
+        $v1OnV2 = $this->postJson('/v2/partial', [
+            'payload' => [
+                'launcher_id' => $farmer->launcher_id,
+                'proof_of_space' => [
+                    'version' => 0,
+                    'size' => 32,
+                ],
+            ],
+            'aggregate_signature' => '0xsig',
+        ]);
+
+        $v1OnV2->assertStatus(200)
+            ->assertJson(['error_code' => 0x05]);
+
+        // PR #21430 (`chia plots create2`): even k-sizes 18..28 are allowed for testing, odd k-sizes are rejected
+        $oddKSize = $this->postJson('/v2/partial', [
+            'payload' => [
+                'launcher_id' => $farmer->launcher_id,
+                'proof_of_space' => [
+                    'version' => 1,
+                    'size' => 19,
+                    'strength' => 2,
+                    'plot_index' => 0,
+                    'meta_group' => 0,
+                ],
+            ],
+            'aggregate_signature' => '0xsig',
+        ]);
+
+        $oddKSize->assertStatus(200)
+            ->assertJson(['error_code' => 0x05]);
+
+        $k18Create2Plot = $this->postJson('/v2/partial', [
+            'payload' => [
+                'launcher_id' => $farmer->launcher_id,
+                'proof_of_space' => [
+                    'version' => 1,
+                    'size' => 18,
+                    'strength' => 2,
+                    'plot_index' => 1,
+                    'meta_group' => 0,
+                ],
+            ],
+            'aggregate_signature' => '0xsig',
+        ]);
+
+        $k18Create2Plot->assertStatus(200)
+            ->assertJson(['new_difficulty' => 10]);
+    }
+
+    public function test_v2_put_farmer_accepts_null_signature_with_authentication_token_v2(): void
+    {
+        // PR #21479: Chia 3.0 farmer sends `signature: null` on V2 PUT /farmer
+        // and authenticates via `payload.authentication_token_v2`.
+        $farmer = Farmer::factory()->create([
+            'difficulty' => 10,
+            'protocol_version' => 2,
+        ]);
+
+        $newPayout = '0x' . str_repeat('6', 64);
+        $response = $this->putJson('/v2/farmer', [
+            'payload' => [
+                'launcher_id' => $farmer->launcher_id,
+                'authentication_token' => 0,
+                'authentication_public_key' => null,
+                'payout_instructions' => $newPayout,
+                'suggested_difficulty' => 40,
+                'authentication_token_v2' => 'v2.jwt.token',
+            ],
+            'signature' => null,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'payout_instructions' => true,
+                'suggested_difficulty' => true,
+            ]);
+
+        $this->assertEquals($newPayout, $farmer->fresh()->payout_instructions);
+        $this->assertEquals(40, $farmer->fresh()->difficulty);
+    }
 }

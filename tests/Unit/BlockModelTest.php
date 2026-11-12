@@ -31,6 +31,7 @@ class BlockModelTest extends TestCase
             'pool_puzzle_hash',
             'amount',
             'timestamp',
+            'luck',
             'confirmed',
         ], $block->getFillable());
     }

@@ -93,11 +93,15 @@ function SetupGuide() {
 
             <SectionHeading icon={Server}>PREREQUISITES</SectionHeading>
             <ul className="text-base text-gray-400 space-y-2 mb-4 list-none">
-                <li className="flex items-start gap-2"><CheckCircle size={12} className={`${currentTheme.text600} mt-0.5 flex-shrink-0`} /> Chia blockchain client v2.0+ installed and synced</li>
-                <li className="flex items-start gap-2"><CheckCircle size={12} className={`${currentTheme.text600} mt-0.5 flex-shrink-0`} /> At least one plot created (OG or NFT format)</li>
+                <li className="flex items-start gap-2"><CheckCircle size={12} className={`${currentTheme.text600} mt-0.5 flex-shrink-0`} /> Chia blockchain client v2.0+ or v3.0+ (PoS2 / CHIP-0048 &amp; Pooling v2 / CHIP-0059 supported)</li>
+                <li className="flex items-start gap-2"><CheckCircle size={12} className={`${currentTheme.text600} mt-0.5 flex-shrink-0`} /> At least one plot created (Chia 3.0 PoS2 k28 ~1 GiB plot or legacy PoS1 k32+ NFT format)</li>
                 <li className="flex items-start gap-2"><CheckCircle size={12} className={`${currentTheme.text600} mt-0.5 flex-shrink-0`} /> Port 8444 open for full node connectivity</li>
                 <li className="flex items-start gap-2"><CheckCircle size={12} className={`${currentTheme.text600} mt-0.5 flex-shrink-0`} /> Stable internet connection (recommended: 10Mbps+ upload)</li>
             </ul>
+
+            <InfoBox type="info">
+                <strong>Chia 3.0 Proof of Space 2.0 (CHIP-0048) Ready:</strong> VAST.FARM natively supports the new PoS2 plot format (<code className={currentTheme.textBright}>version=1</code>, standardized <code className={currentTheme.textBright}>k=28</code> ~1 GiB plots, tunable <code className={currentTheme.textBright}>strength</code>, <code className={currentTheme.textBright}>plot_index</code>, and <code className={currentTheme.textBright}>meta_group</code>) on both <code className={currentTheme.textBright}>https://vast.farm/v2</code> (Pooling v2 / CHIP-0059) and <code className={currentTheme.textBright}>https://vast.farm</code> during the 256-day PoS1 sunset window.
+            </InfoBox>
 
             <SectionHeading icon={Terminal}>STEP-BY-STEP SETUP</SectionHeading>
 
@@ -131,7 +135,13 @@ Target state: FARMING_TO_POOL`}</CodeBlock>
                 </InfoBox>
             </StepItem>
 
-            <StepItem number={5} title="MONITOR ON DASHBOARD">
+            <StepItem number={5} title="CREATE V2 PLOTS (CHIA 3.0 POS2)">
+                Generate Proof of Space 2.0 (<code className={currentTheme.textBright}>.gplot</code>) files bound to your plot NFT contract address using <code className={currentTheme.textBright}>chia plots create2</code>:
+                <CodeBlock label="terminal (production k=28)">{`chia plots create2 -k 28 -s 2 -n 1 --plots-per-group 1 -c xch1your_pool_contract_address -d /mnt/plots`}</CodeBlock>
+                <CodeBlock label="terminal (fast k=18 test plot for pool testing)">{`chia plots create2 -k 18 -s 2 -n 1 --plots-per-group 2 -c txch1your_pool_contract_address -d /tmp/v2-plots`}</CodeBlock>
+            </StepItem>
+
+            <StepItem number={6} title="MONITOR ON DASHBOARD">
                 Log into the VAST.FARM dashboard to see your farming stats. Your farmer should appear within 5-10 minutes of submitting your first partial proof.
             </StepItem>
 
@@ -324,7 +334,8 @@ function Troubleshooting() {
                         <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright}`}>chia farm summary</td><td className="p-2 font-sans">Overview of farming status</td></tr>
                         <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright}`}>chia plotnft show</td><td className="p-2 font-sans">Pool connection and NFT details</td></tr>
                         <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright}`}>chia wallet show</td><td className="p-2 font-sans">Wallet balances and pending txns</td></tr>
-                        <tr><td className={`p-2 ${currentTheme.textBright}`}>chia plots check</td><td className="p-2 font-sans">Verify plot file integrity</td></tr>
+                        <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright}`}>chia plots create2</td><td className="p-2 font-sans">Create Chia 3.0 PoS2 (.gplot) plot groups (even k=18..28, strength 2..32)</td></tr>
+                        <tr><td className={`p-2 ${currentTheme.textBright}`}>chia plots check</td><td className="p-2 font-sans">Verify V1/V2 plot file integrity, network k-size &amp; duplicate group IDs</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -346,13 +357,42 @@ function PoolProtocol() {
                     The Chia pooling protocol uses <strong className={currentTheme.textBright}>Singleton NFTs</strong> (plot NFTs) on the blockchain to manage pool membership. This design lets farmers switch pools without re-plotting, while maintaining decentralized security guarantees.
                 </p>
                 <div className={`border ${currentTheme.border900} rounded p-3 bg-black/50 my-3`}>
-                    <div className={`${currentTheme.text} font-bold text-base mb-2 font-mono`}>KEY ENDPOINTS</div>
+                    <div className={`${currentTheme.text} font-bold text-base mb-2 font-mono`}>POOLING V2 ENDPOINTS (CHIA 3.0 / CHIP-0059)</div>
+                    <div className={`font-mono ${currentTheme.textBright} text-base space-y-1`}>
+                        <div><span className={`${currentTheme.textDim} inline-block w-12`}>GET</span> /v2/pool_info → V2 pool config, fee basis points &amp; pool_memoization</div>
+                        <div><span className={`${currentTheme.textDim} inline-block w-12`}>GET</span> /v2/auth → Issue JWT authentication_token_v2 (child key index 12381)</div>
+                        <div><span className={`${currentTheme.textDim} inline-block w-12`}>GET</span> /v2/farmer → Current farmer difficulty, points &amp; payout instructions</div>
+                        <div><span className={`${currentTheme.textDim} inline-block w-12`}>POST</span> /v2/farmer → Register PlotNFTPuzzle / RewardPuzzle singleton with pool</div>
+                        <div><span className={`${currentTheme.textDim} inline-block w-12`}>PUT</span> /v2/farmer → Update payout instructions, auth key or difficulty</div>
+                        <div><span className={`${currentTheme.textDim} inline-block w-12`}>POST</span> /v2/partial → Submit a Chia 3.0 PoS2 partial proof of space</div>
+                    </div>
+                </div>
+                <div className={`border ${currentTheme.border900} rounded p-3 bg-black/50 my-3`}>
+                    <div className={`${currentTheme.text} font-bold text-base mb-2 font-mono`}>LEGACY V1 ENDPOINTS</div>
                     <div className={`font-mono ${currentTheme.textBright} text-base space-y-1`}>
                         <div><span className={`${currentTheme.textDim} inline-block w-12`}>GET</span> /pool_info → Pool configuration and capabilities</div>
                         <div><span className={`${currentTheme.textDim} inline-block w-12`}>GET</span> /farmer → Current farmer stats and points</div>
-                        <div><span className={`${currentTheme.textDim} inline-block w-12`}>POST</span> /partial → Submit a partial proof of space</div>
+                        <div><span className={`${currentTheme.textDim} inline-block w-12`}>POST</span> /partial → Submit a partial proof of space (PoS1 or PoS2)</div>
                         <div><span className={`${currentTheme.textDim} inline-block w-12`}>PUT</span> /farmer → Update payout instructions</div>
                         <div><span className={`${currentTheme.textDim} inline-block w-12`}>POST</span> /login → Authenticate via BLS signature</div>
+                    </div>
+                </div>
+            </div>
+
+            <SectionHeading icon={HardDrive}>CHIA 3.0 PROOF OF SPACE 2.0 (CHIP-0048)</SectionHeading>
+            <div className="text-base text-gray-400 leading-relaxed space-y-2">
+                <p>
+                    Chia 3.0 introduces <strong className={currentTheme.textBright}>Proof of Space 2.0 (PoS2)</strong>, replacing variable legacy k-sizes with compression-resistant <code className={currentTheme.textBright}>k=28</code> (~1 GiB) plots ("1 GiB = 1 vote") and a chained two-stage plot filter.
+                </p>
+                <div className={`border ${currentTheme.border900} rounded p-3 bg-black/50 my-3`}>
+                    <div className={`${currentTheme.text} font-bold text-base mb-2 font-mono`}>POS2 PROOF STRUCTURE</div>
+                    <div className="text-gray-400 text-base space-y-1 font-mono">
+                        <div>• version: 1 (PoS2 format; 0 = legacy PoS1)</div>
+                        <div>• size: 0 on wire (standardized k=28 ~1 GiB base plot size)</div>
+                        <div>• strength: uint8 (&ge; 2) — tunable plotting work multiplier</div>
+                        <div>• plot_index: uint16 (0..65535) — plot group index</div>
+                        <div>• meta_group: uint8 (0..255) — meta-group filter index</div>
+                        <div>• param(): PlotParam(plot_index, meta_group, strength) for quality iterations</div>
                     </div>
                 </div>
             </div>
@@ -394,7 +434,9 @@ function PoolProtocol() {
                             </tr>
                         </thead>
                         <tbody className="text-gray-400">
-                            <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright} font-mono`}>vast-web</td><td className="p-2">Nginx + PHP-FPM — serves dashboard & pool API</td></tr>
+                            <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright} font-mono`}>vast-web</td><td className="p-2">Nginx + PHP-FPM — serves dashboard &amp; pool API</td></tr>
+                            <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright} font-mono`}>vast-engine-v2</td><td className="p-2">Chia 3.0 Pooling v2 engine — PoS2 (CHIP-0048), JWT auth &amp; Secure-the-Bag coin-tree payouts</td></tr>
+                            <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright} font-mono`}>vast-engine</td><td className="p-2">Pooling v1 protocol engine — legacy PlotNFT &amp; hybrid PoS1/PoS2 transition verification</td></tr>
                             <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright} font-mono`}>vast-worker</td><td className="p-2">Queue worker — processes partials, calculates payouts</td></tr>
                             <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright} font-mono`}>mariadb</td><td className="p-2">Primary database — farmer data, partials, batches</td></tr>
                             <tr className={`border-b ${currentTheme.tableRowBorder}`}><td className={`p-2 ${currentTheme.textBright} font-mono`}>vast-redis</td><td className="p-2">Cache layer — session storage, rate limiting</td></tr>

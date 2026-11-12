@@ -26,7 +26,10 @@ class Block extends Model
         'confirmed' => 'boolean',
     ];
 
-    public function farmer()
+    /**
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<Farmer, $this>
+     */
+    public function farmer(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(Farmer::class, 'farmer_puzzle_hash', 'p2_singleton_puzzle_hash');
     }

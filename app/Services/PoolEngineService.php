@@ -30,6 +30,7 @@ class PoolEngineService
     /**
      * Forward a protocol request to the engine and return its decoded JSON.
      *
+     * @param  array<string, mixed>  $query
      * @param  array<string, mixed>|null  $json  JSON body for POST/PUT
      * @return array<string, mixed>  The engine's response (success or error wire format)
      */
@@ -77,11 +78,18 @@ class PoolEngineService
     // ------------------------------------------------------------------ #
     // Protocol endpoints
     // ------------------------------------------------------------------ #
+
+    /**
+     * @return array<string, mixed>
+     */
     public function poolInfo(): array
     {
         return $this->forward('GET', '/pool_info');
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getFarmer(string $launcherId, string $authenticationToken, string $signature): array
     {
         return $this->forward('GET', '/farmer', [
@@ -91,21 +99,36 @@ class PoolEngineService
         ]);
     }
 
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
     public function postFarmer(array $body): array
     {
         return $this->forward('POST', '/farmer', [], $body);
     }
 
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
     public function putFarmer(array $body): array
     {
         return $this->forward('PUT', '/farmer', [], $body);
     }
 
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
     public function postPartial(array $body): array
     {
         return $this->forward('POST', '/partial', [], $body);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function login(string $launcherId, string $authenticationToken, string $signature): array
     {
         return $this->forward('GET', '/login', [
@@ -118,31 +141,55 @@ class PoolEngineService
     // ------------------------------------------------------------------ #
     // V2 (pool2 / Chia 3.0 PoS2) protocol endpoints
     // ------------------------------------------------------------------ #
+
+    /**
+     * @return array<string, mixed>
+     */
     public function poolInfoV2(): array
     {
         return $this->forward('GET', '/v2/pool_info', base: $this->v2BaseUrl);
     }
 
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
+     */
     public function authV2(array $query): array
     {
         return $this->forward('GET', '/v2/auth', $query, base: $this->v2BaseUrl);
     }
 
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
+     */
     public function getFarmerV2(array $query): array
     {
         return $this->forward('GET', '/v2/farmer', $query, base: $this->v2BaseUrl);
     }
 
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
     public function postFarmerV2(array $body): array
     {
         return $this->forward('POST', '/v2/farmer', [], $body, base: $this->v2BaseUrl);
     }
 
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
     public function putFarmerV2(array $body): array
     {
         return $this->forward('PUT', '/v2/farmer', [], $body, base: $this->v2BaseUrl);
     }
 
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
     public function postPartialV2(array $body): array
     {
         return $this->forward('POST', '/v2/partial', [], $body, base: $this->v2BaseUrl);

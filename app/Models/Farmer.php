@@ -43,6 +43,7 @@ class Farmer extends Authenticatable
         'difficulty',
         'payout_instructions',
         'is_pool_member',
+        'protocol_version',
         'is_admin',
         'email',
         'password',

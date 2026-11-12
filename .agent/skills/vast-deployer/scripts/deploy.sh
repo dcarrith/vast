@@ -1,268 +1,237 @@
 #!/bin/bash
 #
-# Vast Chia Pool Deployment Script
+# Vast.Farm SemVer 2.0.0 Deployment Script (Rust + Chia 3.0 PoS2 + DataLayer + DIG Capsule)
 #
 # Usage:
-#   ./deploy.sh [--dry-run] [--skip-build] [--scanners] [--fresh]
-#
-#   --dry-run      Print k8s manifests without applying
-#   --skip-build   Skip Docker build (reuse existing images)
-#   --scanners     Also build + deploy NeuroSploit (opt-in; the scanner set is
-#                  NOT deployed by default — see the neurosploit-backend
-#                  crash-loop history in the vast namespace)
-#   --fresh        Run migrate:fresh --seed (DESTRUCTIVE: drops and reseeds
-#                  all pool data). Default deploys only run
-#                  `php artisan migrate --force` (non-destructive).
-#
-# Layout:
-#   resources/k8s/          main stack (always applied)
-#   resources/k8s-seed/     destructive fresh-seed job (only with --fresh)
-#   resources/k8s-scanners/ NeuroSploit (only with --scanners)
-# kubectl applies directories recursively, so the optional sets live in
-# sibling directories and are never part of the blanket apply.
+#   ./deploy.sh [--bump patch|minor|major] [--version X.Y.Z] [--tag] [--dry-run] [--skip-build] [--scanners] [--fresh]
 #
 set -euo pipefail
 
-# Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
-# Flags
 DRY_RUN=false
 SKIP_BUILD=false
 DEPLOY_SCANNERS=false
 FRESH_SEED=false
+CREATE_GIT_TAG=false
+BUMP_LEVEL=""
+SET_VERSION=""
 
-# Parse arguments
-for arg in "$@"; do
-    case $arg in
-        --dry-run) DRY_RUN=true ;;
-        --skip-build) SKIP_BUILD=true ;;
-        --scanners) DEPLOY_SCANNERS=true ;;
-        --fresh) FRESH_SEED=true ;;
-        *) echo -e "${RED}Unknown option: $arg${NC}"; exit 1 ;;
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --dry-run) DRY_RUN=true; shift ;;
+        --skip-build) SKIP_BUILD=true; shift ;;
+        --scanners) DEPLOY_SCANNERS=true; shift ;;
+        --fresh) FRESH_SEED=true; shift ;;
+        --tag) CREATE_GIT_TAG=true; shift ;;
+        --bump)
+            if [ $# -lt 2 ]; then
+                echo -e "${RED}Error: --bump requires <patch|minor|major>${NC}"
+                exit 1
+            fi
+            BUMP_LEVEL="$2"
+            shift 2
+            ;;
+        --version)
+            if [ $# -lt 2 ]; then
+                echo -e "${RED}Error: --version requires <MAJOR.MINOR.PATCH>${NC}"
+                exit 1
+            fi
+            SET_VERSION="$2"
+            shift 2
+            ;;
+        *)
+            echo -e "${RED}Unknown option: $1${NC}"
+            exit 1
+            ;;
     esac
 done
 
-if [ "$DRY_RUN" = true ]; then
-    echo -e "${YELLOW}[DRY RUN] Will print manifests, not apply.${NC}"
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$SKILL_DIR/../../.." && pwd)"
+cd "$REPO_ROOT"
+
+if [ -n "$BUMP_LEVEL" ] && [ -n "$SET_VERSION" ]; then
+    echo -e "${RED}Error: --bump and --version are mutually exclusive.${NC}"
+    exit 1
 fi
 
-SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -n "$BUMP_LEVEL" ]; then
+    node scripts/version.mjs --bump "$BUMP_LEVEL"
+elif [ -n "$SET_VERSION" ]; then
+    node scripts/version.mjs --set "$SET_VERSION"
+fi
+
+# Mandatory SemVer 2.0.0 pre-flight lockstep verification (rejects drift & :latest tags)
+node scripts/version.mjs --check
+
+VERSION="$(node scripts/version.mjs --current)"
+IMAGE_TAG="v${VERSION//+/_}"
+GIT_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo dev)"
+BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
 K8S_DIR="$SKILL_DIR/resources/k8s"
-K8S_SEED_DIR="$SKILL_DIR/resources/k8s-seed"
-K8S_SCANNERS_DIR="$SKILL_DIR/resources/k8s-scanners"
 CLUSTER_NAME="kind"
 NAMESPACE="vast"
 CHIA_NAMESPACE="chia"
 
+POOL_IMAGE="vast-pool:${IMAGE_TAG}"
+ENGINE_IMAGE="vast-engine:${IMAGE_TAG}"
+ENGINE_V2_IMAGE="vast-engine-v2:${IMAGE_TAG}"
+
 echo "============================================"
-echo "  Vast Chia Pool Deployment"
+echo "  Vast.Farm v${VERSION} SemVer Deployment"
 echo "============================================"
-echo "Cluster:         $CLUSTER_NAME"
-echo "Namespace:       $NAMESPACE"
-echo "Skip build:      $SKIP_BUILD"
-echo "Deploy scanners: $DEPLOY_SCANNERS"
-echo "Fresh seed:      $FRESH_SEED"
+echo "Release:         v${VERSION} (commit ${GIT_SHA})"
+echo "Gateway image:   ${POOL_IMAGE}"
+echo "Engine images:   ${ENGINE_IMAGE}, ${ENGINE_V2_IMAGE}"
+echo "Cluster:         ${CLUSTER_NAME} (ns: ${NAMESPACE})"
+echo "Skip build:      ${SKIP_BUILD}"
+echo "Fresh SQLite:    ${FRESH_SEED}"
 echo ""
 
-# Check Docker is running
+if [ "$DRY_RUN" = true ]; then
+    for f in "$K8S_DIR"/*.yaml; do
+        echo "----- $f -----"
+        cat "$f"
+    done
+    exit 0
+fi
+
 if ! docker info >/dev/null 2>&1; then
     echo -e "${RED}Error: Docker is not running. Start Docker first.${NC}"
     exit 1
 fi
 
-# Check kubectl is available
 if ! command -v kubectl &> /dev/null; then
     echo -e "${RED}Error: kubectl not found. Install kubectl first.${NC}"
     exit 1
 fi
 
-# Check current context
-CURRENT_CONTEXT=$(kubectl config current-context 2>/dev/null || echo "unknown")
-echo "Current kubectl context: $CURRENT_CONTEXT"
-echo ""
+mkdir -p public/reports
 
-# ============================================
-# BUILD PHASE
-# ============================================
 if [ "$SKIP_BUILD" = false ]; then
     echo "============================================"
-    echo "  BUILD PHASE"
+    echo "  BUILD PHASE (SemVer v${VERSION} · ${GIT_SHA})"
     echo "============================================"
 
-    # Build the main pool image (Laravel site)
-    echo "Building Pool Image..."
+    echo "Building ${POOL_IMAGE} (Rust Gateway + WASM + Serverless DIG Capsule)..."
     docker build \
+        --build-arg VAST_VERSION="${VERSION}" \
+        --build-arg VAST_GIT_SHA="${GIT_SHA}" \
+        --build-arg VAST_BUILD_DATE="${BUILD_DATE}" \
+        -t "${POOL_IMAGE}" \
         -t vast-pool:latest \
         -f "$SKILL_DIR/resources/Dockerfile" \
-        --build-arg VITE_REVERB_APP_KEY=vast-reverb-key \
-        --build-arg VITE_REVERB_HOST=vast.farm \
-        --build-arg VITE_REVERB_PORT=443 \
-        --build-arg VITE_REVERB_SCHEME=https \
         .
 
-    # Build the pool protocol engine (v1) image
-    echo "Building Pool Engine Image..."
+    echo "Building ${ENGINE_IMAGE} (Chia Pooling v1 Consensus Engine)..."
     docker build \
+        --build-arg VAST_VERSION="${VERSION}" \
+        --build-arg VAST_GIT_SHA="${GIT_SHA}" \
+        -t "${ENGINE_IMAGE}" \
         -t vast-engine:latest \
         -f "$SKILL_DIR/resources/Dockerfile.engine" \
         .
 
-    # Build the pool2 (Chia 3.0 / PoS2) pool protocol engine (v2) image
-    echo "Building Pool Engine V2 Image..."
+    echo "Building ${ENGINE_V2_IMAGE} (Chia 3.0 PoS 2.0 Pooling v2 Consensus Engine)..."
     docker build \
+        --build-arg VAST_VERSION="${VERSION}" \
+        --build-arg VAST_GIT_SHA="${GIT_SHA}" \
+        -t "${ENGINE_V2_IMAGE}" \
         -t vast-engine-v2:latest \
         -f "$SKILL_DIR/resources/Dockerfile.engine-v2" \
         .
 
-    # Build the NeuroSploit scanner image (opt-in only)
-    if [ "$DEPLOY_SCANNERS" = true ]; then
-        echo "Building NeuroSploit Image..."
-        docker build \
-            -t neurosploit:latest \
-            -f "$SKILL_DIR/resources/Dockerfile.neurosploit" \
-            "$SKILL_DIR/resources"
-    fi
-
-    echo "Loading images into Kind cluster..."
-    kind load docker-image vast-pool:latest --name "$CLUSTER_NAME"
-    kind load docker-image vast-engine:latest --name "$CLUSTER_NAME"
-    kind load docker-image vast-engine-v2:latest --name "$CLUSTER_NAME"
-    if [ "$DEPLOY_SCANNERS" = true ]; then
-        kind load docker-image neurosploit:latest --name "$CLUSTER_NAME"
-    fi
+    echo "Loading immutable SemVer images (${IMAGE_TAG}) into Kind cluster (${CLUSTER_NAME})..."
+    kind load docker-image "${POOL_IMAGE}" --name "$CLUSTER_NAME"
+    kind load docker-image "${ENGINE_IMAGE}" --name "$CLUSTER_NAME"
+    kind load docker-image "${ENGINE_V2_IMAGE}" --name "$CLUSTER_NAME"
 else
-    echo "Skipping build (using existing images)."
+    echo "Skipping Docker build (reusing ${POOL_IMAGE}, ${ENGINE_IMAGE}, ${ENGINE_V2_IMAGE})."
 fi
 
-# ============================================
-# DRY RUN PHASE
-# ============================================
-if [ "$DRY_RUN" = true ]; then
-    echo ""
-    echo "============================================"
-    echo "  DRY RUN — Printing Manifests"
-    echo "============================================"
-    for f in "$K8S_DIR"/*.yaml; do
-        echo ""
-        echo "----- $f -----"
-        cat "$f"
-    done
-    if [ "$FRESH_SEED" = true ]; then
-        for f in "$K8S_SEED_DIR"/*.yaml; do
-            echo ""
-            echo "----- $f (only applied with --fresh) -----"
-            cat "$f"
-        done
-    fi
-    if [ "$DEPLOY_SCANNERS" = true ]; then
-        for f in "$K8S_SCANNERS_DIR"/*.yaml; do
-            echo ""
-            echo "----- $f (only applied with --scanners) -----"
-            cat "$f"
-        done
-    fi
-    echo ""
-    echo -e "${YELLOW}[DRY RUN] No changes applied.${NC}"
-    exit 0
-fi
-
-# ============================================
-# DEPLOY PHASE
-# ============================================
 echo ""
 echo "============================================"
-echo "  DEPLOY PHASE"
+echo "  DEPLOY PHASE (v${VERSION})"
 echo "============================================"
 
-# Ensure the Chia TLS secrets (CA + per-service certs) exist in the vast
-# namespace so web/engine pod mounts resolve immediately at apply time.
-echo "Ensuring Chia TLS secrets exist in $NAMESPACE..."
+# Sync Chia TLS secrets from `chia` namespace to `vast` namespace if present
+echo "Syncing Chia TLS secrets from $CHIA_NAMESPACE to $NAMESPACE..."
+kubectl apply -f "$K8S_DIR/00-namespace.yaml"
 for secret in chia-ca-secret chia-certificates-secret; do
-    if ! kubectl get secret "$secret" -n "$NAMESPACE" >/dev/null 2>&1; then
+    if kubectl get secret "$secret" -n "$CHIA_NAMESPACE" >/dev/null 2>&1; then
         kubectl get secret "$secret" -n "$CHIA_NAMESPACE" -o yaml \
-            | sed "s/namespace: $CHIA_NAMESPACE/namespace: $NAMESPACE/" \
+            | sed -e "s/namespace: $CHIA_NAMESPACE/namespace: $NAMESPACE/" \
+                  -e '/resourceVersion:/d' \
+                  -e '/uid:/d' \
+                  -e '/creationTimestamp:/d' \
             | kubectl apply -n "$NAMESPACE" -f -
     fi
 done
 
-# Preload the NeuroSploit image into the dind daemon (scanner sidecars pull
-# it via HTTP from the in-cluster dind). Only relevant with --scanners.
-if [ "$DEPLOY_SCANNERS" = true ]; then
-    echo "Preloading NeuroSploit image into in-cluster dind daemon..."
-    DIND_IP=$(kubectl get pod -n "$NAMESPACE" -l app=dind -o jsonpath='{.items[0].status.podIP}' 2>/dev/null || true)
-    if [ -n "$DIND_IP" ]; then
-        docker save neurosploit:latest | kubectl exec -i -n "$NAMESPACE" dind-0 -- sh -c "apk add --no-cache xz >/dev/null 2>&1; cat | docker load" 2>/dev/null || \
-        docker save neurosploit:latest | kubectl exec -i -n "$NAMESPACE" dind-0 -- cat > /tmp/neurosploit.tar && \
-        kubectl exec -n "$NAMESPACE" dind-0 -- docker load < /tmp/neurosploit.tar || \
-        echo -e "${YELLOW}Warning: Could not preload NeuroSploit into dind (dind may not be ready).${NC}"
-    else
-        echo -e "${YELLOW}Warning: dind pod not found. NeuroSploit sidecars may fail to pull.${NC}"
+# Retire obsolete legacy PHP / MariaDB / Redis / Reverb / Worker workloads & stale self-signed certs
+echo "Decommissioning legacy PHP/MariaDB/Redis/Reverb workloads..."
+kubectl delete deployment vast-worker vast-reverb mariadb vast-redis -n "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+kubectl delete service vast-reverb mariadb vast-redis -n "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+kubectl delete ingress vast-reverb -n "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+kubectl delete certificate vast-tls-secret -n "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+kubectl delete secret vast-tls-secret -n "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+kubectl delete job vast-migrate vast-seed vuln-scanner -n "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+
+if [ "$DEPLOY_SCANNERS" = false ]; then
+    kubectl delete deployment neurosploit-backend -n "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+    kubectl delete statefulset neurosploit-redis -n "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+fi
+
+echo "Applying Vast.Farm v${VERSION} Kubernetes manifests..."
+kubectl apply -f "$K8S_DIR"
+
+kubectl annotate deployment/vast-web deployment/vast-engine deployment/vast-engine-v2 \
+    -n "$NAMESPACE" \
+    kubernetes.io/change-cause="vast-deployer release v${VERSION} (${GIT_SHA})" \
+    --overwrite >/dev/null
+
+if [ "$FRESH_SEED" = true ]; then
+    echo -e "${YELLOW}--fresh: resetting SQLite WAL database on vast-storage...${NC}"
+    FIRST_POD=$(kubectl get pods -n "$NAMESPACE" -l app=vast,tier=web -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)
+    if [ -n "$FIRST_POD" ]; then
+        kubectl exec -n "$NAMESPACE" "$FIRST_POD" -- rm -f /var/lib/vast/vast.sqlite /var/lib/vast/vast.sqlite-wal /var/lib/vast/vast.sqlite-shm || true
     fi
 fi
 
-# Job specs are immutable — re-applying an existing Job is a no-op, so delete
-# the one-shot migrate job first to make `migrate --force` re-run on deploy.
-echo "Resetting one-shot jobs..."
-kubectl delete job vast-migrate -n "$NAMESPACE" --ignore-not-found
-
-# Main stack: namespace, db, redis, config, migrate job, PVCs, TLS, secrets,
-# engine, web/worker/reverb, services, ingress, HPA. Does NOT include the
-# destructive seed job or the scanners (separate sibling directories).
-echo "Applying Kubernetes manifests..."
-kubectl apply -f "$K8S_DIR"
-
-# Wait for the non-destructive migration job.
-echo "Waiting for database migration job..."
-kubectl wait --for=condition=complete job/vast-migrate -n "$NAMESPACE" --timeout=300s
-
-# Fresh seed (DESTRUCTIVE: drops and reseeds all pool data) — only --fresh.
-if [ "$FRESH_SEED" = true ]; then
-    echo -e "${YELLOW}--fresh: running migrate:fresh --seed (destroys existing pool data)${NC}"
-    kubectl delete job vast-seed -n "$NAMESPACE" --ignore-not-found
-    kubectl apply -f "$K8S_SEED_DIR/03-seed-job.yaml"
-    echo "Waiting for fresh seed job..."
-    kubectl wait --for=condition=complete job/vast-seed -n "$NAMESPACE" --timeout=300s
-fi
-
-# Scanners are opt-in; otherwise clean up a previously deployed scanner set
-# (the crash-looping neurosploit-backend is torn down on normal deploys).
-if [ "$DEPLOY_SCANNERS" = true ]; then
-    echo "Applying scanner manifests..."
-    kubectl apply -f "$K8S_SCANNERS_DIR"
-else
-    echo "Cleaning up previously deployed NeuroSploit (opt-in not set)..."
-    kubectl delete deployment neurosploit-backend -n "$NAMESPACE" --ignore-not-found
-    kubectl delete statefulset neurosploit-redis -n "$NAMESPACE" --ignore-not-found
-    kubectl delete secret neurosploit-secrets -n "$NAMESPACE" --ignore-not-found
-    kubectl delete configmap neurosploit-config -n "$NAMESPACE" --ignore-not-found
-    kubectl delete pvc data-neurosploit-redis-0 -n "$NAMESPACE" --ignore-not-found 2>/dev/null || true
-fi
-
-# Roll out updated images to the Laravel tiers.
-echo "Rolling out updated images..."
+echo "Rolling out Rust Gateway (vast-web -> ${POOL_IMAGE})..."
 kubectl rollout restart deployment/vast-web -n "$NAMESPACE"
-kubectl rollout restart deployment/vast-worker -n "$NAMESPACE"
-kubectl rollout restart deployment/vast-reverb -n "$NAMESPACE"
 kubectl rollout status deployment/vast-web -n "$NAMESPACE" --timeout=120s
-kubectl rollout status deployment/vast-worker -n "$NAMESPACE" --timeout=120s
-kubectl rollout status deployment/vast-reverb -n "$NAMESPACE" --timeout=120s
 
-# Roll out the pool protocol engines (v1 + pool2 v2).
-echo "Rolling out pool engines..."
-kubectl rollout restart deployment/vast-engine -n "$NAMESPACE"
+echo "Verifying Chia Pooling Engines (v1 -> ${ENGINE_IMAGE}, PoS 2.0 v2 -> ${ENGINE_V2_IMAGE})..."
 kubectl rollout status deployment/vast-engine -n "$NAMESPACE" --timeout=180s
-kubectl rollout restart deployment/vast-engine-v2 -n "$NAMESPACE"
 kubectl rollout status deployment/vast-engine-v2 -n "$NAMESPACE" --timeout=180s
 
+if [ "$CREATE_GIT_TAG" = true ]; then
+    if git rev-parse "v${VERSION}" >/dev/null 2>&1; then
+        echo "Git tag v${VERSION} already exists at $(git rev-parse --short "v${VERSION}")."
+    elif [ -n "$(git status --porcelain)" ]; then
+        echo -e "${YELLOW}Warning: Working tree has uncommitted changes; commit first before creating annotated tag v${VERSION}.${NC}"
+    else
+        git tag -a "v${VERSION}" -m "Release Vast.Farm v${VERSION}"
+        echo -e "${GREEN}Created annotated SemVer Git tag: v${VERSION}${NC}"
+    fi
+fi
+
 echo ""
 echo "============================================"
-echo -e "  ${GREEN}Deployment complete!${NC}"
+echo -e "  ${GREEN}Vast.Farm v${VERSION} Deployment Complete!${NC}"
 echo "============================================"
-echo ""
-echo "Port-forward the web service to test:"
-echo "  kubectl port-forward service/vast-web -n $NAMESPACE 8989:80"
+echo "  Release:     v${VERSION} (${GIT_SHA})"
+echo "  Image:       ${POOL_IMAGE}"
+echo "  Gateway:     https://vast.farm"
+echo "  Founder UI:  https://vast.farm/admin"
+echo "  Serverless:  https://vast.farm/dApp/"
+echo "  Pool v2:     https://vast.farm/v2/pool_info"
+echo "  DataLayer:   https://vast.farm/api/dl/root"
+echo "  MCP Server:  https://vast.farm/api/mcp"
 echo ""

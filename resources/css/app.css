@@ -9,7 +9,7 @@
 
     .blinking-cursor::after {
         content: '_';
-        @apply animate-pulse text-matrix-green;
+        @apply text-green-400;
     }
 
     .scrollbar-hide::-webkit-scrollbar {
@@ -22,63 +22,291 @@
     }
 }
 
-/* ─── WebSocket Glow Debug Effect ─────────────────────────────── */
-/* Applied via useWsGlow hook when a value is updated in realtime  */
-
-@keyframes ws-glow-pulse {
-    0% {
-        filter: brightness(1);
-        transform: scale(1);
-    }
-
-    15% {
-        filter: brightness(1.6);
-        transform: scale(1.05);
-    }
-
-    40% {
-        filter: brightness(1.3);
-        transform: scale(1.02);
-    }
-
-    100% {
-        filter: brightness(1);
-        transform: scale(1);
-    }
+/* ─── Authentic Vast.Farm Green Matrix Terminal Chrome ─── */
+.matrix-grid-bg {
+    background-color: #060a07;
+    background-image:
+        linear-gradient(rgba(34, 197, 94, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34, 197, 94, 0.035) 1px, transparent 1px);
+    background-size: 28px 28px;
 }
 
-.ws-glow {
-    animation: ws-glow-pulse 1.5s ease-out;
+.matrix-window {
+    border: 1px solid rgba(34, 197, 94, 0.32);
+    background: rgba(3, 8, 5, 0.88);
+    box-shadow: 0 0 18px rgba(34, 197, 94, 0.08), inset 0 1px 0 rgba(34, 197, 94, 0.12);
+    border-radius: 2px;
+}
+
+.matrix-window-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.85rem;
+    background: linear-gradient(90deg, rgba(20, 83, 45, 0.34), rgba(5, 16, 9, 0.92));
+    border-block-end: 1px solid rgba(34, 197, 94, 0.25);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.7rem;
+}
+
+.matrix-phosphor-text {
+    text-shadow: 0 0 10px rgba(34, 197, 94, 0.38);
+}
+
+/* ─── Modern Web Guidance: Defer Rendering Heavy Below-the-Fold Content ─── */
+/* Strictly applied ONLY below the initial viewport; paired with contain-intrinsic-size */
+.vast-deferred-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 420px;
+}
+
+/* ─── Modern Web Guidance: Container-Query Responsive Data Tables ─── */
+.vast-table-region {
+    overflow-x: auto;
+    max-block-size: 70vh;
+    container-type: inline-size;
+    border-radius: 2px;
+}
+
+.vast-table-region table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.vast-table-region thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+}
+
+@container (width < 600px) {
+    .vast-table-region thead {
+        display: none;
+    }
+
+    .vast-table-region tbody,
+    .vast-table-region tr,
+    .vast-table-region th,
+    .vast-table-region td {
+        display: block;
+    }
+
+    .vast-table-region tr {
+        padding-block: 0.75rem;
+        border-block-end: 1px solid rgba(34, 197, 94, 0.22);
+    }
+
+    .vast-table-region td {
+        padding-block: 0.25rem;
+    }
+
+    .vast-table-region td:nth-child(1)::before { content: var(--label-1) ": "; font-weight: 700; opacity: 0.75; }
+    .vast-table-region td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 700; opacity: 0.75; }
+    .vast-table-region td:nth-child(3)::before { content: var(--label-3) ": "; font-weight: 700; opacity: 0.75; }
+    .vast-table-region td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 700; opacity: 0.75; }
+    .vast-table-region td:nth-child(5)::before { content: var(--label-5) ": "; font-weight: 700; opacity: 0.75; }
+    .vast-table-region td:nth-child(6)::before { content: var(--label-6) ": "; font-weight: 700; opacity: 0.75; }
+    .vast-table-region td:nth-child(7)::before { content: var(--label-7) ": "; font-weight: 700; opacity: 0.75; }
+    .vast-table-region td:nth-child(8)::before { content: var(--label-8) ": "; font-weight: 700; opacity: 0.75; }
+}
+
+/* ─── Modern Web Guidance: Accessible Single-Row Tabs (Forced-Colors & Layout-Shift Safe) ─── */
+.vast-tablist {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-block-end: 1px solid rgba(34, 197, 94, 0.24);
+    gap: 0.25rem;
+}
+
+.vast-tablist::-webkit-scrollbar {
+    display: none;
+}
+
+.vast-tab {
+    position: relative;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 0.65rem 1rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(209, 213, 219, 0.72);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: color 150ms ease;
+}
+
+.vast-tab:hover {
+    color: #f3f4f6;
+}
+
+.vast-tab[aria-selected="true"] {
+    color: var(--vast-accent, #22c55e);
+}
+
+/* Active tab indicator uses a CSS border on ::after (NEVER box-shadow/background) for Forced Colors */
+.vast-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: -1px;
+    border-block-end: 3px solid currentColor;
+}
+
+/* Panel itself has NO padding/border/margin/background so hidden="until-found" collapses cleanly */
+.vast-tabpanel-inner {
+    padding-block-start: 1.25rem;
+}
+
+/* ─── Modern Web Guidance: Invoker-Command Copy Button + Live Region Tip ─── */
+.vast-copy-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.vast-copy-btn {
+    min-inline-size: 24px;
+    min-block-size: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 2px;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    background: rgba(34, 197, 94, 0.08);
+    color: inherit;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.vast-copy-btn:hover {
+    border-color: currentColor;
+    background: rgba(34, 197, 94, 0.18);
+}
+
+.vast-copy-btn .icon-check {
+    display: none;
+}
+
+.vast-copy-btn[data-copied] .icon-copy {
+    display: none;
+}
+
+.vast-copy-btn[data-copied] .icon-check {
     display: inline-block;
-    /* needed for transform */
-    transition: text-shadow 0.3s ease-out;
 }
 
-/* Color variants */
-.ws-glow--cyan {
-    text-shadow:
-        0 0 6px rgba(0, 255, 255, 0.9),
-        0 0 14px rgba(0, 255, 255, 0.6),
-        0 0 28px rgba(0, 255, 255, 0.3);
+/* Shown/hidden strictly via opacity so role="status" stays in the accessibility tree */
+.vast-copy-tip {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.68rem;
+    color: #4ade80;
+    white-space: nowrap;
 }
 
-.ws-glow--green {
-    text-shadow:
-        0 0 6px rgba(0, 255, 65, 0.9),
-        0 0 14px rgba(0, 255, 65, 0.6),
-        0 0 28px rgba(0, 255, 65, 0.3);
+.vast-copy-btn[data-copied] + .vast-copy-tip {
+    opacity: 1;
 }
 
-.ws-glow--amber {
-    text-shadow:
-        0 0 6px rgba(255, 191, 0, 0.9),
-        0 0 14px rgba(255, 191, 0, 0.6),
-        0 0 28px rgba(255, 191, 0, 0.3);
+/* ─── Modern Web Guidance: Native Modal Dialog (`dialog[open]` Scoped) ─── */
+dialog.vast-dialog {
+    padding: 0;
+    border: 1px solid rgba(34, 197, 94, 0.55);
+    border-radius: 4px;
+    background: #050a07;
+    color: #f3f4f6;
+    max-inline-size: min(94vw, 54rem);
+    max-block-size: min(86dvh, 48rem);
+    width: 100%;
 }
 
-.ws-glow--magenta {
-    text-shadow:
-        0 0 6px rgba(255, 0, 200, 0.9),
-        0 0 14px rgba(255, 0, 200, 0.6),
-        0 0 28px rgba(255, 0, 200, 0.3);
+dialog.vast-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+dialog.vast-dialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.vast-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.82);
+    backdrop-filter: blur(4px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+/* ─── Modern Web Guidance (`motion`): Opt-In Animations Only When Reduced Motion Is Not Requested ─── */
+@keyframes ws-glow-pulse {
+    0% { opacity: 1; transform: scale(1); }
+    20% { opacity: 0.92; transform: scale(1.03); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .ws-glow {
+        animation: ws-glow-pulse 1.2s ease-out;
+        display: inline-block;
+    }
+
+    .blinking-cursor::after {
+        animation: pulse 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+}
+
+/* ─── Modern Web Guidance (`color`): Forced Colors Mode Support ─── */
+@media (forced-colors: active) {
+    .matrix-window,
+    .vast-table-region,
+    .vast-copy-btn,
+    dialog.vast-dialog {
+        border: 1px solid CanvasText;
+    }
+}
+
+/* ─── Modern Web Guidance: Validate Input After Interaction (`:user-invalid` + Fallback) ─── */
+.vast-field-hint {
+    display: block;
+    color: rgba(156, 163, 175, 0.95);
+    font-size: 0.72rem;
+    margin-block-end: 0.25rem;
+}
+
+.vast-field-error {
+    display: none;
+    color: #f87171;
+    font-size: 0.75rem;
+    margin-block-start: 0.3rem;
+}
+
+:is(:user-invalid, .user-invalid-fallback) {
+    border-color: #ef4444 !important;
+    background-color: rgba(127, 29, 29, 0.24) !important;
+}
+
+:is(:user-invalid, .user-invalid-fallback) + .vast-field-error {
+    display: block;
+}
+
+input:user-valid,
+textarea:user-valid,
+.user-valid-fallback {
+    border-color: rgba(34, 197, 94, 0.65);
 }

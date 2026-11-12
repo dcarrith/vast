@@ -225,9 +225,10 @@ class PoolServer:
         return web.json_response(response)
 
     async def _put_farmer(self, request: web.Request) -> web.Response:
-        put_farmer_request: PutFarmerRequest = PutFarmerRequest.from_json_dict(
-            await request.json()
-        )
+        raw_body = await request.json()
+        if isinstance(raw_body, dict) and isinstance(raw_body.get("payload"), dict):
+            raw_body["payload"].setdefault("authentication_token_v2", "")
+        put_farmer_request: PutFarmerRequest = PutFarmerRequest.from_json_dict(raw_body)
         token_error = self._check_token(
             put_farmer_request.payload.launcher_id,
             put_farmer_request.payload.authentication_token,
@@ -246,7 +247,10 @@ class PoolServer:
 
     async def _post_partial(self, request: web.Request) -> web.Response:
         start_time = time.time()
-        partial: PostPartialRequest = PostPartialRequest.from_json_dict(await request.json())
+        raw_body = await request.json()
+        if isinstance(raw_body, dict):
+            raw_body.setdefault("authentication_token_v2", "")
+        partial: PostPartialRequest = PostPartialRequest.from_json_dict(raw_body)
         token_error = self._check_token(
             partial.payload.launcher_id, partial.payload.authentication_token
         )

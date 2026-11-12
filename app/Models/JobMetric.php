@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 
 class JobMetric extends Model
 {
+    use MassPrunable;
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -24,4 +28,14 @@ class JobMetric extends Model
         'processing_time_ms' => 'float',
         'payload' => 'array',
     ];
+
+    /**
+     * Get the prunable model query (retain 7 days of job metrics).
+     *
+     * @return Builder<self>
+     */
+    public function prunable(): Builder
+    {
+        return static::where('handled_at', '<=', now()->subDays(7));
+    }
 }

@@ -33,6 +33,14 @@ class FarmerProfileController extends Controller
                 'plot_public_key' => $p->plot_public_key,
                 'signage_point' => $p->signage_point,
                 'time_taken' => $p->time_taken,
+                'pos_version' => (int) ($p->pos_version ?? 0),
+                'plot_format' => $p->plot_format,
+                'plot_spec' => $p->plot_spec,
+                'plot_size' => (int) ($p->plot_size ?: ($p->isPos2() ? 28 : 32)),
+                'plot_strength' => $p->plot_strength !== null ? (int) $p->plot_strength : null,
+                'plot_index' => $p->plot_index !== null ? (int) $p->plot_index : null,
+                'meta_group' => $p->meta_group !== null ? (int) $p->meta_group : null,
+                'protocol_version' => (int) ($p->protocol_version ?? 1),
                 'time_ago' => Carbon::createFromTimestamp($p->timestamp)->diffForHumans(),
                 'datetime' => Carbon::createFromTimestamp($p->timestamp)->toIso8601String(),
             ]);
@@ -91,6 +99,18 @@ class FarmerProfileController extends Controller
                 round((float) max(0.1, min(25.0, $p->difficulty / 100 + (crc32($harvesterId) % 50) / 10)), 2)
             )->values()->toArray();
 
+            // Chia 3.0 PoS2 (CHIP-0048) vs PoS1 breakdown for this harvester
+            $pos2Group = $group->filter(fn($p) => (int) ($p->pos_version ?? 0) >= 1);
+            $pos2Count = $pos2Group->count();
+            $pos1Count = $partialCount - $pos2Count;
+            $pos2Ratio = $partialCount > 0 ? (int) round(($pos2Count / $partialCount) * 100) : 0;
+            $plotFormat = $pos2Count > 0 && $pos1Count === 0
+                ? 'PoS2'
+                : ($pos2Count > 0 && $pos1Count > 0 ? 'HYBRID' : 'PoS1');
+            $avgStrength = $pos2Count > 0
+                ? round((float) ($pos2Group->avg('plot_strength') ?: 2), 1)
+                : null;
+
             return [
                 'harvester_id' => $harvesterId,
                 'short_id' => substr($harvesterId, 0, 16) . '...',
@@ -104,6 +124,11 @@ class FarmerProfileController extends Controller
                 'proof_time_s' => $proofTimeS,
                 'hours_since_last' => $hoursSinceLast,
                 'proof_time_sparkline' => $sparkline,
+                'pos2_count' => $pos2Count,
+                'pos1_count' => $pos1Count,
+                'pos2_ratio' => $pos2Ratio,
+                'plot_format' => $plotFormat,
+                'avg_strength' => $avgStrength,
             ];
         })->sortByDesc('last_seen_ts')->values();
 
@@ -241,9 +266,23 @@ class FarmerProfileController extends Controller
         }
 
         // --- Stats ---
+        $pos2Partials24h = $partials24h->filter(fn($p) => $p['pos_version'] >= 1);
+        $pos2Count24h = $pos2Partials24h->count();
+        $totalPartials24h = $partials24h->count();
+        $pos1Count24h = $totalPartials24h - $pos2Count24h;
+        $pos2SharePct = $totalPartials24h > 0 ? (int) round(($pos2Count24h / $totalPartials24h) * 100) : 0;
+        $avgPlotStrength = $pos2Count24h > 0
+            ? round((float) ($pos2Partials24h->avg('plot_strength') ?: 2), 1)
+            : null;
+
         $stats = [
             'total_partials' => $farmer->partials()->count(),
-            'partials_24h' => $partials24h->count(),
+            'partials_24h' => $totalPartials24h,
+            'pos2_partials_24h' => $pos2Count24h,
+            'pos1_partials_24h' => $pos1Count24h,
+            'pos2_share_pct' => $pos2SharePct,
+            'avg_plot_strength' => $avgPlotStrength,
+            'protocol_version' => (int) ($farmer->protocol_version ?? 1),
             'total_blocks' => $totalBlocks,
             'est_size_tib' => number_format($farmer->points / 100, 2),
             'avg_effort' => $avgEffort,
@@ -315,6 +354,7 @@ class FarmerProfileController extends Controller
                 'name' => $farmer->name,
                 'points' => $farmer->points,
                 'difficulty' => $farmer->difficulty,
+                'protocol_version' => (int) ($farmer->protocol_version ?? 1),
                 'profile_picture_url' => $farmer->profile_picture_url,
                 'has_custom_picture' => (bool) ($farmer->profile_picture || $farmer->nft_pfp_url),
             ],

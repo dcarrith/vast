@@ -521,4 +521,31 @@ class AdminPanelTest extends TestCase
         $response->assertRedirect('/admin/queue');
         $response->assertSessionHas('error');
     }
+
+    public function test_job_metrics_prunable_deletes_old_records(): void
+    {
+        \App\Models\JobMetric::create([
+            'uuid' => 'old-job-uuid',
+            'queue' => 'default',
+            'job_name' => 'App\\Jobs\\TestJob',
+            'processing_time_ms' => 12.5,
+            'status' => 'processed',
+            'handled_at' => now()->subDays(10),
+        ]);
+
+        \App\Models\JobMetric::create([
+            'uuid' => 'recent-job-uuid',
+            'queue' => 'default',
+            'job_name' => 'App\\Jobs\\TestJob',
+            'processing_time_ms' => 8.2,
+            'status' => 'processed',
+            'handled_at' => now()->subHours(2),
+        ]);
+
+        $this->artisan('model:prune', ['--model' => [\App\Models\JobMetric::class]])
+            ->assertExitCode(0);
+
+        $this->assertDatabaseMissing('job_metrics', ['uuid' => 'old-job-uuid']);
+        $this->assertDatabaseHas('job_metrics', ['uuid' => 'recent-job-uuid']);
+    }
 }

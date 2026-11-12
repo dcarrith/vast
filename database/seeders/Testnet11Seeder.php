@@ -39,6 +39,7 @@ class Testnet11Seeder extends Seeder
                 'points' => 125000,
                 'difficulty' => 18,
                 'is_pool_member' => true,
+                'protocol_version' => 2,
                 'is_admin' => true,
                 'email' => 'admin@vast.farm',
                 'password' => 'password', // Auto-hashed by Farmer model cast
@@ -276,6 +277,15 @@ class Testnet11Seeder extends Seeder
                         $status = mt_rand(1, 100) > 95 && $isRecent ? (mt_rand(0, 1) ? 'stale' : 'invalid') : 'ok';
                         $points = $status === 'ok' ? $partialDifficulty : 0;
 
+                        // Chia 3.0 PoS2 (CHIP-0048) vs PoS1 plot distribution
+                        $isPos2 = (crc32($selectedHarvester) % 3) !== 0;
+                        $posVersion = $isPos2 ? 1 : 0;
+                        $plotSize = $isPos2 ? 28 : 32;
+                        $plotStrength = $isPos2 ? [2, 2, 3, 4][abs(crc32($selectedHarvester)) % 4] : null;
+                        $plotIndex = $isPos2 ? mt_rand(0, 4095) : null;
+                        $metaGroup = $isPos2 ? (abs(crc32($selectedHarvester)) % 16) : null;
+                        $protocolVersion = $isPos2 ? 2 : 1;
+
                         $partialsBatch[] = [
                             'launcher_id' => $farmer->launcher_id,
                             'timestamp' => $partialTime->timestamp,
@@ -283,6 +293,12 @@ class Testnet11Seeder extends Seeder
                             'harvester_id' => $selectedHarvester,
                             'status' => $status,
                             'points' => $points,
+                            'pos_version' => $posVersion,
+                            'plot_size' => $plotSize,
+                            'plot_strength' => $plotStrength,
+                            'plot_index' => $plotIndex,
+                            'meta_group' => $metaGroup,
+                            'protocol_version' => $protocolVersion,
                             'created_at' => $partialTime,
                             'updated_at' => $partialTime,
                         ];

@@ -58,6 +58,7 @@ class CostReportController extends Controller
 
         return Inertia::render('Admin/CostReport', [
             'architectures' => $architectures,
+            'costData' => $architectures[0],
         ]);
     }
 }

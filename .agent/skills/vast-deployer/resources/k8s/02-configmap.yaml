@@ -3,47 +3,28 @@ kind: ConfigMap
 metadata:
   name: vast-chia-config
   namespace: vast
+  labels:
+    app: vast
+    app.kubernetes.io/version: "3.2.0"
 data:
-  CHIA_NODE_HOST: "chia-node-rpc.chia.svc.cluster.local"
-  CHIA_NODE_PORT: "8555"
-  CHIA_SSL_CA_PATH: "/etc/chia/ssl/ca/private_ca.crt"
-  CHIA_SSL_CRT_PATH: "/etc/chia/ssl/certificates/private_full_node.crt"
-  CHIA_SSL_KEY_PATH: "/etc/chia/ssl/certificates/private_full_node.key"
-  # Session — production-hardened
-  SESSION_DRIVER: "redis"
-  SESSION_LIFETIME: "120"
-  SESSION_ENCRYPT: "true"
-  SESSION_PATH: "/"
-  SESSION_DOMAIN: "vast.farm"
-  SESSION_SECURE_COOKIE: "true"
-  SESSION_SAME_SITE: "lax"
-  SESSION_CONNECTION: "default"
-  # Application
+  APP_NAME: "Vast.Farm"
+  VAST_APP_VERSION: "3.2.0"
   APP_URL: "https://vast.farm"
-  APP_DEBUG: "false"
-  APP_ENV: "production"
-  LOG_CHANNEL: "stderr"
-  # Redis
-  REDIS_HOST: "vast-redis"
-  REDIS_PORT: "6379"
-  REDIS_PASSWORD: ""
-  REDIS_CLIENT: "predis"
-  # Broadcasting / Reverb — server-side (PHP → Reverb internal service)
-  BROADCAST_CONNECTION: "reverb"
-  REVERB_APP_ID: "vast-pool"
-  REVERB_APP_KEY: "vast-reverb-key"
-  # REVERB_APP_SECRET lives in vast-secrets (reverb-app-secret)
-  REVERB_HOST: "vast-reverb.vast.svc.cluster.local"
-  REVERB_PORT: "8080"
-  REVERB_SCHEME: "http"
-  # Pool engine wiring (PHP forwards chia-farmer protocol requests verbatim)
-  POOL_ENGINE_URL: "http://vast-engine.vast.svc.cluster.local:8443"
-  POOL_ENGINE_V2_URL: "http://vast-engine-v2.vast.svc.cluster.local:8443"
-  REVERB_SERVER_HOST: "0.0.0.0"
-  REVERB_SERVER_PORT: "8080"
-  REVERB_SCALING_ENABLED: "true"
-  # Vite (baked into JS bundle at build time — browser → Reverb external)
-  VITE_REVERB_APP_KEY: "vast-reverb-key"
-  VITE_REVERB_HOST: "vast.farm"
-  VITE_REVERB_PORT: "443"
-  VITE_REVERB_SCHEME: "https"
+  POOL_NAME: "Vast.Farm"
+  POOL_FEE: "0.01"
+  POOL_FEE_BPS: "100"
+  POOL_MIN_DIFFICULTY: "10"
+  POOL_RELATIVE_LOCK_HEIGHT: "100"
+  POOL_TARGET_PUZZLE_HASH: "0x344587cf06a39db471d2cc027504e8688a0a67cce961253500c956c73603fd58"
+  POOL_CLAIM_HASH: "0x18cfa867b10c2d2a4a1b0fdb9dc45947e1527ed13e67e46b88cb9d7832969d9d"
+  CHIA_NETWORK: "testnet11"
+  CHIA_GENESIS_CHALLENGE: "0x37a90eb5185a9c4439a91ddc98bbadce7b4feba060d50116a067de66bf236615"
+  CHIA_DATALAYER_STORE_ID: "0x766173746661726d646174616c6179657273696e676c65746f6e763330303031"
+  POOL_ENGINE_URL: "https://vast-engine.vast.svc.cluster.local:8443"
+  POOL_ENGINE_V2_URL: "https://vast-engine-v2.vast.svc.cluster.local:8443"
+  CHIA_NODE_RPC_URL: "https://chia-node-rpc.chia.svc.cluster.local:8555"
+  CHIA_DATALAYER_RPC_URL: "https://chia-datalayer-rpc.chia.svc.cluster.local:8562"
+  CHAIMCP_URL: "http://chaimcp.default.svc.cluster.local:80/mcp"
+  DBRAIN_MCP_URL: "http://dbrain-web.dbrain.svc.cluster.local:80/api/mcp"
+  DBRAIN_PUBLIC_URL: "https://dbrain.to"
+  VAST_ADMIN_DIDS: "did:chia:txch1377s2ss0n6wh0z29rxny7dlyjf8akt2hstrwnsknxzjaflm04sfsuz5c96,txch1377s2ss0n6wh0z29rxny7dlyjf8akt2hstrwnsknxzjaflm04sfsuz5c96"

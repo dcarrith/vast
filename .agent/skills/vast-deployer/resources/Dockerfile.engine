@@ -31,6 +31,11 @@ RUN chia init --testnet
 COPY app_protocol/ /chia-blockchain/app_protocol/
 
 # Pool protocol API port (POOL_SERVER_PORT default 8443).
+ARG VAST_VERSION="3.2.0"
+ARG VAST_GIT_SHA="dev"
+LABEL org.opencontainers.image.title="vast-engine" \
+      org.opencontainers.image.version="${VAST_VERSION}" \
+      org.opencontainers.image.revision="${VAST_GIT_SHA}"
 EXPOSE 8443
 
 CMD ["python", "-m", "app_protocol"]

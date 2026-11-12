@@ -253,16 +253,6 @@ export function ThemeProvider({ children, initialTheme }) {
             localStorage.setItem('vast_theme', newTheme);
         }
         /* v8 ignore stop */
-
-        fetch('/profile/theme', {
-            method: 'PATCH',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
-                'Accept': 'application/json',
-            },
-            body: JSON.stringify({ theme: newTheme }),
-        }).catch(() => { });
     }, []);
 
     const value = {

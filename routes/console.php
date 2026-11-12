@@ -54,4 +54,5 @@ Schedule::command('pool:check-payouts')->everyFiveMinutes();
 Schedule::command('broadcast:pool-stats')->everyThirtySeconds();
 Schedule::command('broadcast:admin-metrics')->everyMinute();
 Schedule::command('vast:record-stats')->daily();
+Schedule::command('model:prune', ['--model' => [\App\Models\JobMetric::class]])->hourly();
 

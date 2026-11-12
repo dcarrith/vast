@@ -85,7 +85,7 @@ export default function Welcome({ auth, laravelVersion, phpVersion, globalStats,
                     <div className="col-span-1 space-y-8 mt-12">
                         <div>
                             <div className={`inline-block px-2 py-1 mb-4 text-xs font-bold border ${currentTheme.border800} ${currentTheme.textMuted} ${currentTheme.bg900_10} rounded`}>
-                                SYSTEM_READY_V2.0
+                                SYSTEM_READY_V2.0 // CHIA_3.0_POS2
                             </div>
                             <h1 className={`text-5xl md:text-7xl font-black ${currentTheme.text} leading-none tracking-tighter mb-4`}>
                                 VAST <br />
@@ -94,6 +94,7 @@ export default function Welcome({ auth, laravelVersion, phpVersion, globalStats,
                             <p className={`text-xl ${currentTheme.textDim} max-w-lg font-mono leading-relaxed`}>
                                 &gt; Initializing connection...<br />
                                 &gt; High-performance Chia farming protocol loaded.<br />
+                                &gt; Chia 3.0 PoS2 (CHIP-0048) &amp; Pooling v2 active.<br />
                                 &gt; Join the network now.
                             </p>
                         </div>

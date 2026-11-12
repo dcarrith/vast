@@ -1,0 +1,639 @@
+//! `vast-gateway` Router & Integration Test Suite.
+
+pub mod db;
+pub mod mcp;
+pub mod protocol;
+pub mod state;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use axum::http::{HeaderValue, Method};
+use axum::routing::{get, post};
+use axum::Router;
+use tower_http::compression::CompressionLayer;
+use tower_http::cors::{Any, CorsLayer};
+use tower_http::services::{ServeDir, ServeFile};
+use tower_http::set_header::SetResponseHeaderLayer;
+
+use crate::mcp::{mcp_info_handler, mcp_rpc_handler, stream_handler};
+use crate::protocol::{
+    admin_challenge_handler, admin_overview_handler, admin_reports_handler, admin_verify_handler,
+    auth_v2_handler, bag_detail_handler, bag_unwind_handler, dashboard_handler,
+    dbrain_recall_get_handler, dbrain_recall_post_handler, dbrain_remember_handler,
+    dbrain_royalty_handler, dbrain_status_handler, dbrain_stores_handler, dig_manifest_handler,
+    dl_diff_handler, dl_proof_handler, dl_root_handler, dl_snapshot_handler, dl_verify_handler,
+    farmer_detail_handler, forbidden_reports_handler, get_farmer_protocol_handler, health_handler,
+    leaderboard_handler, list_agents_handler, list_bags_handler, login_v1_handler,
+    partial_v1_handler, partial_v2_handler, patch_farmer_handler, pool_info_v1_handler,
+    pool_info_v2_handler, pos2_simulate_get_handler, pos2_simulate_post_handler,
+    quorum_attest_handler, register_agent_handler, reports_summary_handler,
+    upsert_farmer_protocol_handler,
+};
+use crate::state::AppState;
+
+pub fn build_router(state: Arc<AppState>) -> Router {
+    // Open CORS so serverless DIG Network (`dig://`), IPFS, and local file dApp clients can
+    // fetch DataLayer roots, Merkle proofs, and MCP tools directly from any origin!
+    let cors = CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::OPTIONS,
+        ])
+        .allow_headers(Any);
+
+    let dist_dir = PathBuf::from(&state.config.static_dist_dir);
+    let dist_index = dist_dir.join("index.html");
+    let dapp_dir = PathBuf::from(&state.config.static_dapp_dir);
+    let dapp_index = dapp_dir.join("index.html");
+
+    let dapp_service = ServeDir::new(&dapp_dir)
+        .append_index_html_on_directories(true)
+        .fallback(ServeFile::new(dapp_index));
+
+    let spa_service = ServeDir::new(&dist_dir)
+        .append_index_html_on_directories(true)
+        .fallback(ServeFile::new(dist_index));
+
+    let api_and_protocol = Router::new()
+        // Health & Dashboard
+        .route("/health", get(health_handler))
+        .route("/api/health", get(health_handler))
+        .route("/api/status", get(dashboard_handler))
+        .route("/api/dashboard", get(dashboard_handler))
+        // Official Chia Pooling Protocol v1 (`/` and `/api/*`)
+        .route("/pool_info", get(pool_info_v1_handler))
+        .route("/api/pool_info", get(pool_info_v1_handler))
+        .route(
+            "/farmer",
+            get(get_farmer_protocol_handler)
+                .post(upsert_farmer_protocol_handler)
+                .put(upsert_farmer_protocol_handler),
+        )
+        .route(
+            "/api/farmer",
+            get(get_farmer_protocol_handler)
+                .post(upsert_farmer_protocol_handler)
+                .put(upsert_farmer_protocol_handler),
+        )
+        .route("/partial", post(partial_v1_handler))
+        .route("/api/partial", post(partial_v1_handler))
+        .route("/login", get(login_v1_handler))
+        .route("/api/login", get(login_v1_handler))
+        // Official Chia 3.0 Pooling Protocol v2 (`CHIP-0048` + `CHIP-0059`)
+        .route("/v2/pool_info", get(pool_info_v2_handler))
+        .route("/api/v2/pool_info", get(pool_info_v2_handler))
+        .route("/v2/auth", post(auth_v2_handler))
+        .route("/api/v2/auth", post(auth_v2_handler))
+        .route(
+            "/v2/farmer",
+            get(get_farmer_protocol_handler)
+                .post(upsert_farmer_protocol_handler)
+                .put(upsert_farmer_protocol_handler),
+        )
+        .route(
+            "/api/v2/farmer",
+            get(get_farmer_protocol_handler)
+                .post(upsert_farmer_protocol_handler)
+                .put(upsert_farmer_protocol_handler),
+        )
+        .route("/v2/partial", post(partial_v2_handler))
+        .route("/api/v2/partial", post(partial_v2_handler))
+        // Farmers, Leaderboard & PoS 2.0 Lab
+        .route("/api/leaderboard", get(leaderboard_handler))
+        .route(
+            "/api/farmers/{launcher_id}",
+            get(farmer_detail_handler).patch(patch_farmer_handler),
+        )
+        .route(
+            "/api/pos2/simulate",
+            get(pos2_simulate_get_handler).post(pos2_simulate_post_handler),
+        )
+        // Secure-The-Bag Explorer & Permissionless SpendBundle Unwinder
+        .route("/api/bags", get(list_bags_handler))
+        .route("/api/bags/unwind", post(bag_unwind_handler))
+        .route("/api/bags/{bag_id}", get(bag_detail_handler))
+        // Chia DataLayer & DIG Network Decentralization
+        .route("/dig.json", get(dig_manifest_handler))
+        .route("/dApp/dig.json", get(dig_manifest_handler))
+        .route("/api/dl/root", get(dl_root_handler))
+        .route("/api/dl/snapshot", get(dl_snapshot_handler))
+        .route("/api/dl/diff", get(dl_diff_handler))
+        .route("/api/dl/proof/{*target}", get(dl_proof_handler))
+        .route("/api/dl/verify", post(dl_verify_handler))
+        // Decentralized Agentic Pooling & dbrain.to (`DBRAIN-v1.3`) Cortex Bridge
+        .route("/api/dbrain/status", get(dbrain_status_handler))
+        .route("/api/dbrain/stores", get(dbrain_stores_handler))
+        .route(
+            "/api/dbrain/recall",
+            get(dbrain_recall_get_handler).post(dbrain_recall_post_handler),
+        )
+        .route("/api/dbrain/remember", post(dbrain_remember_handler))
+        .route("/api/dbrain/royalty", post(dbrain_royalty_handler))
+        .route("/api/agents", get(list_agents_handler))
+        .route("/api/agents/register", post(register_agent_handler))
+        .route("/api/agents/quorum-attest", post(quorum_attest_handler))
+        // Streamable HTTP Telemetry & Model Context Protocol (`2025-03-26`)
+        .route("/api/stream", get(stream_handler))
+        .route("/api/mcp", get(mcp_info_handler).post(mcp_rpc_handler))
+        // DID-Gated Founder `/admin` Control Panel & Locked-Down Security Reports
+        .route("/api/admin/challenge", get(admin_challenge_handler))
+        .route("/api/admin/verify", post(admin_verify_handler))
+        .route("/api/admin/overview", get(admin_overview_handler))
+        .route("/api/admin/reports", get(admin_reports_handler))
+        .route("/api/reports", get(reports_summary_handler))
+        .route("/reports", get(forbidden_reports_handler))
+        .route("/reports/{*path}", get(forbidden_reports_handler))
+        .nest_service("/dApp", dapp_service)
+        .fallback_service(spa_service)
+        .with_state(state);
+
+    api_and_protocol
+        .layer(cors)
+        .layer(CompressionLayer::new())
+        .layer(SetResponseHeaderLayer::if_not_present(
+            axum::http::header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            axum::http::header::X_FRAME_OPTIONS,
+            HeaderValue::from_static("SAMEORIGIN"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            axum::http::header::REFERRER_POLICY,
+            HeaderValue::from_static("strict-origin-when-cross-origin"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            axum::http::header::STRICT_TRANSPORT_SECURITY,
+            HeaderValue::from_static("max-age=63072000; includeSubDomains; preload"),
+        ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::{to_bytes, Body};
+    use axum::http::{Request, StatusCode};
+    use serde_json::{json, Value};
+    use tower::ServiceExt;
+
+    use crate::db::HERO_LAUNCHER_ID;
+    use crate::state::AppConfig;
+
+    fn test_router() -> Router {
+        let state = AppState::new(AppConfig::for_testing()).expect("state init");
+        build_router(state)
+    }
+
+    async fn json_get(app: &Router, uri: &str) -> (StatusCode, Value) {
+        let res = app
+            .clone()
+            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let status = res.status();
+        let bytes = to_bytes(res.into_body(), 2 * 1024 * 1024).await.unwrap();
+        let val: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, val)
+    }
+
+    async fn json_send(app: &Router, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(uri)
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = res.status();
+        let bytes = to_bytes(res.into_body(), 2 * 1024 * 1024).await.unwrap();
+        let val: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, val)
+    }
+
+    #[tokio::test]
+    async fn test_health_and_pooling_v1_v2_descriptors() {
+        let app = test_router();
+
+        let (st, health) = json_get(&app, "/api/health").await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(health["status"], "ok");
+        assert_eq!(health["version"], crate::state::VAST_VERSION);
+        assert_eq!(health["pos2_enabled"], true);
+
+        let (st1, v1) = json_get(&app, "/pool_info").await;
+        assert_eq!(st1, StatusCode::OK);
+        assert_eq!(v1["protocol_version"], 1);
+        assert_eq!(v1["minimum_difficulty"], 10);
+
+        let (st2, v2) = json_get(&app, "/v2/pool_info").await;
+        assert_eq!(st2, StatusCode::OK);
+        assert_eq!(v2["protocol_version"], 2);
+        assert_eq!(v2["pos_version"], 2);
+        assert_eq!(v2["fee_basis_points"], 100);
+        assert_eq!(v2["allowed_k_sizes"], json!([18, 20, 22, 24, 26, 28]));
+    }
+
+    #[tokio::test]
+    async fn test_pos2_partial_validation_and_pr21479_put_farmer_null_signature() {
+        let app = test_router();
+
+        // Chia PR #21479: PUT /v2/farmer with `"signature": null` MUST succeed!
+        let (st_put, put_res) = json_send(
+            &app,
+            "PUT",
+            "/v2/farmer",
+            json!({
+                "launcher_id": HERO_LAUNCHER_ID,
+                "suggested_difficulty": 140,
+                "signature": null
+            }),
+        )
+        .await;
+        assert_eq!(st_put, StatusCode::OK);
+        assert_eq!(put_res["current_difficulty"], 140);
+        assert_eq!(put_res["signature_backcompat_pr21479"], true);
+
+        // Valid Chia 3.0 PoS 2.0 partial (`k=28, strength=16`) MUST succeed and rotate DataLayer root!
+        let (_, root_before) = json_get(&app, "/api/dl/root").await;
+        let (st_ok, part_ok) = json_send(
+            &app,
+            "POST",
+            "/v2/partial",
+            json!({
+                "launcher_id": HERO_LAUNCHER_ID,
+                "k_size": 28,
+                "plot_strength": 16,
+                "harvester_id": "harvester-rust-test"
+            }),
+        )
+        .await;
+        assert_eq!(st_ok, StatusCode::OK);
+        assert!(part_ok["points_awarded"].as_u64().unwrap() >= 140);
+        assert_ne!(part_ok["datalayer_root"], root_before["root_hash"]);
+
+        // Invalid PoS 2.0 odd k-size (`k=27`) MUST be rejected (`chia-blockchain#21430`)!
+        let (st_bad_k, _) = json_send(
+            &app,
+            "POST",
+            "/v2/partial",
+            json!({
+                "launcher_id": HERO_LAUNCHER_ID,
+                "k_size": 27,
+                "plot_strength": 8
+            }),
+        )
+        .await;
+        assert_eq!(st_bad_k, StatusCode::BAD_REQUEST);
+
+        // Invalid PoS 2.0 strength (`strength=1`) MUST be rejected (`CHIP-0048`)!
+        let (st_bad_s, _) = json_send(
+            &app,
+            "POST",
+            "/v2/partial",
+            json!({
+                "launcher_id": HERO_LAUNCHER_ID,
+                "k_size": 26,
+                "plot_strength": 1
+            }),
+        )
+        .await;
+        assert_eq!(st_bad_s, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn test_datalayer_merkle_proof_and_secure_the_bag_unwinder() {
+        let app = test_router();
+
+        let (_, root_info) = json_get(&app, "/api/dl/root").await;
+        let root_hash = root_info["root_hash"].as_str().unwrap().to_string();
+
+        let (st_proof, proof) =
+            json_get(&app, &format!("/api/dl/proof/{}", HERO_LAUNCHER_ID)).await;
+        assert_eq!(st_proof, StatusCode::OK);
+
+        let (st_ver, ver_ok) = json_send(
+            &app,
+            "POST",
+            "/api/dl/verify",
+            json!({
+                "proof": proof,
+                "root_hash": root_hash
+            }),
+        )
+        .await;
+        assert_eq!(st_ver, StatusCode::OK);
+        assert_eq!(ver_ok["verified"], true);
+
+        // Unwind `bag-epoch-101` for `T1_PH` and verify exact official Chia coin IDs!
+        let (st_unwind, unwind) = json_send(
+            &app,
+            "POST",
+            "/api/bags/unwind",
+            json!({
+                "bag_id": "bag-epoch-101",
+                "target_puzzle_hash": "0x4bc6435b409bcbabe53870dae0f03755f6aabb4594c5915ec983acf12a5d1fba"
+            }),
+        )
+        .await;
+        assert_eq!(st_unwind, StatusCode::OK);
+        assert_eq!(unwind["value_conserved"], true);
+        assert_eq!(
+            unwind["root_coin_id"],
+            "0xf3153d27c1d14581971203f10082fa2db2fbc0fd786a9b210e43f227eca499b5"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_mcp_2025_03_26_and_ndjson_stream() {
+        let app = test_router();
+
+        let (st_init, init_res) = json_send(
+            &app,
+            "POST",
+            "/api/mcp",
+            json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {}
+            }),
+        )
+        .await;
+        assert_eq!(st_init, StatusCode::OK);
+        assert_eq!(init_res["result"]["protocolVersion"], "2025-03-26");
+
+        let (st_tools, tools_res) = json_send(
+            &app,
+            "POST",
+            "/api/mcp",
+            json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/list",
+                "params": {}
+            }),
+        )
+        .await;
+        assert_eq!(st_tools, StatusCode::OK);
+        assert_eq!(tools_res["result"]["tools"].as_array().unwrap().len(), 10);
+
+        let (st_call, call_res) = json_send(
+            &app,
+            "POST",
+            "/api/mcp",
+            json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "vast_pos2_simulator",
+                    "arguments": {
+                        "raw_tib": 250.0,
+                        "k_size": 28,
+                        "plot_strength": 16
+                    }
+                }
+            }),
+        )
+        .await;
+        assert_eq!(st_call, StatusCode::OK);
+        assert_eq!(call_res["result"]["isError"], false);
+
+        // Verify `/api/stream?frames=3` emits 3 valid NDJSON lines with `X-Accel-Buffering: no`
+        let stream_resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/stream?frames=3")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(stream_resp.status(), StatusCode::OK);
+        assert_eq!(
+            stream_resp
+                .headers()
+                .get("x-accel-buffering")
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            "no"
+        );
+        let body_bytes = to_bytes(stream_resp.into_body(), 256 * 1024).await.unwrap();
+        let text = String::from_utf8(body_bytes.to_vec()).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 3);
+        let first: Value = serde_json::from_str(lines[0]).unwrap();
+        assert_eq!(first["event"], "hello");
+    }
+
+    #[tokio::test]
+    async fn test_dbrain_bridge_agent_registry_and_quorum_attestation() {
+        let app = test_router();
+
+        // 1. Verify /api/dbrain/status returns 4-layer CHIP-0059 decentralization matrix & 4 seeded agents
+        let (st_status, dbrain_status) = json_get(&app, "/api/dbrain/status").await;
+        assert_eq!(st_status, StatusCode::OK);
+        assert_eq!(dbrain_status["protocol"], "DBRAIN-v1.3");
+        assert_eq!(
+            dbrain_status["chip0059_decentralization_matrix"]
+                .as_array()
+                .unwrap()
+                .len(),
+            4
+        );
+        assert_eq!(dbrain_status["agents"].as_array().unwrap().len(), 4);
+
+        // 2. Anchor a procedural DBRAIN-v1.3 capsule and verify its DataLayer Merkle inclusion proof!
+        let (st_rem, rem_res) = json_send(
+            &app,
+            "POST",
+            "/api/dbrain/remember",
+            json!({
+                "title": "Serverless DIG Harvester Batching Skill",
+                "content": "Batches CHIP-0059 PostPartialPayload proofs across peer Verifier Agents.",
+                "lobe": "procedural",
+                "tags": ["chip-0059", "dig"]
+            }),
+        )
+        .await;
+        assert_eq!(st_rem, StatusCode::OK);
+        assert_eq!(rem_res["anchored"], true);
+        let dl_root = rem_res["datalayer_root"].as_str().unwrap();
+        let cap_proof = rem_res["merkle_proof"].clone();
+        let (st_vcap, vcap) = json_send(
+            &app,
+            "POST",
+            "/api/dl/verify",
+            json!({
+                "proof": cap_proof,
+                "root_hash": dl_root
+            }),
+        )
+        .await;
+        assert_eq!(st_vcap, StatusCode::OK);
+        assert_eq!(vcap["verified"], true);
+
+        // 3. Recall procedural capsules via /api/dbrain/recall
+        let (st_rec, rec_res) =
+            json_get(&app, "/api/dbrain/recall?lobe=procedural&query=Batching").await;
+        assert_eq!(st_rec, StatusCode::OK);
+        assert!(!rec_res["pool_capsules"].as_array().unwrap().is_empty());
+
+        // 4. Register a new autonomous dApp pooling agent and verify Merkle proof via wildcard route
+        let (st_reg, reg_res) = json_send(
+            &app,
+            "POST",
+            "/api/agents/register",
+            json!({
+                "did": "did:chia1dappautonomousharvester000000000000000000000000000099",
+                "name": "Serverless DIG Harvester #5",
+                "role": "pos2_verifier",
+                "royalty_bps": 40
+            }),
+        )
+        .await;
+        assert_eq!(st_reg, StatusCode::OK);
+        let agent_id = reg_res["agent"]["agent_id"].as_str().unwrap();
+        let (st_ag_proof, _) = json_get(&app, &format!("/api/dl/proof/agent/{}", agent_id)).await;
+        assert_eq!(st_ag_proof, StatusCode::OK);
+
+        // 5. Attest bag-epoch-101 via 3-of-N CHIP-0043 MIPS Quorum (< 120s valid; > 120s rejected)
+        let (st_att, att_ok) = json_send(
+            &app,
+            "POST",
+            "/api/agents/quorum-attest",
+            json!({
+                "bag_id": "bag-epoch-101",
+                "signage_point_age_secs": 18,
+                "quorum_threshold": 3
+            }),
+        )
+        .await;
+        assert_eq!(st_att, StatusCode::OK);
+        assert_eq!(att_ok["valid"], true);
+        assert_eq!(att_ok["witness_count"], 3);
+        assert_eq!(
+            att_ok["bag_root_puzzle_hash"],
+            "0x2a21783e7b1f5ab453e45315a35c1e02c4dd7234f3f41d2d64541819431d049d"
+        );
+
+        let (st_stale, _) = json_send(
+            &app,
+            "POST",
+            "/api/agents/quorum-attest",
+            json!({
+                "bag_id": "bag-epoch-101",
+                "signage_point_age_secs": 135,
+                "quorum_threshold": 3
+            }),
+        )
+        .await;
+        assert_eq!(st_stale, StatusCode::BAD_REQUEST);
+
+        // 6. Verify Citation-DAG 60/25/10/5 royalty split conservation
+        let (st_roy, roy_res) = json_send(
+            &app,
+            "POST",
+            "/api/dbrain/royalty",
+            json!({
+                "gross_pool_reward_mojos": 875_000_000_000u64,
+                "agent_royalty_bps": 50
+            }),
+        )
+        .await;
+        assert_eq!(st_roy, StatusCode::OK);
+        assert_eq!(roy_res["split"]["value_conserved"], true);
+    }
+
+    #[tokio::test]
+    async fn test_did_gated_admin_portal_and_reports_lockdown() {
+        let app = test_router();
+
+        // 1. Public `/reports/*` and unauthenticated `/api/reports` & `/api/admin/*` MUST return 403 Forbidden!
+        let (st_pub_rep, _) = json_get(&app, "/reports/security-report.md").await;
+        assert_eq!(st_pub_rep, StatusCode::FORBIDDEN);
+
+        let (st_api_rep, _) = json_get(&app, "/api/reports").await;
+        assert_eq!(st_api_rep, StatusCode::FORBIDDEN);
+
+        let (st_unauth_ov, _) = json_get(&app, "/api/admin/overview").await;
+        assert_eq!(st_unauth_ov, StatusCode::FORBIDDEN);
+
+        let (st_unauth_sec, _) = json_get(&app, "/api/admin/reports").await;
+        assert_eq!(st_unauth_sec, StatusCode::FORBIDDEN);
+
+        // 2. Non-founder Chia DID MUST be rejected with 403 Forbidden!
+        let (st_bad_did, bad_body) = json_send(
+            &app,
+            "POST",
+            "/api/admin/verify",
+            json!({
+                "did": "did:chia1intruder000000000000000000000000000000000000000000",
+                "challenge": "VAST_FOUNDER_ADMIN::test"
+            }),
+        )
+        .await;
+        assert_eq!(st_bad_did, StatusCode::FORBIDDEN);
+        assert_eq!(bad_body["authorized"], false);
+
+        // 3. Canonical Founder DID MUST succeed and unlock `/api/admin/overview` & `/api/admin/reports`!
+        let (st_ok_did, auth_body) = json_send(
+            &app,
+            "POST",
+            "/api/admin/verify",
+            json!({
+                "did": crate::state::DEFAULT_FOUNDER_DID,
+                "challenge": "VAST_FOUNDER_ADMIN::test",
+                "signature": "0x99887766"
+            }),
+        )
+        .await;
+        assert_eq!(st_ok_did, StatusCode::OK);
+        assert_eq!(auth_body["authorized"], true);
+        let bearer = format!("Bearer {}", auth_body["access_token"].as_str().unwrap());
+
+        let ov_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/admin/overview")
+                    .header("authorization", &bearer)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ov_resp.status(), StatusCode::OK);
+        let ov_bytes = to_bytes(ov_resp.into_body(), 2 * 1024 * 1024).await.unwrap();
+        let ov_val: Value = serde_json::from_slice(&ov_bytes).unwrap();
+        assert_eq!(ov_val["authorized_did"], crate::state::DEFAULT_FOUNDER_DID);
+        assert_eq!(ov_val["revenue_30d"].as_array().unwrap().len(), 30);
+        assert_eq!(ov_val["runtime_queue"]["pending_jobs"], 0);
+
+        let rep_resp = app
+            .oneshot(
+                Request::builder()
+                    .uri("/api/admin/reports")
+                    .header("authorization", &bearer)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(rep_resp.status(), StatusCode::OK);
+        let rep_bytes = to_bytes(rep_resp.into_body(), 2 * 1024 * 1024).await.unwrap();
+        let rep_val: Value = serde_json::from_slice(&rep_bytes).unwrap();
+        assert_eq!(rep_val["quality_gates"]["rust_clippy_warnings"], 0);
+    }
+}

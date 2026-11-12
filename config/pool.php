@@ -9,7 +9,13 @@ return [
     'protocol_version' => 1,
     'relative_lock_height' => 100,
     'target_puzzle_hash' => env('POOL_TARGET_PUZZLE_HASH', '0x344587cf06a39db471d2cc027504e8688a0a67cce961253500c956c73603fd58'),
+    'pool_memoization' => env('POOL_MEMOIZATION', '0x80'),
     'authentication_token_timeout' => 5, // minutes (per Chia pool protocol spec)
+    'pos2_enabled' => (bool) env('POOL_POS2_ENABLED', true),
+    'pos2_k_size' => (int) env('POOL_POS2_K_SIZE', 28),
+    'pos2_min_k_size' => (int) env('POOL_POS2_MIN_K_SIZE', 18),
+    'pos2_min_strength' => (int) env('POOL_POS2_MIN_STRENGTH', 2),
+    'pos2_max_strength' => (int) env('POOL_POS2_MAX_STRENGTH', 32),
 
     /*
     |--------------------------------------------------------------------------

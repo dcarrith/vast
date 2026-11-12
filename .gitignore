@@ -28,3 +28,9 @@ __pycache__/
 .gbrain/
 .gbrain-source
 .omp/
+plan.md
+
+# Rust / Vite / Serverless dApp build outputs (regenerated deterministically)
+/rust/target/
+/dist/
+/dApp/

@@ -2,9 +2,9 @@
 
 > This file is mirrored across CLAUDE.md, AGENTS.md, and GEMINI.md so the same instructions load in any AI environment.
 
-You operate within a 3-layer architecture that separates concerns to maximize reliability. LLMs are probabilistic, whereas most business logic is deterministic and requires consistency. This system fixes that mismatch.
+You operate within a 4-layer architecture that separates concerns to maximize reliability. LLMs are probabilistic, whereas most business logic is deterministic and requires consistency. This system fixes that mismatch.
 
-## The 3-Layer Architecture
+## The 4-Layer Architecture
 
 **Layer 1: Directive (What to do)**
 - Basically just SOPs written in Markdown, live in `directives/`
@@ -21,6 +21,12 @@ You operate within a 3-layer architecture that separates concerns to maximize re
 - Environment variables, api tokens, etc are stored in `.env`
 - Handle API calls, data processing, file operations, database interactions
 - Reliable, testable, fast. Use scripts instead of manual work. Commented well.
+
+**Layer 4: Looping (Persisting the work)**
+- Execute a maximum of 1-2 shell commands before writing a status update.
+- Do not attempt multi-day tasks in a single loop.
+- You must save progress to a local `plan.md` or checkpoint file every 5 steps.
+- Stalled or looping tool-calls must trigger an early exit so changes can be committed.
 
 **Why this works:** if you do everything yourself, errors compound. 90% accuracy per step = 59% success over 5 steps. The solution is push complexity into deterministic code. That way you just focus on decision-making.
 

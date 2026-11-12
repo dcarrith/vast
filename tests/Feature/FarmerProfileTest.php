@@ -183,6 +183,45 @@ class FarmerProfileTest extends TestCase
                 ->has('stats.member_since')
                 ->has('stats.luck_score')
                 ->has('stats.avg_win_time_days')
+                ->has('stats.pos2_partials_24h')
+                ->has('stats.pos1_partials_24h')
+                ->has('stats.pos2_share_pct')
+        );
+    }
+
+    public function test_farmer_profile_exposes_pos2_partial_and_harvester_metrics(): void
+    {
+        $farmer = Farmer::factory()->create([
+            'is_pool_member' => true,
+            'points' => 2000,
+            'difficulty' => 20,
+            'protocol_version' => 2,
+        ]);
+
+        Partial::factory()->pos2(strength: 4, plotIndex: 77, metaGroup: 5)->count(2)->create([
+            'launcher_id' => $farmer->launcher_id,
+            'timestamp' => now()->subHour()->timestamp,
+            'harvester_id' => '0xharvester_pos2',
+            'difficulty' => 20,
+        ]);
+
+        $response = $this->get("/farmer/{$farmer->launcher_id}");
+
+        $response->assertStatus(200);
+        $response->assertInertia(
+            fn($page) => $page
+                ->where('farmer.protocol_version', 2)
+                ->where('stats.pos2_partials_24h', 2)
+                ->where('stats.pos2_share_pct', 100)
+                ->where('stats.avg_plot_strength', 4)
+                ->where('partials24h.0.pos_version', 1)
+                ->where('partials24h.0.plot_format', 'PoS2')
+                ->where('partials24h.0.plot_size', 28)
+                ->where('partials24h.0.plot_strength', 4)
+                ->where('partials24h.0.plot_index', 77)
+                ->where('partials24h.0.meta_group', 5)
+                ->where('harvesters.0.plot_format', 'PoS2')
+                ->where('harvesters.0.avg_strength', 4)
         );
     }
 }

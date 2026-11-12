@@ -199,13 +199,13 @@ class AdminController extends Controller
         $totalDistributedXch = $batches->sum('total_amount') / 1e12;
 
         // Daily revenue for chart (last 30 days)
-        $dailyRevenue = PayoutBatch::where('status', 'confirmed') // @phpstan-ignore method.unresolvableReturnType
+        $dailyRevenue = PayoutBatch::where('status', 'confirmed')
             ->where('created_at', '>=', now()->subDays(30))
             ->selectRaw('DATE(created_at) as date, SUM(pool_fee_amount) as fee, SUM(total_amount) as distributed')
             ->groupBy('date')
             ->orderBy('date')
             ->get()
-            ->map(function ($row) { // @phpstan-ignore argument.unresolvableType
+            ->map(function ($row) { // @phpstan-ignore argument.unresolvableType, method.unresolvableReturnType
                 return [
                     'date' => $row->date, // @phpstan-ignore property.notFound
                     'fee_xch' => round((float) $row->fee / 1e12, 6), // @phpstan-ignore property.notFound
@@ -231,12 +231,12 @@ class AdminController extends Controller
         $activeFarmers = Farmer::where('is_pool_member', true)->count();
 
         // New farmers per day (last 30 days)
-        $dailyGrowth = Farmer::where('created_at', '>=', now()->subDays(30)) // @phpstan-ignore method.unresolvableReturnType
+        $dailyGrowth = Farmer::where('created_at', '>=', now()->subDays(30))
             ->selectRaw('DATE(created_at) as date, COUNT(*) as count')
             ->groupBy('date')
             ->orderBy('date')
             ->get()
-            ->map(function ($row) { // @phpstan-ignore argument.unresolvableType
+            ->map(function ($row) { // @phpstan-ignore argument.unresolvableType, method.unresolvableReturnType
                 return [
                     'date' => $row->date, // @phpstan-ignore property.notFound
                     'count' => (int) $row->count, // @phpstan-ignore property.notFound
@@ -261,12 +261,12 @@ class AdminController extends Controller
         $totalPayouts = Payout::count();
         $totalDistributedMojos = Payout::where('status', 'confirmed')->sum('amount');
 
-        $dailyPayouts = PayoutBatch::where('created_at', '>=', now()->subDays(30)) // @phpstan-ignore method.unresolvableReturnType
+        $dailyPayouts = PayoutBatch::where('created_at', '>=', now()->subDays(30))
             ->selectRaw('DATE(created_at) as date, COUNT(*) as batch_count, SUM(total_amount) as total, SUM(farmer_count) as farmers')
             ->groupBy('date')
             ->orderBy('date')
             ->get()
-            ->map(function ($row) { // @phpstan-ignore argument.unresolvableType
+            ->map(function ($row) { // @phpstan-ignore argument.unresolvableType, method.unresolvableReturnType
                 return [
                     'date' => $row->date, // @phpstan-ignore property.notFound
                     'batch_count' => (int) $row->batch_count, // @phpstan-ignore property.notFound
@@ -392,13 +392,13 @@ class AdminController extends Controller
         $uniqueFarmers = Payout::distinct('launcher_id')->count('launcher_id');
 
         // Payout volume — daily distributed over last 90 days
-        $dailyVolume = PayoutBatch::where('status', 'confirmed') // @phpstan-ignore method.unresolvableReturnType
+        $dailyVolume = PayoutBatch::where('status', 'confirmed')
             ->where('created_at', '>=', now()->subDays(90))
             ->selectRaw('DATE(created_at) as date, SUM(total_amount) as total, COUNT(*) as batches, SUM(farmer_count) as farmers')
             ->groupBy('date')
             ->orderBy('date')
             ->get()
-            ->map(fn($row) => [ // @phpstan-ignore argument.unresolvableType
+            ->map(fn($row) => [ // @phpstan-ignore argument.unresolvableType, method.unresolvableReturnType
                 'date' => $row->date, // @phpstan-ignore property.notFound
                 'total_xch' => round((float) $row->total / 1e12, 6), // @phpstan-ignore property.notFound
                 'batches' => (int) $row->batches, // @phpstan-ignore property.notFound
@@ -415,13 +415,13 @@ class AdminController extends Controller
             ]);
 
         // Fee revenue trend — daily pool fees over 90 days
-        $dailyFees = PayoutBatch::where('status', 'confirmed') // @phpstan-ignore method.unresolvableReturnType
+        $dailyFees = PayoutBatch::where('status', 'confirmed')
             ->where('created_at', '>=', now()->subDays(90))
             ->selectRaw('DATE(created_at) as date, SUM(pool_fee_amount) as fees')
             ->groupBy('date')
             ->orderBy('date')
             ->get()
-            ->map(fn($row) => [ // @phpstan-ignore argument.unresolvableType
+            ->map(fn($row) => [ // @phpstan-ignore argument.unresolvableType, method.unresolvableReturnType
                 'date' => $row->date, // @phpstan-ignore property.notFound
                 'fee_xch' => round((float) $row->fees / 1e12, 6), // @phpstan-ignore property.notFound
             ]);

@@ -10,6 +10,7 @@ metadata:
   labels:
     app: vast
     tier: engine
+    app.kubernetes.io/version: "3.2.0"
 spec:
   replicas: 1
   strategy:
@@ -23,10 +24,11 @@ spec:
       labels:
         app: vast
         tier: engine
+        app.kubernetes.io/version: "3.2.0"
     spec:
       containers:
         - name: vast-engine
-          image: vast-engine:latest
+          image: vast-engine:v3.2.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: pool-api

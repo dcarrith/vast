@@ -163,3 +163,71 @@ async def test_partial_wrong_pool_contract_puzzle_hash(
     partial = _build_partial(plot_sk, farmer_sk, ph(0x99), aggregate_ok=True)
     result = await pool.process_partial(partial, farmer_record, uint64(1000))
     assert result["error_code"] == int(PoolErrorCode.INVALID_P2_SINGLETON_PUZZLE_HASH.value)
+
+
+def test_validate_pos_format_supports_pos1_and_pos2() -> None:
+    """CHIP-0048 PoS2 (version=1, size=0 or even 18..28, strength 2..32) and legacy PoS1 (version=0, size>=18) validation."""
+    from app_protocol.pool import resolve_pos_param_or_size, validate_pos_format
+
+    plot_pk = AugSchemeMPL.key_gen(ph(0xC4)).public_key()
+    pos_v1 = ProofOfSpace(
+        ph(0x02), None, TARGET_PH, plot_pk,
+        uint8(0), uint16(0), uint8(0), uint8(0), uint8(32), b"",
+    )
+    assert validate_pos_format(pos_v1) is None
+
+    pos_v2 = ProofOfSpace(
+        ph(0x02), None, TARGET_PH, plot_pk,
+        uint8(1), uint16(42), uint8(3), uint8(2), uint8(0), b"",
+    )
+    assert validate_pos_format(pos_v2) is None
+    assert resolve_pos_param_or_size(pos_v2) is not None
+
+    # PR #21430 (`chia plots create2`): even k-sizes 18..28 for testing
+    pos_v2_k18 = ProofOfSpace(
+        ph(0x02), None, TARGET_PH, plot_pk,
+        uint8(1), uint16(1), uint8(0), uint8(2), uint8(18), b"",
+    )
+    assert validate_pos_format(pos_v2_k18) is None
+
+    # Odd k-size (e.g. k=19) is rejected per PR #21430
+    pos_v2_odd_k = ProofOfSpace(
+        ph(0x02), None, TARGET_PH, plot_pk,
+        uint8(1), uint16(0), uint8(0), uint8(2), uint8(19), b"",
+    )
+    assert validate_pos_format(pos_v2_odd_k) is not None
+
+    pos_v2_bad_strength = ProofOfSpace(
+        ph(0x02), None, TARGET_PH, plot_pk,
+        uint8(1), uint16(0), uint8(0), uint8(1), uint8(0), b"",
+    )
+    assert validate_pos_format(pos_v2_bad_strength) is not None
+
+
+def test_verify_put_farmer_signature_back_compat_and_v2_extended() -> None:
+    """PR #21479: PUT /farmer verifies both 5-field PutFarmerPayloadBackCompat and 6-field PutFarmerPayload hashes."""
+    from chia.util.hash import std_hash
+    from app_protocol.pool import PutFarmerPayloadBackCompat, verify_put_farmer_signature
+
+    owner_sk = AugSchemeMPL.key_gen(ph(0xC5))
+    owner_pk = owner_sk.get_g1()
+    auth_pk = AugSchemeMPL.key_gen(ph(0xC6)).get_g1()
+
+    back_compat = PutFarmerPayloadBackCompat(
+        launcher_id=LAUNCHER_ID,
+        authentication_token=uint64(12345),
+        authentication_public_key=auth_pk,
+        payout_instructions=PAYOUT_PH.hex(),
+        suggested_difficulty=uint64(25),
+    )
+
+    # 1. Signature over 5-field PutFarmerPayloadBackCompat (post-#21479 Chia 3.0 & Chia 2.x)
+    sig_back_compat = AugSchemeMPL.sign(owner_sk, back_compat.get_hash())
+    assert verify_put_farmer_signature(owner_pk, back_compat, sig_back_compat) is True
+
+    # 2. Signature over 6-field PutFarmerPayload with authentication_token_v2="" (pre-#21479 Chia 3.0)
+    v2_extended_hash = std_hash(bytes(back_compat) + b"\x00\x00\x00\x00")
+    sig_v2_extended = AugSchemeMPL.sign(owner_sk, v2_extended_hash)
+    assert verify_put_farmer_signature(owner_pk, back_compat, sig_v2_extended) is True
+
+

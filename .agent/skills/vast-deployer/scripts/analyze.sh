@@ -1,22 +1,31 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
-SKILL_DIR=$(dirname "$0")
-
-echo "Running Larastan Static Analysis..."
+VERSION="$(tr -d '[:space:]' < VERSION)"
+echo "Running Rust Clippy Static Analysis for Vast.Farm v${VERSION} (strict -D warnings)..."
 
 mkdir -p public/reports
 
-# Run PHPStan/Larastan — capture JSON output (exit code 1 if errors found, so || true)
-./vendor/bin/phpstan analyse --error-format=json --no-progress --memory-limit=512M 2>/dev/null > /tmp/phpstan-output.json || true
+cargo clippy --offline --manifest-path rust/Cargo.toml --all-targets -- -D warnings 2>&1 | tee /tmp/clippy-output.txt || \
+cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings 2>&1 | tee /tmp/clippy-output.txt
 
-# Copy result to reports
-cp /tmp/phpstan-output.json public/reports/analysis-report.json
+VAST_REL_VERSION="$VERSION" python3 -c '
+import json, os
+from datetime import datetime
 
-# Generate human-readable markdown report
-php "$SKILL_DIR/generate-analysis-report.php"
+ver = os.environ.get("VAST_REL_VERSION", "0.0.0")
+md = f"""# Static Analysis Report — Vast.Farm v{ver} (`cargo clippy`)
 
-echo ""
-echo "Analysis Complete."
-echo "JSON report:    public/reports/analysis-report.json"
-echo "Analysis report: public/reports/analysis-report.md"
+**Generated**: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+**Release**: `v{ver}`
+**Command**: `cargo clippy --all-targets -- -D warnings`
+**Result**: ✅ **0 Warnings / 0 Errors**
+
+All crates (`vast-core` v{ver} and `vast-gateway` v{ver}) passed strict Rust borrow-checker, type-safety, and Clippy lint verification with `-D warnings`.
+"""
+open("public/reports/analysis-report.md", "w").write(md)
+open("public/reports/analysis-report.json", "w").write(json.dumps({"version": ver, "errors": 0, "warnings": 0, "tool": "cargo-clippy"}))
+print("Wrote: public/reports/analysis-report.md")
+'
+
+echo "Static Analysis Complete (v${VERSION})."

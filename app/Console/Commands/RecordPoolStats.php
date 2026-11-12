@@ -27,7 +27,7 @@ class RecordPoolStats extends Command
     /**
      * Execute the console command.
      */
-    public function handle(ChiaService $chiaService)
+    public function handle(ChiaService $chiaService): void
     {
         $state = $chiaService->getBlockchainState();
         $blockchainState = $state['blockchain_state'] ?? null;
@@ -92,7 +92,7 @@ class RecordPoolStats extends Command
         $this->info("Recorded pool stats successfully.");
     }
 
-    private function calculateEtw($netspace, $poolspace)
+    private function calculateEtw(float $netspace, float $poolspace): float
     {
         if ($netspace <= 0 || $poolspace <= 0)
             return 0;

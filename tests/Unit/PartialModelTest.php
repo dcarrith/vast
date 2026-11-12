@@ -72,4 +72,35 @@ class PartialModelTest extends TestCase
 
         $this->assertEquals(0, $partial->fresh()->points);
     }
+
+    public function test_partial_pos2_attributes_and_accessors(): void
+    {
+        $farmer = Farmer::factory()->create();
+
+        $pos1 = Partial::create([
+            'launcher_id' => $farmer->launcher_id,
+            'timestamp' => time(),
+            'difficulty' => 10,
+            'pos_version' => 0,
+            'plot_size' => 32,
+            'protocol_version' => 1,
+        ]);
+
+        $this->assertFalse($pos1->isPos2());
+        $this->assertEquals('PoS1', $pos1->plot_format);
+        $this->assertEquals('k32', $pos1->plot_spec);
+
+        $pos2 = Partial::factory()->pos2(strength: 4, plotIndex: 128, metaGroup: 3)->create([
+            'launcher_id' => $farmer->launcher_id,
+        ]);
+
+        $this->assertTrue($pos2->isPos2());
+        $this->assertEquals('PoS2', $pos2->plot_format);
+        $this->assertEquals('k28/s4', $pos2->plot_spec);
+        $this->assertEquals(28, $pos2->plot_size);
+        $this->assertEquals(4, $pos2->plot_strength);
+        $this->assertEquals(128, $pos2->plot_index);
+        $this->assertEquals(3, $pos2->meta_group);
+        $this->assertEquals(2, $pos2->protocol_version);
+    }
 }

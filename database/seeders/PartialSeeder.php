@@ -66,6 +66,15 @@ class PartialSeeder extends Seeder
                     // Points: only awarded for 'ok' status, and equal to difficulty (matches postPartial logic)
                     $points = $status === 'ok' ? (int) $difficulty : 0;
 
+                    // Mix Chia 3.0 PoS2 (CHIP-0048) and legacy PoS1 plots
+                    $isPos2 = ($harvesterIdx % 3) !== 0; // ~67% PoS2 adoption
+                    $posVersion = $isPos2 ? 1 : 0;
+                    $plotSize = $isPos2 ? 28 : 32;
+                    $plotStrength = $isPos2 ? [2, 2, 3, 4, 6][array_rand([2, 2, 3, 4, 6])] : null;
+                    $plotIndex = $isPos2 ? rand(0, 4095) : null;
+                    $metaGroup = $isPos2 ? ($harvesterIdx % 256) : null;
+                    $protocolVersion = $isPos2 ? 2 : 1;
+
                     Partial::create([
                         'launcher_id' => $farmer->launcher_id,
                         'timestamp' => now()->subHours(24 - $i)->timestamp + rand(0, 3600),
@@ -76,6 +85,12 @@ class PartialSeeder extends Seeder
                         'plot_public_key' => $plotKeys[$harvesterIdx],
                         'signage_point' => '0x' . bin2hex(random_bytes(32)),
                         'time_taken' => $timeTaken,
+                        'pos_version' => $posVersion,
+                        'plot_size' => $plotSize,
+                        'plot_strength' => $plotStrength,
+                        'plot_index' => $plotIndex,
+                        'meta_group' => $metaGroup,
+                        'protocol_version' => $protocolVersion,
                     ]);
                 }
             }

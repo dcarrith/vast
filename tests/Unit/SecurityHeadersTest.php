@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 class SecurityHeadersTest extends TestCase
 {
-    private function sendThroughMiddleware(Request $request = null): Response
+    private function sendThroughMiddleware(?Request $request = null): Response
     {
         $middleware = new SecurityHeaders();
         $request = $request ?? Request::create('/test', 'GET');

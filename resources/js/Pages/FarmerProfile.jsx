@@ -374,7 +374,15 @@ function OverviewTab({ farmer, stats, harvesters }) {
                 <StatCard icon={TrendingUp} label="EST_SIZE" value={`${stats.est_size_tib} TiB`} sub="estimated farm size" glowClass={glowSize} />
                 <StatCard icon={Activity} label="POINTS" value={Number(farmer.points).toLocaleString()} sub="current period" glowClass={glowPoints} />
                 <StatCard icon={Zap} label="DIFFICULTY" value={Number(farmer.difficulty).toLocaleString()} sub="target difficulty" glowClass={glowDiff} />
-                <StatCard icon={Zap} label="PARTIALS_24H" value={stats.partials_24h.toLocaleString()} sub={`of ${stats.total_partials.toLocaleString()} total`} glowClass={glowPartials} />
+                <StatCard
+                    icon={Zap}
+                    label="PARTIALS_24H"
+                    value={stats.partials_24h.toLocaleString()}
+                    sub={stats.pos2_share_pct != null && stats.partials_24h > 0
+                        ? `${stats.pos2_share_pct}% PoS2 • of ${stats.total_partials.toLocaleString()} total`
+                        : `of ${stats.total_partials.toLocaleString()} total`}
+                    glowClass={glowPartials}
+                />
                 <StatCard icon={Box} label="BLOCKS_WON" value={stats.total_blocks} sub={`ETW: ${stats.etw_days} days`} glowClass={glowBlocks} />
                 <StatCard icon={Trophy} label="AVG_EFFORT" value={`${stats.avg_effort}%`} sub={stats.avg_effort <= 100 ? 'lucky 🍀' : 'above average'} glowClass={glowEffortA} />
                 <StatCard icon={Clock} label="CURRENT_EFFORT" value={`${stats.current_effort}%`} sub="since last block" glowClass={glowEffortC} />
@@ -450,6 +458,7 @@ function PartialsTab({ partials24h, partialsChart }) {
                             <tr>
                                 <th className={`p-2 border-b ${currentTheme.tableBorder}`}>TIME</th>
                                 <th className={`p-2 border-b ${currentTheme.tableBorder} text-center`}>STATUS</th>
+                                <th className={`p-2 border-b ${currentTheme.tableBorder} text-center`}>POS_FORMAT</th>
                                 <th className={`p-2 border-b ${currentTheme.tableBorder} text-right`}>POINTS</th>
                                 <th className={`p-2 border-b ${currentTheme.tableBorder} text-right`}>DIFFICULTY</th>
                                 <th className={`p-2 border-b ${currentTheme.tableBorder}`}>PLOT_KEY</th>
@@ -461,6 +470,12 @@ function PartialsTab({ partials24h, partialsChart }) {
                         <tbody className={`text-xs font-mono ${currentTheme.text}`}>
                             {paginatedPartials.length > 0 ? paginatedPartials.map((p) => {
                                 const st = statusConfig[p.status] || statusConfig.ok;
+                                const isPos2 = (p.pos_version ?? 0) >= 1 || p.plot_format === 'PoS2';
+                                const plotSize = p.plot_size || (isPos2 ? 28 : 32);
+                                const plotStrength = p.plot_strength || 2;
+                                const posTooltip = isPos2
+                                    ? `CHIP-0048 PoS2 • k=${plotSize} • strength=${plotStrength} • group=${p.meta_group ?? 0} • index=${p.plot_index ?? 0} • pool=v${p.protocol_version || 2}`
+                                    : `Legacy PoS1 • k=${plotSize} • pool=v${p.protocol_version || 1}`;
                                 return (
                                     <tr key={p.id} className={`border-b ${currentTheme.tableRowBorder} ${currentTheme.tableRowHover} transition-colors`}>
                                         <td className={`p-2 ${currentTheme.textBright} whitespace-nowrap`} title={p.datetime}>{p.time_ago}</td>
@@ -470,6 +485,23 @@ function PartialsTab({ partials24h, partialsChart }) {
                                                 <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ backgroundColor: st.color }} />
                                                 {st.label}
                                             </span>
+                                        </td>
+                                        <td className="p-2 text-center whitespace-nowrap" title={posTooltip}>
+                                            {isPos2 ? (
+                                                <span
+                                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold"
+                                                    style={{ backgroundColor: 'rgba(6,182,212,0.14)', color: '#22d3ee', border: '1px solid rgba(34,211,238,0.35)' }}
+                                                >
+                                                    PoS2 k{plotSize}/s{plotStrength}
+                                                </span>
+                                            ) : (
+                                                <span
+                                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono ${currentTheme.textMuted}`}
+                                                    style={{ border: `1px solid ${currentTheme.colors.border}` }}
+                                                >
+                                                    PoS1 k{plotSize}
+                                                </span>
+                                            )}
                                         </td>
                                         <td className={`p-2 text-right font-bold ${currentTheme.textBright}`}>{Number(p.points).toLocaleString()}</td>
                                         <td className={`p-2 text-right font-bold ${currentTheme.text300}`}>{p.difficulty}</td>
@@ -486,7 +518,7 @@ function PartialsTab({ partials24h, partialsChart }) {
                                     </tr>
                                 );
                             }) : (
-                                <tr><td colSpan="8" className={`p-6 text-center ${currentTheme.textMuted} italic`}>NO_PARTIALS_IN_24H // AWAITING_DATA</td></tr>
+                                <tr><td colSpan="9" className={`p-6 text-center ${currentTheme.textMuted} italic`}>NO_PARTIALS_IN_24H // AWAITING_DATA</td></tr>
                             )}
                         </tbody>
                     </table>
@@ -638,6 +670,16 @@ function HarvestersTab({ harvesters, harvesterChart, stats }) {
                                             )}
                                         </div>
                                         <span className={`text-xs font-mono font-bold ${currentTheme.textBright}`}>NODE_{String(i).padStart(2, '0')}</span>
+                                        {h.plot_format && (
+                                            <span
+                                                className="text-[9px] font-mono px-1.5 py-0.5 rounded"
+                                                style={h.plot_format === 'PoS2' || h.plot_format === 'HYBRID'
+                                                    ? { backgroundColor: 'rgba(6,182,212,0.14)', color: '#22d3ee', border: '1px solid rgba(34,211,238,0.35)' }
+                                                    : { border: `1px solid ${currentTheme.colors.border}`, color: currentTheme.colors.primaryDim }}
+                                            >
+                                                {h.plot_format === 'PoS2' ? `PoS2 k28${h.avg_strength ? `/s${h.avg_strength}` : ''}` : h.plot_format === 'HYBRID' ? `HYBRID (${h.pos2_ratio ?? 0}% PoS2)` : 'PoS1 k32'}
+                                            </span>
+                                        )}
                                     </div>
                                     <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded" style={{ backgroundColor: health.color + '20', color: health.color, border: `1px solid ${health.color}40` }}>
                                         {health.label}
@@ -1177,7 +1219,15 @@ export default function FarmerProfile({ farmer, partials24h, partialsChart, harv
                             <div className={`w-16 h-16 rounded-full overflow-hidden border-2 ${currentTheme.border800}`}><PixelAvatar farmerId={farmer.launcher_id} size={64} /></div>
                         )}
                         <div>
-                            <h1 className={`${currentTheme.text} font-bold text-xl tracking-widest font-mono`}>&gt;&gt; {farmer.name}</h1>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <h1 className={`${currentTheme.text} font-bold text-xl tracking-widest font-mono`}>&gt;&gt; {farmer.name}</h1>
+                                <span
+                                    className="text-[10px] font-mono font-bold px-2 py-0.5 rounded"
+                                    style={{ backgroundColor: 'rgba(6,182,212,0.14)', color: '#22d3ee', border: '1px solid rgba(34,211,238,0.35)' }}
+                                >
+                                    POOL_V{farmer.protocol_version || stats?.protocol_version || 1} // POS2_READY
+                                </span>
+                            </div>
                             <p className={`${currentTheme.textMuted} text-[10px] font-mono tracking-wider mt-1`}>
                                 <span className="md:hidden">{farmer.launcher_id.substring(0, 20)}...</span>
                                 <span className="hidden md:inline lg:hidden">{farmer.launcher_id.substring(0, 40)}...</span>

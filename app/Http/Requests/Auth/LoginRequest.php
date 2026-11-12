@@ -22,7 +22,7 @@ class LoginRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\Rule|array|string>
+     * @return array<string, \Illuminate\Contracts\Validation\Rule|array<int, string>|string>
      */
     public function rules(): array
     {
@@ -50,7 +50,9 @@ class LoginRequest extends FormRequest
         }
 
         // Verify that the authenticated user actually has admin rights.
-        if (!Auth::user()->is_admin) {
+        /** @var \App\Models\Farmer|\App\Models\User|null $user */
+        $user = Auth::user();
+        if (!$user || !($user->is_admin ?? false)) {
             Auth::logout();
 
             RateLimiter::hit($this->throttleKey());

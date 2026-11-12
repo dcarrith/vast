@@ -6,8 +6,15 @@ metadata:
   labels:
     app: vast
     tier: web
+    runtime: rust-axum-v3
+    app.kubernetes.io/version: "3.2.0"
 spec:
   replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app: vast
@@ -17,47 +24,62 @@ spec:
       labels:
         app: vast
         tier: web
+        runtime: rust-axum-v3
+        app.kubernetes.io/version: "3.2.0"
     spec:
+      initContainers:
+        - name: fix-pvc-ownership
+          image: vast-pool:v3.2.0
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 0
+          command:
+            - /bin/sh
+            - -c
+            - mkdir -p /var/lib/vast/reports && chown -R 1001:1001 /var/lib/vast
+          volumeMounts:
+            - name: vast-storage
+              mountPath: /var/lib/vast
       containers:
-        - name: vast-app
-          image: vast-pool:latest
+        - name: vast-gateway
+          image: vast-pool:v3.2.0
           imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 80
+            - name: http
+              containerPort: 8080
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            runAsGroup: 1001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           env:
-            - name: APP_NAME
-              value: "VAST.FARM"
-            - name: APP_KEY
+            - name: VAST_BIND_ADDR
+              value: "0.0.0.0:8080"
+            - name: VAST_SQLITE_PATH
+              value: "/var/lib/vast/vast.sqlite"
+            - name: VAST_AUTH_SECRET
               valueFrom:
                 secretKeyRef:
                   name: vast-secrets
-                  key: app-key
-            - name: DB_CONNECTION
-              value: "mysql"
-            - name: DB_HOST
-              value: "mariadb"
-            - name: DB_PORT
-              value: "3306"
-            - name: DB_DATABASE
-              value: "vast_pool"
-            - name: DB_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: vast-secrets
-                  key: db-username
-            - name: DB_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: vast-secrets
-                  key: db-password
-            - name: REVERB_APP_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: vast-secrets
-                  key: reverb-app-secret
+                  key: vast-auth-secret
           envFrom:
             - configMapRef:
                 name: vast-chia-config
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 15
           volumeMounts:
             - name: chia-ca
               mountPath: /etc/chia/ssl/ca
@@ -66,26 +88,14 @@ spec:
               mountPath: /etc/chia/ssl/certificates
               readOnly: true
             - name: vast-storage
-              mountPath: /var/www/html/storage/app/public
+              mountPath: /var/lib/vast
           resources:
             requests:
-              memory: "128Mi"
-              cpu: "100m"
+              memory: "24Mi"
+              cpu: "25m"
             limits:
-              memory: "512Mi"
+              memory: "256Mi"
               cpu: "500m"
-          readinessProbe:
-            httpGet:
-              path: /
-              port: 80
-            initialDelaySeconds: 5
-            periodSeconds: 10
-          livenessProbe:
-            httpGet:
-              path: /
-              port: 80
-            initialDelaySeconds: 15
-            periodSeconds: 20
       volumes:
         - name: chia-ca
           secret:

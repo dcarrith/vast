@@ -53,7 +53,9 @@ from chia.types.blockchain_format.coin import Coin
 from chia.types.blockchain_format.proof_of_space import verify_and_get_quality_string
 from chia.util.bech32m import decode_puzzle_hash
 from chia.util.byte_types import hexstr_to_bytes
+from chia.util.hash import std_hash
 from chia.util.lru_cache import LRUCache
+from chia.util.streamable import Streamable, streamable
 from chia.wallet.wallet_request_types import (
     Addition,
     GetTransaction,
@@ -63,7 +65,7 @@ from chia.wallet.wallet_request_types import (
 )
 from chia_rs import AugSchemeMPL, CoinRecord, CoinSpend, G1Element, G2Element
 from chia_rs.sized_bytes import bytes32
-from chia_rs.sized_ints import uint16, uint32, uint64
+from chia_rs.sized_ints import uint8, uint16, uint32, uint64
 
 from .constants import build_constants, iters_limit
 from .difficulty_adjustment import get_new_difficulty
@@ -85,6 +87,117 @@ _PARTIAL_CONFIRMATION_DELAY = 1800  # seconds; reorg-safety delay before crediti
 _COLLECT_INTERVAL = 120  # seconds between pool-reward scans
 _PAYMENT_INTERVAL = 120  # seconds between payout-creation passes
 _DEFAULT_CLAIM_FEE = 0  # mojo fee to attach when claiming a block reward
+
+# Chia 3.0 Proof of Space 2.0 (CHIP-0048) & chia plots create2 (PR #21430) constants:
+# PoS2 plots are standardized at k=28 (~1 GiB) with wire `size == 0` and `strength` in 2..32.
+# `chia plots create2` also supports even k-sizes 18..28 for testing.
+POS2_K_SIZE = uint8(28)
+POS2_MIN_K_SIZE = uint8(18)
+POS2_MIN_STRENGTH = uint8(2)
+POS2_MAX_STRENGTH = uint8(32)
+
+
+@streamable
+@dataclasses.dataclass(frozen=True)
+class PutFarmerPayloadBackCompat(Streamable):
+    """5-field V1 PUT /farmer payload layout from chia-blockchain PR #21479.
+
+    Chia 3.0 added ``authentication_token_v2: str = ""`` to ``PutFarmerPayload``.
+    When talking to a V1 pool (``pool_config.version == 1``), post-#21479 Chia 3.0
+    farmers sign ``PutFarmerPayloadBackCompat.get_hash()`` (without
+    ``authentication_token_v2``) while sending the 6-field ``PutFarmerPayload``
+    over the wire. Pre-#21479 Chia 3.0 farmers signed the 6-field payload hash.
+    """
+
+    launcher_id: bytes32
+    authentication_token: uint64
+    authentication_public_key: Optional[G1Element]
+    payout_instructions: Optional[str]
+    suggested_difficulty: Optional[uint64]
+
+
+def verify_put_farmer_signature(
+    owner_pubkey: G1Element,
+    payload: Any,
+    signature: Optional[G2Element],
+) -> bool:
+    """Verify a V1 ``PUT /farmer`` owner signature across Chia 2.x and Chia 3.0 (PR #21479).
+
+    Accepts signatures computed over either:
+    1. ``PutFarmerPayloadBackCompat`` (5 fields, no ``authentication_token_v2``) — used by
+       Chia 2.x and Chia 3.0 farmers with PR #21479.
+    2. 6-field ``PutFarmerPayload`` (with ``authentication_token_v2: str`` appended) — used
+       by Chia 3.0 builds prior to PR #21479 or when ``payload`` is a Chia 3.0 struct.
+    """
+    if signature is None:
+        return False
+
+    back_compat = PutFarmerPayloadBackCompat(
+        launcher_id=payload.launcher_id,
+        authentication_token=payload.authentication_token,
+        authentication_public_key=payload.authentication_public_key,
+        payout_instructions=payload.payout_instructions,
+        suggested_difficulty=payload.suggested_difficulty,
+    )
+    back_compat_bytes = bytes(back_compat)
+    back_compat_hash = std_hash(back_compat_bytes)
+
+    auth_token_v2 = getattr(payload, "authentication_token_v2", "") or ""
+    auth_token_bytes = auth_token_v2.encode("utf-8")
+    v2_extended_hash = std_hash(
+        back_compat_bytes + len(auth_token_bytes).to_bytes(4, "big") + auth_token_bytes
+    )
+
+    candidate_hashes = [payload.get_hash()]
+    for h in (back_compat_hash, v2_extended_hash):
+        if h not in candidate_hashes:
+            candidate_hashes.append(h)
+
+    return any(AugSchemeMPL.verify(owner_pubkey, h, signature) for h in candidate_hashes)
+
+
+def validate_pos_format(pos: Any) -> Optional[str]:
+    """Validate ProofOfSpace format fields for both PoS1 (version=0) and Chia 3.0 PoS2 (version=1, CHIP-0048).
+
+    Supports both canonical wire PoS2 proofs (``size == 0``, ``k=28``) and ``chia plots create2``
+    test plots (even ``size`` in ``18..28``, ``strength`` in ``2..32`` per PR #21430).
+    Returns ``None`` if valid, or a human-readable error string if invalid.
+    """
+    version = int(getattr(pos, "version", 0))
+    if version not in (0, 1):
+        return f"Unsupported proof of space version: {version}"
+    if version == 1:
+        size = int(getattr(pos, "size", 0))
+        strength = int(getattr(pos, "strength", 0))
+        if size != 0 and (size < int(POS2_MIN_K_SIZE) or size > int(POS2_K_SIZE) or size % 2 != 0):
+            return (
+                f"Invalid PoS2 plot size {size}; CHIP-0048 requires size=0 on wire "
+                f"(or even k-size {int(POS2_MIN_K_SIZE)}..{int(POS2_K_SIZE)} for chia plots create2)"
+            )
+        if strength < int(POS2_MIN_STRENGTH) or strength > int(POS2_MAX_STRENGTH):
+            return (
+                f"Invalid PoS2 plot strength {strength}; strength must be between "
+                f"{int(POS2_MIN_STRENGTH)} and {int(POS2_MAX_STRENGTH)} (inclusive)"
+            )
+    else:
+        size = int(getattr(pos, "size", 0))
+        if size < 18:
+            return f"Invalid PoS1 plot size {size}"
+    return None
+
+
+def resolve_pos_param_or_size(pos: Any) -> Any:
+    """Resolve the PlotParam or k-size argument for ``calculate_iterations_quality``.
+
+    In Chia 3.0 (``chia_rs >= 0.40``), ``ProofOfSpace.param()`` returns a ``PlotParam``
+    encoding either v1 ``size`` or v2 ``(plot_index, meta_group, strength)``.
+    In older ``chia_rs`` builds without ``param()``, PoS2 proofs use ``POS2_K_SIZE`` (k=28).
+    """
+    if hasattr(pos, "param") and callable(pos.param):
+        return pos.param()
+    if int(getattr(pos, "version", 0)) == 1:
+        return POS2_K_SIZE
+    return pos.size
 
 
 class PoolProtocol:
@@ -742,7 +855,7 @@ class PoolProtocol:
                 PoolErrorCode.INVALID_SINGLETON, f"Singleton {request.payload.launcher_id} is not assigned to this pool"
             )
 
-        if not AugSchemeMPL.verify(last_state.owner_pubkey, request.payload.get_hash(), request.signature):
+        if not verify_put_farmer_signature(last_state.owner_pubkey, request.payload, request.signature):
             return error_dict(PoolErrorCode.INVALID_SIGNATURE, f"Invalid signature {request.signature}")
 
         updated_record: FarmerRecord = dataclasses.replace(farmer_record)
@@ -916,11 +1029,16 @@ class PoolProtocol:
             challenge_hash = end_of_sub_slot.challenge_chain.get_hash()
 
         # 5. Verify the proof of space for the *next* block and check it is good enough.
+        pos = partial.payload.proof_of_space
+        pos_format_error = validate_pos_format(pos)
+        if pos_format_error is not None:
+            return error_dict(PoolErrorCode.INVALID_PROOF, pos_format_error)
+
         peak = self.blockchain_state["peak"]
         peak_height = uint32(peak.height)
         prev_tb_height = uint32(peak.prev_transaction_block_height)
         quality_string = verify_and_get_quality_string(
-            partial.payload.proof_of_space,
+            pos,
             self.constants,
             challenge_hash,
             partial.payload.sp_hash,
@@ -931,13 +1049,25 @@ class PoolProtocol:
             return error_dict(PoolErrorCode.INVALID_PROOF, f"Invalid proof of space {partial.payload.sp_hash}")
 
         current_difficulty = farmer_record.difficulty
-        required_iters: uint64 = calculate_iterations_quality(
-            self.constants,
-            quality_string,
-            partial.payload.proof_of_space.size,
-            current_difficulty,
-            partial.payload.sp_hash,
-        )
+        pos_param_or_size = resolve_pos_param_or_size(pos)
+        try:
+            required_iters: uint64 = calculate_iterations_quality(
+                self.constants,
+                quality_string,
+                pos_param_or_size,
+                current_difficulty,
+                partial.payload.sp_hash,
+            )
+        except TypeError:
+            # Fallback if chia_rs calculate_iterations_quality expects raw uint8 k-size instead of PlotParam
+            fallback_size = POS2_K_SIZE if int(getattr(pos, "version", 0)) == 1 else pos.size
+            required_iters = calculate_iterations_quality(
+                self.constants,
+                quality_string,
+                fallback_size,
+                current_difficulty,
+                partial.payload.sp_hash,
+            )
         if required_iters >= self.iters_limit:
             return error_dict(
                 PoolErrorCode.PROOF_NOT_GOOD_ENOUGH,

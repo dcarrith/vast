@@ -1,0 +1,15 @@
+[package]
+name = "vast-core"
+version = "3.2.0"
+edition = "2021"
+description = "Vast.Farm Chia 3.0 PoS 2.0, CLVM Secure-The-Bag, Bech32m, and DataLayer Merkle Core (Native + WASM)"
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+hex = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
