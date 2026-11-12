@@ -1,7 +1,8 @@
-# Security Scan Report
+# Security Scan Report — Vast.Farm v3.2.0
 
-**Generated**: 2026-11-11 22:14:06
-**Image**: vast-pool:latest
+**Generated**: 2026-11-11 23:26:38
+**Release**: v3.2.0
+**Image**: vast-pool:v3.2.0
 **OS**: alpine 3.21.10
 
 ## Summary
@@ -19,6 +20,6 @@
 
 | Target | Type | Vulnerabilities |
 |--------|------|----------------|
-| vast-pool:latest (alpine 3.21.10) | alpine | 0 |
+| vast-pool:v3.2.0 (alpine 3.21.10) | alpine | 0 |
 
 ## ✅ No Vulnerabilities Found
