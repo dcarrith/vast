@@ -3,38 +3,38 @@
   "Trivy": {
     "Version": "0.69.3"
   },
-  "ReportID": "01a1ce01-fba6-79df-96ed-7ab4041f9826",
-  "CreatedAt": "2026-11-11T23:26:38.886648-05:00",
-  "ArtifactID": "sha256:60645b91e6ee58071991ea5a2209434eab253ec49517db0ee5bf0f0a22da3890",
-  "ArtifactName": "vast-pool:v3.2.0",
+  "ReportID": "01a1dd33-8b50-7f13-8039-aded5b67f9fe",
+  "CreatedAt": "2026-11-14T22:15:05.168989-05:00",
+  "ArtifactID": "sha256:168ec012b46a91b02dad4b2ebf6d68305a7e10b8fcd59b5013feb176c0c1f616",
+  "ArtifactName": "vast-pool:v3.3.0",
   "ArtifactType": "container_image",
   "Metadata": {
-    "Size": 33095168,
+    "Size": 33270784,
     "OS": {
       "Family": "alpine",
       "Name": "3.21.10"
     },
-    "ImageID": "sha256:f10a68a5ec18f8612cf3a0204645432503e2c212bf98b3ed3a83c5d9fd38b585",
+    "ImageID": "sha256:6aad9b313a5724dac8c98438fb255a1ef5359be3ac6f22d69e488a407edd545e",
     "DiffIDs": [
       "sha256:c414b70900bff0fc663162f3cff355e6efe10fd87a218fbb99cec3bc8fb1ffa2",
-      "sha256:7f26059455c2a391709dcbea909b6a05ab2d868a3336cf98f71e2ba974826573",
-      "sha256:a6e27f19de8d67ca60daea5db96ee52b88237c9d0d9237e2a901a8f58d70e4d5",
-      "sha256:be1577837c41855740dabf0b1c4bad4cee6ab8d9905c5cc039197a42d3ed58f5",
-      "sha256:df460d9a49c3fb6374f530ff271e4a6fee566ba9cdcb09929d6f73fdab308833",
-      "sha256:4acd32c988c6698f745af5c636bf287fc01efaac8207de48995f9f3e9136590b",
+      "sha256:bcd39ba1216c3465b9f3c9a27ecbd87445cee8011977e2fa613246e75991260f",
+      "sha256:9142c363caf3611f071ff62aa2007d6caf2c7fa8aff7cbf84ea10878f404ca95",
+      "sha256:afe0e5a814905ac2a23f015d22f3a575d78b39315f599126cc81ebbae165568f",
+      "sha256:bf31ce04d30c97b138f643d5cfc18e739b20160342ad0abe0d916054fe00ee2a",
+      "sha256:7fcee09aea840e37eef90cc2e042f1852bd5b6a1d1828b49bbb2277db47c8125",
       "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"
     ],
     "RepoTags": [
       "vast-pool:latest",
-      "vast-pool:v3.2.0"
+      "vast-pool:v3.3.0"
     ],
     "RepoDigests": [
-      "vast-pool@sha256:f10a68a5ec18f8612cf3a0204645432503e2c212bf98b3ed3a83c5d9fd38b585"
+      "vast-pool@sha256:6aad9b313a5724dac8c98438fb255a1ef5359be3ac6f22d69e488a407edd545e"
     ],
-    "Reference": "vast-pool:v3.2.0",
+    "Reference": "vast-pool:v3.3.0",
     "ImageConfig": {
       "architecture": "arm64",
-      "created": "2026-11-12T04:23:16.313512002Z",
+      "created": "2026-11-15T03:13:47.259267132Z",
       "history": [
         {
           "created": "2026-11-05T18:00:48Z",
@@ -48,79 +48,79 @@
           "empty_layer": true
         },
         {
-          "created": "2026-11-12T04:22:02Z",
-          "created_by": "ARG VAST_VERSION=3.2.0",
+          "created": "2026-11-15T03:12:23Z",
+          "created_by": "ARG VAST_VERSION=3.3.0",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-11-12T04:22:02Z",
-          "created_by": "ARG VAST_GIT_SHA=1dbbb09",
+          "created": "2026-11-15T03:12:23Z",
+          "created_by": "ARG VAST_GIT_SHA=93a313d",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-11-12T04:22:02Z",
-          "created_by": "ARG VAST_BUILD_DATE=2026-11-12T04:21:59Z",
+          "created": "2026-11-15T03:12:23Z",
+          "created_by": "ARG VAST_BUILD_DATE=2026-11-15T03:12:02Z",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-11-12T04:22:02Z",
-          "created_by": "LABEL org.opencontainers.image.title=vast-pool org.opencontainers.image.description=Vast.Farm Chia 3.0 PoS 2.0 + DataLayer + DIG Decentralized Pool Gateway org.opencontainers.image.version=3.2.0 org.opencontainers.image.revision=1dbbb09 org.opencontainers.image.created=2026-11-12T04:21:59Z org.opencontainers.image.source=https://vast.farm",
+          "created": "2026-11-15T03:12:23Z",
+          "created_by": "LABEL org.opencontainers.image.title=vast-pool org.opencontainers.image.description=Vast.Farm Chia 3.0 PoS 2.0 + DataLayer + DIG Decentralized Pool Gateway org.opencontainers.image.version=3.3.0 org.opencontainers.image.revision=93a313d org.opencontainers.image.created=2026-11-15T03:12:02Z org.opencontainers.image.source=https://vast.farm",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-11-12T04:22:02Z",
-          "created_by": "RUN |3 VAST_VERSION=3.2.0 VAST_GIT_SHA=1dbbb09 VAST_BUILD_DATE=2026-11-12T04:21:59Z /bin/sh -c apk update \u0026\u0026 apk upgrade --no-cache \u0026\u0026     apk add --no-cache ca-certificates tzdata \u0026\u0026     addgroup -g 1001 -S vast \u0026\u0026     adduser -u 1001 -S -G vast -h /var/lib/vast vast \u0026\u0026     mkdir -p /var/lib/vast/reports /srv/vast/dist /srv/vast/dApp /srv/vast/reports \u0026\u0026     chown -R 1001:1001 /var/lib/vast /srv/vast # buildkit",
+          "created": "2026-11-15T03:12:23Z",
+          "created_by": "RUN |3 VAST_VERSION=3.3.0 VAST_GIT_SHA=93a313d VAST_BUILD_DATE=2026-11-15T03:12:02Z /bin/sh -c apk update \u0026\u0026 apk upgrade --no-cache \u0026\u0026     apk add --no-cache ca-certificates tzdata \u0026\u0026     addgroup -g 1001 -S vast \u0026\u0026     adduser -u 1001 -S -G vast -h /var/lib/vast vast \u0026\u0026     mkdir -p /var/lib/vast/reports /srv/vast/dist /srv/vast/dApp /srv/vast/reports \u0026\u0026     chown -R 1001:1001 /var/lib/vast /srv/vast # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-11-12T04:23:12Z",
+          "created": "2026-11-15T03:13:43Z",
           "created_by": "COPY --chown=1001:1001 /build/rust/target/release/vast-gateway /usr/local/bin/vast-gateway # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-11-12T04:23:16Z",
+          "created": "2026-11-15T03:13:47Z",
           "created_by": "COPY --chown=1001:1001 /app/dist /srv/vast/dist # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-11-12T04:23:16Z",
+          "created": "2026-11-15T03:13:47Z",
           "created_by": "COPY --chown=1001:1001 /app/dApp /srv/vast/dApp # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-11-12T04:23:16Z",
+          "created": "2026-11-15T03:13:47Z",
           "created_by": "COPY --chown=1001:1001 /app/public/reports /srv/vast/reports # buildkit",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-11-12T04:23:16Z",
-          "created_by": "ENV VAST_APP_VERSION=3.2.0 VAST_BIND_ADDR=0.0.0.0:8080 VAST_SQLITE_PATH=/var/lib/vast/vast.sqlite VAST_DIST_DIR=/srv/vast/dist VAST_DAPP_DIR=/srv/vast/dApp VAST_REPORTS_DIR=/var/lib/vast/reports VAST_FALLBACK_REPORTS_DIR=/srv/vast/reports",
+          "created": "2026-11-15T03:13:47Z",
+          "created_by": "ENV VAST_APP_VERSION=3.3.0 VAST_BIND_ADDR=0.0.0.0:8080 VAST_SQLITE_PATH=/var/lib/vast/vast.sqlite VAST_DIST_DIR=/srv/vast/dist VAST_DAPP_DIR=/srv/vast/dApp VAST_REPORTS_DIR=/var/lib/vast/reports VAST_FALLBACK_REPORTS_DIR=/srv/vast/reports",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-11-12T04:23:16Z",
+          "created": "2026-11-15T03:13:47Z",
           "created_by": "USER 1001:1001",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-11-12T04:23:16Z",
+          "created": "2026-11-15T03:13:47Z",
           "created_by": "WORKDIR /var/lib/vast",
           "comment": "buildkit.dockerfile.v0"
         },
         {
-          "created": "2026-11-12T04:23:16Z",
+          "created": "2026-11-15T03:13:47Z",
           "created_by": "EXPOSE [8080/tcp]",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
         },
         {
-          "created": "2026-11-12T04:23:16Z",
+          "created": "2026-11-15T03:13:47Z",
           "created_by": "ENTRYPOINT [\"/usr/local/bin/vast-gateway\"]",
           "comment": "buildkit.dockerfile.v0",
           "empty_layer": true
@@ -131,11 +131,11 @@
         "type": "layers",
         "diff_ids": [
           "sha256:c414b70900bff0fc663162f3cff355e6efe10fd87a218fbb99cec3bc8fb1ffa2",
-          "sha256:7f26059455c2a391709dcbea909b6a05ab2d868a3336cf98f71e2ba974826573",
-          "sha256:a6e27f19de8d67ca60daea5db96ee52b88237c9d0d9237e2a901a8f58d70e4d5",
-          "sha256:be1577837c41855740dabf0b1c4bad4cee6ab8d9905c5cc039197a42d3ed58f5",
-          "sha256:df460d9a49c3fb6374f530ff271e4a6fee566ba9cdcb09929d6f73fdab308833",
-          "sha256:4acd32c988c6698f745af5c636bf287fc01efaac8207de48995f9f3e9136590b",
+          "sha256:bcd39ba1216c3465b9f3c9a27ecbd87445cee8011977e2fa613246e75991260f",
+          "sha256:9142c363caf3611f071ff62aa2007d6caf2c7fa8aff7cbf84ea10878f404ca95",
+          "sha256:afe0e5a814905ac2a23f015d22f3a575d78b39315f599126cc81ebbae165568f",
+          "sha256:bf31ce04d30c97b138f643d5cfc18e739b20160342ad0abe0d916054fe00ee2a",
+          "sha256:7fcee09aea840e37eef90cc2e042f1852bd5b6a1d1828b49bbb2277db47c8125",
           "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"
         ]
       },
@@ -145,7 +145,7 @@
         ],
         "Env": [
           "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-          "VAST_APP_VERSION=3.2.0",
+          "VAST_APP_VERSION=3.3.0",
           "VAST_BIND_ADDR=0.0.0.0:8080",
           "VAST_SQLITE_PATH=/var/lib/vast/vast.sqlite",
           "VAST_DIST_DIR=/srv/vast/dist",
@@ -154,12 +154,12 @@
           "VAST_FALLBACK_REPORTS_DIR=/srv/vast/reports"
         ],
         "Labels": {
-          "org.opencontainers.image.created": "2026-11-12T04:21:59Z",
+          "org.opencontainers.image.created": "2026-11-15T03:12:02Z",
           "org.opencontainers.image.description": "Vast.Farm Chia 3.0 PoS 2.0 + DataLayer + DIG Decentralized Pool Gateway",
-          "org.opencontainers.image.revision": "1dbbb09",
+          "org.opencontainers.image.revision": "93a313d",
           "org.opencontainers.image.source": "https://vast.farm",
           "org.opencontainers.image.title": "vast-pool",
-          "org.opencontainers.image.version": "3.2.0"
+          "org.opencontainers.image.version": "3.3.0"
         },
         "User": "1001:1001",
         "WorkingDir": "/var/lib/vast",
@@ -176,28 +176,28 @@
       },
       {
         "Size": 4270592,
-        "Digest": "sha256:897b8275457a9c2b4750dd5d06cd9845b2e5d78c6e8606b340129f7ff87aa7cd",
-        "DiffID": "sha256:7f26059455c2a391709dcbea909b6a05ab2d868a3336cf98f71e2ba974826573"
+        "Digest": "sha256:c76b1285bc60313b360fe1ca667dac40e932560032f197dc5b3e573b2797b5c7",
+        "DiffID": "sha256:bcd39ba1216c3465b9f3c9a27ecbd87445cee8011977e2fa613246e75991260f"
       },
       {
-        "Size": 3889664,
-        "Digest": "sha256:40375b631b3545436e9f60068289d8b5693e38f0a607e2506b9089da8381433d",
-        "DiffID": "sha256:a6e27f19de8d67ca60daea5db96ee52b88237c9d0d9237e2a901a8f58d70e4d5"
+        "Size": 3955200,
+        "Digest": "sha256:ebe25c5b7f491d0107ffac474ae41deb6a952522a2461018967c204879f739fd",
+        "DiffID": "sha256:9142c363caf3611f071ff62aa2007d6caf2c7fa8aff7cbf84ea10878f404ca95"
       },
       {
-        "Size": 659456,
-        "Digest": "sha256:09fe773f15ee46905e7d06946b6022e69253fb53565ea72e9227d10b9529458d",
-        "DiffID": "sha256:be1577837c41855740dabf0b1c4bad4cee6ab8d9905c5cc039197a42d3ed58f5"
+        "Size": 713216,
+        "Digest": "sha256:2d6c3bd97ae0710cf3cf772f2e5de7c343f15290b9749da116b10432207192f2",
+        "DiffID": "sha256:afe0e5a814905ac2a23f015d22f3a575d78b39315f599126cc81ebbae165568f"
       },
       {
-        "Size": 647680,
-        "Digest": "sha256:326aa4a96288ae7ad63aa3bf3f0b7c591a7151bebd1ab7911b4e95a04f96bd95",
-        "DiffID": "sha256:df460d9a49c3fb6374f530ff271e4a6fee566ba9cdcb09929d6f73fdab308833"
+        "Size": 701952,
+        "Digest": "sha256:0955fadfa35b7acde1c83f72629475938ea2babc2be8c82b865d0bdae36f6b48",
+        "DiffID": "sha256:bf31ce04d30c97b138f643d5cfc18e739b20160342ad0abe0d916054fe00ee2a"
       },
       {
-        "Size": 15208960,
-        "Digest": "sha256:c6ab5cf7f384c7a98bfcf4235ada25f905b2aafd7f8cc3f4f421362305665217",
-        "DiffID": "sha256:4acd32c988c6698f745af5c636bf287fc01efaac8207de48995f9f3e9136590b"
+        "Size": 15211008,
+        "Digest": "sha256:1920c144d2183851dd39488c0d3bb04d20529e320644c5e8166dffc011c9d054",
+        "DiffID": "sha256:7fcee09aea840e37eef90cc2e042f1852bd5b6a1d1828b49bbb2277db47c8125"
       },
       {
         "Size": 1024,
@@ -208,7 +208,7 @@
   },
   "Results": [
     {
-      "Target": "vast-pool:v3.2.0 (alpine 3.21.10)",
+      "Target": "vast-pool:v3.3.0 (alpine 3.21.10)",
       "Class": "os-pkgs",
       "Type": "alpine",
       "Packages": [
@@ -509,8 +509,8 @@
             "musl@1.2.5-r12"
           ],
           "Layer": {
-            "Digest": "sha256:897b8275457a9c2b4750dd5d06cd9845b2e5d78c6e8606b340129f7ff87aa7cd",
-            "DiffID": "sha256:7f26059455c2a391709dcbea909b6a05ab2d868a3336cf98f71e2ba974826573"
+            "Digest": "sha256:c76b1285bc60313b360fe1ca667dac40e932560032f197dc5b3e573b2797b5c7",
+            "DiffID": "sha256:bcd39ba1216c3465b9f3c9a27ecbd87445cee8011977e2fa613246e75991260f"
           },
           "Digest": "sha1:52a8eef2959706ddb4ef5d399bce4b0ea4ef1a9b",
           "InstalledFiles": [
@@ -870,8 +870,8 @@
           ],
           "Maintainer": "Natanael Copa \u003cncopa@alpinelinux.org\u003e",
           "Layer": {
-            "Digest": "sha256:897b8275457a9c2b4750dd5d06cd9845b2e5d78c6e8606b340129f7ff87aa7cd",
-            "DiffID": "sha256:7f26059455c2a391709dcbea909b6a05ab2d868a3336cf98f71e2ba974826573"
+            "Digest": "sha256:c76b1285bc60313b360fe1ca667dac40e932560032f197dc5b3e573b2797b5c7",
+            "DiffID": "sha256:bcd39ba1216c3465b9f3c9a27ecbd87445cee8011977e2fa613246e75991260f"
           },
           "Digest": "sha1:3d72eec815cb82103c4ec2aca99617b22b7c58d0",
           "InstalledFiles": [
@@ -1500,8 +1500,8 @@
             "musl@1.2.5-r12"
           ],
           "Layer": {
-            "Digest": "sha256:897b8275457a9c2b4750dd5d06cd9845b2e5d78c6e8606b340129f7ff87aa7cd",
-            "DiffID": "sha256:7f26059455c2a391709dcbea909b6a05ab2d868a3336cf98f71e2ba974826573"
+            "Digest": "sha256:c76b1285bc60313b360fe1ca667dac40e932560032f197dc5b3e573b2797b5c7",
+            "DiffID": "sha256:bcd39ba1216c3465b9f3c9a27ecbd87445cee8011977e2fa613246e75991260f"
           },
           "Digest": "sha1:d8fbcb5ee4430cc98729cd2e171b5d602374d104",
           "InstalledFiles": [

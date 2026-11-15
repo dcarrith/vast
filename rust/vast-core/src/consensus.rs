@@ -408,3 +408,4 @@ mod tests {
         assert!(validate_external_endpoint("http://localhost:8555", false, false).is_err());
     }
 }
+

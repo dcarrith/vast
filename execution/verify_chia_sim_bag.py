@@ -185,14 +185,16 @@ def main() -> int:
     try:
         from chia_rs.sized_bytes import bytes32
         from chia_rs.sized_ints import uint64
-        from vast_pool.bag import Target, secure_the_bag as py_secure_the_bag
+        from vast_pool.bag import Target, aggregate_targets, secure_the_bag as py_secure_the_bag
 
         vp_root, vp_amt, _ = py_secure_the_bag(
-            [
-                Target(bytes32.fromhex(T1_PH_HEX), uint64(odd_large)),
-                Target(bytes32.fromhex(T2_PH_HEX), uint64(0)),
-                Target(bytes32.fromhex(T3_PH_HEX), uint64(T2_AMOUNT)),
-            ],
+            aggregate_targets(
+                [
+                    Target(bytes32.fromhex(T1_PH_HEX), uint64(odd_large)),
+                    Target(bytes32.fromhex(T2_PH_HEX), uint64(0)),
+                    Target(bytes32.fromhex(T3_PH_HEX), uint64(T2_AMOUNT)),
+                ]
+            ),
             2,
         )
         assert vp_root.hex() == root_odd
@@ -216,3 +218,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
