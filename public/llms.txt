@@ -1,4 +1,4 @@
-# Vast.Farm — Decentralized Chia 3.0 PoS 2.0 & DataLayer Pool (v3.3.0)
+# Vast.Farm — Decentralized Chia 3.0 PoS 2.0 & DataLayer Pool (v3.3.1)
 
 > Verifiable Chia 3.0 Proof-of-Space 2.0 (`CHIP-0048` / `CHIP-0059`), permissionless `Secure-The-Bag` CLVM coin-tree payout escrow, Chia DataLayer + DIG Network serverless capsule (`/dApp/`), and Model Context Protocol (`2025-03-26`) server at `/api/mcp`.
 

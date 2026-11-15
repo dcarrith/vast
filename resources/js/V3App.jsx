@@ -50,6 +50,7 @@ import AdminPortalView from './views/AdminPortalView';
 import AgentSwarmView from './views/AgentSwarmView';
 import BagExplorerView from './views/BagExplorerView';
 import DataLayerHubView from './views/DataLayerHubView';
+import DocsPortalView from './views/DocsPortalView';
 import FarmerHubView from './views/FarmerHubView';
 import Pos2LabView from './views/Pos2LabView';
 
@@ -1037,65 +1038,11 @@ function VastTerminalShell({ serverlessBanner = false }) {
                 )}
 
                 {activeView === 'docs' && (
-                    <MatrixWindow
-                        path="root@vast-farm:~/docs/architecture_v3_3.md"
-                        title="ARCHITECTURE_AND_PROTOCOL_SPECIFICATION"
-                        rightBadge="CHIA 3.0 + DATALAYER + DIG"
-                    >
-                        <div className="space-y-6 font-mono text-xs">
-                            <h2 className="text-2xl font-sans font-black text-white">
-                                Vast.Farm v3.3 — Rust + Chia 3.0 PoS 2.0 + Serverless DIG + Live L1 Capsule
-                            </h2>
-
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div className="rounded border border-green-500/25 bg-black/70 p-4 space-y-2">
-                                    <div className="font-bold text-green-400">1. Ultra-Light Rust Gateway</div>
-                                    <p className="text-gray-300 leading-relaxed">
-                                        Replaced 6 heavy PHP/Nginx/MariaDB/Redis/Reverb/Worker pods (~1.5 GB RAM) with a
-                                        compiled non-root Rust `axum` + `rusqlite` WAL + `vast-core` binary (~7.2 MiB RSS,
-                                        `alpine:3.21`, 0 Trivy CVEs).
-                                    </p>
-                                </div>
-                                <div className="rounded border border-green-500/25 bg-black/70 p-4 space-y-2">
-                                    <div className="font-bold text-cyan-400">2. Chia 3.0 CHIP-0048 &amp; CHIP-0059</div>
-                                    <p className="text-gray-300 leading-relaxed">
-                                        Full dual-stack support for Pooling v1 and Chia 3.0 Pooling v2 (`/v2/*`), `chia plots
-                                        create2` even k-sizes (`18..28`), `plot_strength` (`2..32`), and `PR #21479` `PUT
-                                        /farmer` `signature: null` compatibility.
-                                    </p>
-                                </div>
-                                <div className="rounded border border-green-500/25 bg-black/70 p-4 space-y-2">
-                                    <div className="font-bold text-amber-300">3. DataLayer + DIG + Secure-The-Bag</div>
-                                    <p className="text-gray-300 leading-relaxed">
-                                        Every farmer balance is Merkle-committed in Chia DataLayer and every payout batch is
-                                        locked in a signature-free CLVM coin-tree unwindable directly from `/dApp/` on DIG
-                                        Network.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-center justify-between gap-4 rounded border border-green-500/35 bg-green-500/10 p-4">
-                                <div className="space-y-1">
-                                    <div className="inline-flex items-center gap-2 font-bold text-green-300">
-                                        <Lock className="w-4 h-4" aria-hidden="true" />
-                                        <span>SECURITY SCANS, MONETARY LEDGERS &amp; PAYOUT AUDITS ARE DID-GATED</span>
-                                    </div>
-                                    <p className="text-gray-300">
-                                        Public `/reports/*` access is disabled (`HTTP 403 Forbidden`). Authenticate with the
-                                        Founder Chia DID inside `/admin` to inspect Trivy CVE scans, treasury ledgers, and
-                                        CI/CD reports.
-                                    </p>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => navigateView('admin', '/admin')}
-                                    className="rounded-xs bg-green-500 px-4 py-2 font-bold uppercase text-black hover:bg-green-400"
-                                >
-                                    Open DID-Gated /admin →
-                                </button>
-                            </div>
-                        </div>
-                    </MatrixWindow>
+                    <DocsPortalView
+                        dashboard={dashboard}
+                        onNavigateView={navigateView}
+                        currentTheme={currentTheme}
+                    />
                 )}
 
                 {activeView === 'admin' && (

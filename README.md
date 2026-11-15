@@ -1,59 +1,147 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Vast.Farm — Decentralized Chia 3.0 PoS 2.0, DataLayer & DIG Network Pool
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+> **Zero-Custody Chia Pooling (`CHIP-0048` / `CHIP-0059`) · Rust + WebAssembly Gateway (`~7.2 MiB` RSS) · Chia DataLayer Merkle Ledger · Serverless DIG Network Capsule (`/dApp/`) · `Secure-The-Bag` CLVM Coin-Tree Payouts · `dbrain.to` Verifier Swarm**
 
-## About Laravel
+[![SemVer](https://img.shields.io/badge/version-v3.3.1-22c55e?style=flat-square)](./VERSION)
+[![Chia 3.0 PoS 2.0](https://img.shields.io/badge/Chia_3.0-CHIP--0048_%26_CHIP--0059-06b6d4?style=flat-square)](./docs/FARMER_AND_DEVELOPER_GUIDE.md)
+[![DIG Network](https://img.shields.io/badge/DIG_Network-Serverless_dApp-eab308?style=flat-square)](./scripts/build-dapp.mjs)
+[![Container Security](https://img.shields.io/badge/Trivy_CVEs-0_Found-22c55e?style=flat-square)](./.agent/skills/vast-deployer/SKILL.md)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Plain-English Summary (How Vast.Farm Works)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Most crypto mining/farming pools operate like a private bank: you point your drives at their closed server, trust their private SQL database not to lose your points, and wait for an operator's hot wallet to send payouts.
 
-## Learning Laravel
+**Vast.Farm replaces blind trust with verifiable math across three layers:**
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+1. **An Unstoppable BitTorrent-Style Website (`DIG Network`)**: The Vast.Farm web app (`dApp/index.html` + `vast_core.wasm`) and pool receipt book are published into a **Chia DataLayer Singleton** on-chain and mirrored peer-to-peer across the **DIG Network**. Even if `https://vast.farm` went offline tomorrow, you can open the pool dApp from any DIG peer or saved `.html` file.
+2. **Your Blockchain PlotNFT *Is* Your Account**: There is no email signup, no password, and you never hand over wallet keys. When you point a Chia **PlotNFT** at Vast.Farm, your farm registers automatically on its very first Proof-of-Space partial.
+3. **A Keyless "Glass Vault" for Payouts (`Secure-The-Bag`)**: Every `0.875 XCH` pool block reward locks into a deterministic CLVM coin tree on the Chia blockchain where each farmer's exact wallet address and mojo payout are baked into the smart coin itself. No pool admin key can redirect funds, and any farmer can unwind and claim their XCH directly to their wallet at any time.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+📖 **Full Illustrated Handbook**: See **[docs/FARMER_AND_DEVELOPER_GUIDE.md](./docs/FARMER_AND_DEVELOPER_GUIDE.md)** (and the interactive `/docs` tab inside the live app & `/dApp/`).
 
-## Laravel Sponsors
+---
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Decentralized Endpoints (DIG Network + Chia Pooling)
 
-### Premium Partners
+Vast.Farm separates **reading/verifying/claiming** (100% serverless on the DIG Network) from **real-time 28-second partial proof intake** (active HTTPS consensus verifier):
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+| Plane | Endpoint / URI | Who Uses It |
+| :--- | :--- | :--- |
+| **Native DIG Capsule URI** | `dig://766173746661726d646174616c6179657273696e676c65746f6e763330303031/dApp/index.html` | DIG browsers, wallets & AI agents |
+| **Local Sovereign DIG Node** | `http://localhost:4161/766173746661726d646174616c6179657273696e676c65746f6e763330303031/dApp/index.html` | Farmers running a local `dig-node` (zero DNS/cloud needed) |
+| **Public DIG Propagator Mesh** | `https://766173746661726d646174616c6179657273696e676c65746f6e763330303031.dig.net/dApp/index.html` | Any standard browser via DIG peer gateways |
+| **HTTPS Mirror & Offline File** | `https://vast.farm/dApp/index.html` *(or local `file:///.../dApp/index.html`)* | Standard browsers & air-gapped machines |
+| **PlotNFT Live Partial Intake** | `https://vast.farm` *(or any federated `DBRAIN-v1.3` Verifier Gateway)* | Chia Farmer daemon (`chia plotnft create -s pool -u ...`) |
 
-## Contributing
+- **Canonical Chia DataLayer Singleton Store ID**: `0x766173746661726d646174616c6179657273696e676c65746f6e763330303031` *(ASCII: `vastfarmdatalayersingletonv30001`)*
+- **Pool Target Puzzle Hash**: `0x344587cf06a39db471d2cc027504e8688a0a67cce961253500c956c73603fd58`
+- **Pool Fee**: `1.0%` (`100 bps`) · **Minimum Difficulty**: `10`
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+---
 
-## Code of Conduct
+## System & Storage Architecture
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```mermaid
+flowchart LR
+    subgraph Farm["1. Farmer Hardware (Self-Custody)"]
+        Harvester["Chia Harvester\nPoS 2.0 (k18..k28) & PoS 1.0 (k32)"]
+        Wallet["Chia / Sage / Goby Wallet\n(PlotNFT Owner + xch1/txch1)"]
+    end
 
-## Security Vulnerabilities
+    subgraph Intake["2. Real-Time Partial Intake (~7.2 MiB RSS)"]
+        Gateway["Rust Axum Gateway\n(/v2/farmer, /v2/partial)"]
+        Engines["vast-engine (v1) &\nvast-engine-v2 (CHIP-0048/0059)"]
+        Quorum["dBrain Verifier Quorum\n(3-of-4 Clear-Sign <= 120s)"]
+    end
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+    subgraph PublicState["3. Decentralized Public State"]
+        DL["Chia DataLayer Singleton\n0x76617374...303031"]
+        DIG["DIG Network P2P Mesh\n(dig://... / localhost:4161 / *.dig.net)"]
+    end
 
-## License
+    subgraph L1["4. Chia Layer-1 Blockchain"]
+        PlotNFT["1-Mojo PlotNFT Singleton\n(Farmer Identity)"]
+        Bag["Secure-The-Bag CLVM Tree\n(Keyless 0.875 XCH Escrow)"]
+    end
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+    Wallet -->|"Mints / Updates"| PlotNFT
+    Harvester -->|"POST /v2/partial (<= 28s)"| Gateway
+    Gateway --> Engines
+    Gateway <--> Quorum
+    Gateway -->|"Epoch KV Diff + SHA-256 Root"| DL
+    DL -->|"P2P Sync"| DIG
+    Engines -->|"Locks Block Rewards"| Bag
+    DIG -->|"Serves Serverless /dApp/"| Wallet
+    Wallet -->|"Signature-Free SpendBundle"| Bag
+```
+
+---
+
+## 3-Minute Farmer Quickstart
+
+### 1. Join Vast.Farm with a PlotNFT (Zero Re-Plotting Required if Switching!)
+```bash
+# Inspect Vast.Farm pool parameters first
+chia plotnft inspect_pool -u https://vast.farm
+
+# Create a new PlotNFT pointed at Vast.Farm:
+chia plotnft create -s pool -u https://vast.farm -m 0.00001
+
+# OR move an existing PlotNFT from another pool:
+chia plotnft change_pool -i <PLOTNFT_WALLET_ID> -s pool -u https://vast.farm -m 0.00001
+```
+
+### 2. Plot Chia 3.0 Proof-of-Space 2.0 (`CHIP-0048`) or Farm Existing `k32` Plots
+```bash
+# Allowed PoS 2.0 even k-sizes: 18, 20, 22, 24, 26, 28 | Plot strength (-s): 2..32
+chia plots create2 -k 28 -s 16 -n 4 -t /mnt/nvme0/tmp -d /mnt/jbod0/plots -c <YOUR_PLOTNFT_CONTRACT_ADDRESS>
+```
+
+### 3. Verify Your Points & Unwind Payouts from Any DIG Endpoint
+Open `https://vast.farm/dApp/` (or `http://localhost:4161/766173746661726d646174616c6179657273696e676c65746f6e763330303031/dApp/index.html`), paste your **PlotNFT Launcher ID (`0x...`)**:
+- **DataLayer & DIG tab**: Mathematically verifies your balance against the Chia L1 DataLayer SHA-256 Merkle root in WebAssembly (`vast_core.wasm`).
+- **Secure-The-Bag tab**: Generates a signature-free CLVM `SpendBundle` (with optional live **Coinset** L1 frontier pruning and human-confirmed `push_tx`) to sweep your XCH straight into your wallet.
+
+---
+
+## Repository Layout & Developer Commands
+
+| Path | Purpose |
+| :--- | :--- |
+| `rust/vast-core/` | Pure Rust cryptographic library (`Secure-The-Bag` CLVM coin trees, Chia DataLayer SHA-256 Merkle proofs, PoS 2.0 math, Bech32m, `DBRAIN-v1.3` PQC verification, consensus constants) compiled to both native & `wasm32-unknown-unknown`. |
+| `rust/vast-gateway/` | High-concurrency `axum` + `tokio` + `rusqlite` (WAL) server exposing Chia Pooling v1 & v2, DataLayer proofs, Streamable HTTP (`/api/stream`), DID-gated `/admin`, and MCP `2025-03-26` (`POST /api/mcp`). |
+| `resources/js/` | React 19 Green Matrix SPA & offline-capable Serverless DIG Capsule (`/dApp/`). |
+| `vast_pool/` & `app_protocol/` | Chia Pooling v1 & Chia 3.0 PoS 2.0 (`CHIP-0048`/`CHIP-0059`) consensus engines. |
+| `scripts/build-dapp.mjs` | Compiles `dist/` into the single-file, zero-server DIG Network capsule (`dApp/index.html` + `dApp/dig.json`). |
+| `scripts/version.mjs` | SemVer 2.0.0 13-file lockstep verifier & version bumper. |
+| `docs/FARMER_AND_DEVELOPER_GUIDE.md` | Complete illustrated Farmer, DIG Network, Storage & Developer Handbook. |
+
+### Build, Test & Deploy (`vast-deployer`)
+```bash
+# 1. Verify SemVer 2.0.0 lockstep & LLMs agent reference zero-drift
+./.agent/skills/vast-deployer/scripts/version.sh --check
+npm run llms:check
+
+# 2. Run Rust backend tests, Clippy static analysis & Vitest frontend suite
+./.agent/skills/vast-deployer/scripts/test.sh
+./.agent/skills/vast-deployer/scripts/analyze.sh
+./.agent/skills/vast-deployer/scripts/test-frontend.sh
+
+# 3. Build production SPA + Serverless DIG Capsule (dApp/index.html + dApp/dig.json)
+npm run build
+
+# 4. Deploy immutable :vX.Y.Z images to Kubernetes (kind) & run Trivy 0-CVE scan
+./.agent/skills/vast-deployer/scripts/deploy.sh --tag
+./.agent/skills/vast-deployer/scripts/scan.sh
+```
+
+---
+
+## AI Agent & MCP Discovery
+
+- **Concise Agent Index**: [`/llms.txt`](./public/llms.txt)
+- **Single-File Technical Reference**: [`/llms-full.txt`](./public/llms-full.txt)
+- **Consensus Constants JSON**: `GET /api/consensus/constants`
+- **Model Context Protocol (`2025-03-26`)**: `POST /api/mcp` (`10` tools + `4` `vast://*` resources)

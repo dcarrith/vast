@@ -5,6 +5,12 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.1] - 2026-11-15
+
+### Added
+- **Interactive `/docs` Portal (`DocsPortalView.jsx`)**: Upgraded `/docs` (in both hosted SPA and serverless `/dApp/` capsule) into a 4-tab Farmer & Developer Hub (`Plain-English & Visual Guide`, `DIG Endpoints & Data Storage`, `Farmer Onboarding`, and `Developer, Protocol & MCP SDK`) with accessible SVG lifecycle/storage diagrams, copyable CLI/JSON-RPC snippets, and native `<details>` FAQ accordions (`modern-web-guidance` `accordion` & `html`).
+- **Farmer, DIG Network & Developer Handbook**: Replaced default boilerplate `README.md` and added `docs/FARMER_AND_DEVELOPER_GUIDE.md` plus expanded DIG Network endpoint & 3-tier DataLayer/Chia L1 storage sections in `public/llms.txt` and `public/llms-full.txt`.
+
 ## [3.3.0] - 2026-11-15
 
 ### Added

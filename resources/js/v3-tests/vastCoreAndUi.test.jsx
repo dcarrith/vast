@@ -504,6 +504,27 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
 
         fireEvent.click(screen.getByRole('button', { name: /Docs & Audit/i }));
         expect(screen.getByText(/1\. Ultra-Light Rust Gateway/i)).toBeInTheDocument();
+        expect(
+            screen.getByRole('img', {
+                name: /Vast\.Farm four-stage decentralized pooling lifecycle diagram/i,
+            })
+        ).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('tab', { name: /DIG Endpoints & Data Storage/i }));
+        expect(
+            screen.getByRole('img', {
+                name: /Vast\.Farm three-tier farmer data storage architecture/i,
+            })
+        ).toBeInTheDocument();
+        expect(screen.getAllByText(/http:\/\/localhost:4161\//i).length).toBeGreaterThanOrEqual(1);
+
+        fireEvent.click(screen.getByRole('tab', { name: /Farmer Onboarding/i }));
+        expect(
+            screen.getAllByText(/chia plotnft create -s pool -u https:\/\/vast\.farm/i).length
+        ).toBeGreaterThanOrEqual(1);
+
+        fireEvent.click(screen.getByRole('tab', { name: /Developer, Protocol & MCP SDK/i }));
+        expect(screen.getByText(/Dual-Protocol Wire Surface/i)).toBeInTheDocument();
 
         // Open WalletConnect CHIP-0002 native modal
         fireEvent.click(screen.getByRole('button', { name: /0x111111/i }));

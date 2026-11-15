@@ -34,13 +34,25 @@ export function generateLlmsDocuments(appVersion) {
 
 ---
 
-## 1. Architecture & Protocol Overview
+## 1. Architecture, DIG Network Endpoints & Data Storage Overview
 
 - **Release Version**: \`v${appVersion}\`
 - **Active Default Network**: \`testnet11\` (Bech32m prefix \`txch1...\`; \`mainnet\` uses \`xch1...\`)
-- **DataLayer Store ID**: \`${storeId}\`
+- **DataLayer Store ID**: \`${storeId}\` (\`vastfarmdatalayersingletonv30001\`)
 - **Target Pool Puzzle Hash**: \`0x344587cf06a39db471d2cc027504e8688a0a67cce961253500c956c73603fd58\`
 - **Supported CHIPs**: \`CHIP-0002\` (dApp WalletConnect), \`CHIP-0028\` / \`CHIP-0043\` (MIPS Clear-Signing), \`CHIP-0048\` (PoS 2.0), \`CHIP-0059\` (Pooling v2)
+
+### Decentralized DIG Network & Pooling Endpoints
+1. **Native DIG Capsule URI**: \`dig://${storeId.slice(2)}/dApp/index.html\`
+2. **Local Sovereign DIG Node**: \`http://localhost:4161/${storeId.slice(2)}/dApp/index.html\` (\`chia data subscribe -i ${storeId}\`)
+3. **Public DIG Peer / Subdomain Gateway**: \`https://${storeId.slice(2)}.dig.net/dApp/index.html\`
+4. **HTTPS Mirror & Air-Gapped File Capsule**: \`https://vast.farm/dApp/index.html\` (or offline \`file:///.../dApp/index.html\`)
+5. **PlotNFT Live Partial Intake (\`pool_url\`)**: \`https://vast.farm\` (\`chia plotnft create -s pool -u https://vast.farm\`)
+
+### 3-Tier Verifiable Farmer Data Storage
+- **Tier 1 — Chia L1 Blockchain (Coin Set)**: Farmer-owned 1-mojo PlotNFT Singleton (\`launcher_id\`), math-locked \`Secure-The-Bag\` CLVM payout trees (0.875 XCH pool share per block, zero admin keys), and the 1-mojo DataLayer Singleton root coin.
+- **Tier 2 — Chia DataLayer + DIG Network P2P Mesh**: Replicated SHA-256 Merkle KV store holding \`pool/meta\`, \`farmer/0x<launcher_id>\`, \`bag/<bag_id>\`, \`block/<height>\`, \`agent/<agent_id>\`, \`dbrain/<capsule_id>\`, and the static \`/dApp/\` HTML/WASM assets.
+- **Tier 3 — Rust Edge Intake (\`rusqlite\` WAL) & Client Session**: Sub-second partial replay cache & 24h harvester latency histograms (~7.2 MiB RSS); browser stores only UI theme and selected \`launcher_id\` (never private keys).
 
 ---
 
