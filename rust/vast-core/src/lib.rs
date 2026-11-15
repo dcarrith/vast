@@ -11,6 +11,7 @@
 pub mod bag;
 pub mod bech32m;
 pub mod clvm;
+pub mod consensus;
 pub mod dbrain;
 pub mod merkle;
 pub mod pos2;
@@ -22,7 +23,7 @@ pub mod pos2;
 pub mod wasm_ffi {
     use std::slice;
 
-    use crate::bag::{build_unwind_plan, secure_the_bag, BagTarget};
+    use crate::bag::{build_frontier_unwind_plan, secure_the_bag, BagTarget};
     use crate::dbrain::{attest_quorum_epoch, PoolAgentRecord, QuorumAttestationRequest};
     use crate::merkle::{verify_merkle_proof, MerkleProof};
     use crate::pos2::{simulate_pos2, Pos2SimRequest};
@@ -85,13 +86,20 @@ pub mod wasm_ffi {
             leaf_width: usize,
             genesis_parent_coin_info: String,
             target_puzzle_hash: String,
+            #[serde(default)]
+            spent_puzzle_hashes: Vec<String>,
         }
         let bytes = slice::from_raw_parts(ptr, len);
         let json_out = match serde_json::from_slice::<Input>(bytes)
             .map_err(|e| e.to_string())
             .and_then(|inp| {
                 let bag = secure_the_bag(&inp.targets, inp.leaf_width)?;
-                build_unwind_plan(&bag, &inp.genesis_parent_coin_info, &inp.target_puzzle_hash)
+                build_frontier_unwind_plan(
+                    &bag,
+                    &inp.genesis_parent_coin_info,
+                    &inp.target_puzzle_hash,
+                    &inp.spent_puzzle_hashes,
+                )
             }) {
             Ok(plan) => serde_json::to_vec(&plan).unwrap_or_default(),
             Err(err) => {

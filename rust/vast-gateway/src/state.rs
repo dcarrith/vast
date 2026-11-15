@@ -206,7 +206,10 @@ pub struct AppState {
     pub db: PoolDatabase,
     pub dl: RwLock<DataLayerRuntime>,
     pub telemetry: RwLock<EngineTelemetry>,
+    /// Strict WebPKI TLS HTTP client (`danger_accept_invalid_certs(false)`) for public/MCP endpoints.
     pub http_client: reqwest::Client,
+    /// Scoped internal mTLS/self-signed RPC client strictly for `.svc.cluster.local` Chia & Pool Engine services.
+    pub cluster_rpc_client: reqwest::Client,
     pub events_tx: broadcast::Sender<serde_json::Value>,
 }
 
@@ -222,6 +225,12 @@ impl AppState {
         let dig_files = compute_dapp_asset_hashes(&config.static_dapp_dir, &config.static_dist_dir);
 
         let http_client = reqwest::Client::builder()
+            .danger_accept_invalid_certs(false)
+            .timeout(Duration::from_millis(1_800))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
+
+        let cluster_rpc_client = reqwest::Client::builder()
             .danger_accept_invalid_certs(true)
             .timeout(Duration::from_millis(1_800))
             .build()
@@ -239,8 +248,30 @@ impl AppState {
             }),
             telemetry: RwLock::new(EngineTelemetry::default()),
             http_client,
+            cluster_rpc_client,
             events_tx,
         }))
+    }
+
+    /// Selects the scoped internal `.svc.cluster.local` RPC client ONLY for in-cluster Kubernetes
+    /// Chia/Engine services; all external URLs strictly enforce WebPKI TLS verification.
+    pub fn rpc_client_for_url(&self, url: &str) -> &reqwest::Client {
+        let lower = url.to_ascii_lowercase();
+        let authority = lower
+            .split("://")
+            .nth(1)
+            .unwrap_or("")
+            .split('/')
+            .next()
+            .unwrap_or("")
+            .split(':')
+            .next()
+            .unwrap_or("");
+        if authority.ends_with(".svc.cluster.local") || authority == "127.0.0.1" || authority == "localhost" {
+            &self.cluster_rpc_client
+        } else {
+            &self.http_client
+        }
     }
 
     /// Recompute the in-memory DataLayer Merkle tree after a farmer or partial mutation,
@@ -514,6 +545,17 @@ fn compute_dapp_asset_hashes(dapp_dir: &str, dist_dir: &str) -> BTreeMap<String,
             format!("sha256:{}", hex::encode(Sha256::digest(&bytes))),
         );
     }
+    for rel in ["llms.txt", "llms-full.txt"] {
+        let dist_candidate = Path::new(dist_dir).join(rel);
+        let pub_candidate = Path::new("public").join(rel);
+        if let Ok(bytes) = std::fs::read(&dist_candidate).or_else(|_| std::fs::read(&pub_candidate))
+        {
+            files.insert(
+                format!("/{}", rel),
+                format!("sha256:{}", hex::encode(Sha256::digest(&bytes))),
+            );
+        }
+    }
     files
 }
 
@@ -524,40 +566,89 @@ pub fn spawn_background_workers(state: Arc<AppState>) {
         let mut interval = tokio::time::interval(Duration::from_secs(12));
         loop {
             interval.tick().await;
+            let v1_url = format!("{}/pool_info", state.config.pool_engine_v1_url);
             let v1_ok = state
-                .http_client
-                .get(format!("{}/pool_info", state.config.pool_engine_v1_url))
+                .rpc_client_for_url(&v1_url)
+                .get(&v1_url)
                 .send()
                 .await
                 .map(|r| r.status().is_success())
                 .unwrap_or(false);
 
+            let v2_url = format!("{}/pool_info", state.config.pool_engine_v2_url);
             let v2_ok = state
-                .http_client
-                .get(format!("{}/pool_info", state.config.pool_engine_v2_url))
+                .rpc_client_for_url(&v2_url)
+                .get(&v2_url)
                 .send()
                 .await
                 .map(|r| r.status().is_success())
                 .unwrap_or(false);
 
-            // Probe `chaimcp` MCP endpoint in `default` namespace for live Chia node state if reachable
-            let mcp_probe = state
-                .http_client
+            // Query real Chia blockchain state via `chaimcp` (`tools/call -> get_blockchain_state`)
+            // or direct full-node RPC (`/get_blockchain_state`) when reachable!
+            let mut observed_height: Option<u64> = None;
+            let mut mcp_probe = false;
+            if let Ok(resp) = state
+                .rpc_client_for_url(&state.config.chaimcp_url)
                 .post(&state.config.chaimcp_url)
                 .json(&serde_json::json!({
                     "jsonrpc": "2.0",
                     "id": 1,
-                    "method": "tools/list",
-                    "params": {}
+                    "method": "tools/call",
+                    "params": {
+                        "name": "get_blockchain_state",
+                        "arguments": {}
+                    }
                 }))
                 .send()
                 .await
-                .map(|r| r.status().is_success())
-                .unwrap_or(false);
+            {
+                if resp.status().is_success() {
+                    mcp_probe = true;
+                    if let Ok(val) = resp.json::<serde_json::Value>().await {
+                        observed_height = val
+                            .pointer("/result/structuredContent/blockchain_state/peak/height")
+                            .and_then(|v| v.as_u64())
+                            .or_else(|| {
+                                val.pointer("/result/content/0/text")
+                                    .and_then(|t| t.as_str())
+                                    .and_then(|txt| serde_json::from_str::<serde_json::Value>(txt).ok())
+                                    .and_then(|parsed| {
+                                        parsed
+                                            .pointer("/blockchain_state/peak/height")
+                                            .or_else(|| parsed.pointer("/peak/height"))
+                                            .and_then(|v| v.as_u64())
+                                    })
+                            });
+                    }
+                }
+            }
 
+            if observed_height.is_none() {
+                let node_state_url =
+                    format!("{}/get_blockchain_state", state.config.chia_node_rpc_url);
+                if let Ok(resp) = state
+                    .rpc_client_for_url(&node_state_url)
+                    .post(&node_state_url)
+                    .json(&serde_json::json!({}))
+                    .send()
+                    .await
+                {
+                    if resp.status().is_success() {
+                        mcp_probe = true;
+                        if let Ok(val) = resp.json::<serde_json::Value>().await {
+                            observed_height = val
+                                .pointer("/blockchain_state/peak/height")
+                                .and_then(|v| v.as_u64());
+                        }
+                    }
+                }
+            }
+
+            let dl_url = format!("{}/get_local_root", state.config.chia_datalayer_rpc_url);
             let dl_probe = state
-                .http_client
-                .post(format!("{}/get_ local_root", state.config.chia_datalayer_rpc_url).replace(" ", ""))
+                .rpc_client_for_url(&dl_url)
+                .post(&dl_url)
                 .json(&serde_json::json!({ "id": state.config.datalayer_store_id }))
                 .send()
                 .await
@@ -578,7 +669,13 @@ pub fn spawn_background_workers(state: Arc<AppState>) {
                 t.chia_datalayer_synced = dl_probe || mcp_probe || dbrain_ok;
                 t.dbrain_reachable = dbrain_ok;
                 t.dbrain_stores_online = dbrain_count;
-                t.live_blockchain_height += 1;
+                if let Some(real_h) = observed_height {
+                    t.live_blockchain_height = real_h;
+                } else if !t.chia_node_synced {
+                    // Preserve last known height without fabricating synthetic block increments when offline
+                } else {
+                    t.live_blockchain_height += 1;
+                }
                 t.last_sync_unix = now_unix();
                 let root = state
                     .dl

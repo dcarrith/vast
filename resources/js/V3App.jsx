@@ -43,6 +43,7 @@ import {
     buildWalletConnectChip0002Uri,
     connectChiaWalletProvider,
     loadVastWasm,
+    validatePayoutAddressClient,
     verifyMerkleProofClient,
 } from './lib/vastCore';
 import AdminPortalView from './views/AdminPortalView';
@@ -91,6 +92,18 @@ function VastTerminalShell({ serverlessBanner = false }) {
     const [difficultyInput, setDifficultyInput] = useState(120);
     const [farmerDetail, setFarmerDetail] = useState(null);
     const [partialSimStatus, setPartialSimStatus] = useState('');
+
+    // Session-only Opt-In Chia L1 Public RPC (`Coinset` / Custom HTTPS Node) — never persisted to localStorage
+    const [l1RpcSession, setL1RpcSession] = useState({
+        mode: 'OFFLINE_CAPSULE',
+        customUrl: '',
+        privacyAccepted: false,
+        chainState: null,
+    });
+    const [liveFieldAnnouncement, setLiveFieldAnnouncement] = useState('');
+    const announceFieldError = useCallback((message) => {
+        setLiveFieldAnnouncement(String(message || ''));
+    }, []);
 
     // Navigate cleanly in both hosted SPA (`/pos2`) and serverless `file://` / `/dApp/` modes
     const navigateView = useCallback((viewId, pathSlug) => {
@@ -239,8 +252,21 @@ function VastTerminalShell({ serverlessBanner = false }) {
         navigateView('farmer', '/farmer');
     };
 
+    const activeNetwork = useMemo(() => {
+        if (l1RpcSession.mode === 'COINSET_MAINNET') return 'mainnet';
+        if (l1RpcSession.mode === 'COINSET_TESTNET11') return 'testnet11';
+        if (l1RpcSession.chainState?.network) return l1RpcSession.chainState.network;
+        return dashboard?.pool?.network || 'testnet11';
+    }, [l1RpcSession, dashboard?.pool?.network]);
+
     const handleSaveFarmerSettings = async (e) => {
         e.preventDefault();
+        const payoutCheck = validatePayoutAddressClient(payoutInput, activeNetwork);
+        if (!payoutCheck.valid) {
+            setPartialSimStatus(`Validation blocked: ${payoutCheck.error}`);
+            announceFieldError(`Payout address error: ${payoutCheck.error}`);
+            return;
+        }
         try {
             const res = await fetch(`${apiBase}/v2/farmer`, {
                 method: 'PUT',
@@ -257,6 +283,9 @@ function VastTerminalShell({ serverlessBanner = false }) {
                     'Saved via PUT /v2/farmer (PR #21479 signature:null compatible) & anchored in DataLayer!'
                 );
                 refreshDashboard();
+            } else {
+                const errJson = await res.json().catch(() => ({}));
+                setPartialSimStatus(`Rejected: ${errJson.error_message || 'Invalid farmer settings'}`);
             }
         } catch {
             setPartialSimStatus('Updated in local serverless session.');
@@ -496,6 +525,11 @@ function VastTerminalShell({ serverlessBanner = false }) {
         <div
             className={`relative min-h-screen flex flex-col ${currentTheme.bg} matrix-grid-bg text-gray-100 selection:bg-green-500/30`}
         >
+            {/* Polite Screen-Reader Live Region for Newly Revealed Field Errors (`validate-input-after-interaction`) */}
+            <div className="visually-hidden" aria-live="polite">
+                {liveFieldAnnouncement}
+            </div>
+
             {/* Ambient Green Matrix Digital Rain (WCAG 2.2.2 Pauseable + Reduced-Motion Safe) */}
             <MatrixRainCanvas paused={motionPaused} theme={theme} />
 
@@ -582,7 +616,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                             <div className="font-mono text-lg font-black tracking-widest text-white matrix-phosphor-text">
                                 VAST<span className={currentTheme.text}>.FARM</span>
                                 <span className="ml-2 rounded-xs bg-green-500/20 px-1.5 py-0.5 text-[10px] font-bold text-green-300 border border-green-500/45">
-                                    v3.2 MATRIX + PoS2 + dBRAIN
+                                    v3.3 MATRIX + PoS2 + dBRAIN
                                 </span>
                             </div>
                             <div className="font-mono text-[10px] uppercase tracking-widest text-green-500/80">
@@ -650,10 +684,10 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                         </span>
                                     </h1>
                                     <p className="max-w-2xl font-mono text-xs sm:text-sm text-gray-300 leading-relaxed">
-                                        Vast.Farm v3.2 unites our signature phosphor Green Matrix terminal with a 7.2 MiB
+                                        Vast.Farm v3.3 unites our signature phosphor Green Matrix terminal with a 7.2 MiB
                                         non-root Rust gateway, Chia DataLayer Merkle accounting, signature-free CLVM
-                                        Secure-The-Bag payouts, `dbrain.to` autonomous verifier agents, and a standalone
-                                        `/dApp/` DIG Network capsule.
+                                        Secure-The-Bag payouts with live L1 frontier pruning, `dbrain.to` autonomous
+                                        verifier agents, and a standalone `/dApp/` DIG Network capsule.
                                     </p>
                                     <div className="flex flex-wrap gap-3 pt-2">
                                         <button
@@ -908,6 +942,9 @@ function VastTerminalShell({ serverlessBanner = false }) {
                 {activeView === 'bags' && (
                     <BagExplorerView
                         bags={dashboard?.bags || []}
+                        l1RpcSession={l1RpcSession}
+                        onChangeL1RpcSession={setL1RpcSession}
+                        announceFieldError={announceFieldError}
                         currentTheme={currentTheme}
                     />
                 )}
@@ -918,6 +955,8 @@ function VastTerminalShell({ serverlessBanner = false }) {
                         apiBase={apiBase}
                         onChangeApiBase={setApiBase}
                         onImportCapsule={handleImportCapsule}
+                        l1RpcSession={l1RpcSession}
+                        announceFieldError={announceFieldError}
                         currentTheme={currentTheme}
                     />
                 )}
@@ -990,6 +1029,8 @@ function VastTerminalShell({ serverlessBanner = false }) {
                             window.localStorage?.setItem('vast_farmer_id', lid);
                         }}
                         onNavigateBags={() => navigateView('bags', '/bags')}
+                        activeNetwork={activeNetwork}
+                        announceFieldError={announceFieldError}
                         motionPaused={motionPaused}
                         currentTheme={currentTheme}
                     />
@@ -997,13 +1038,13 @@ function VastTerminalShell({ serverlessBanner = false }) {
 
                 {activeView === 'docs' && (
                     <MatrixWindow
-                        path="root@vast-farm:~/docs/architecture_v3_2.md"
+                        path="root@vast-farm:~/docs/architecture_v3_3.md"
                         title="ARCHITECTURE_AND_PROTOCOL_SPECIFICATION"
                         rightBadge="CHIA 3.0 + DATALAYER + DIG"
                     >
                         <div className="space-y-6 font-mono text-xs">
                             <h2 className="text-2xl font-sans font-black text-white">
-                                Vast.Farm v3.2 — Rust + Chia 3.0 PoS 2.0 + Serverless DIG Architecture
+                                Vast.Farm v3.3 — Rust + Chia 3.0 PoS 2.0 + Serverless DIG + Live L1 Capsule
                             </h2>
 
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -1074,7 +1115,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                     <div className="flex items-center gap-2">
                         <Shield className="w-4 h-4 text-green-400" aria-hidden="true" />
                         <span>
-                            VAST.FARM v3.2 // GREEN MATRIX + RUST + CHIA 3.0 PoS2 + DATALAYER + DIG SERVERLESS
+                            VAST.FARM v3.3 // GREEN MATRIX + RUST + CHIA 3.0 PoS2 + DATALAYER + DIG SERVERLESS
                         </span>
                     </div>
                     <div className="flex flex-wrap gap-4">
@@ -1082,6 +1123,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                         <a href="/v2/pool_info" className="hover:text-green-400">[POOL_INFO_V2]</a>
                         <a href="/dig.json" className="hover:text-cyan-400">[DIG_MANIFEST]</a>
                         <a href="/api/mcp" className="hover:text-amber-300">[MCP_2025_03_26]</a>
+                        <a href="/llms-full.txt" className="hover:text-cyan-300">[LLMS_FULL_TXT]</a>
                         <a href="/dApp/" className="hover:text-green-300">[SERVERLESS_DAPP]</a>
                     </div>
                 </div>

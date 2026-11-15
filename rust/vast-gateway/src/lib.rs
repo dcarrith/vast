@@ -19,12 +19,13 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use crate::mcp::{mcp_info_handler, mcp_rpc_handler, stream_handler};
 use crate::protocol::{
     admin_challenge_handler, admin_overview_handler, admin_reports_handler, admin_verify_handler,
-    auth_v2_handler, bag_detail_handler, bag_unwind_handler, dashboard_handler,
-    dbrain_recall_get_handler, dbrain_recall_post_handler, dbrain_remember_handler,
-    dbrain_royalty_handler, dbrain_status_handler, dbrain_stores_handler, dig_manifest_handler,
-    dl_diff_handler, dl_proof_handler, dl_root_handler, dl_snapshot_handler, dl_verify_handler,
-    farmer_detail_handler, forbidden_reports_handler, get_farmer_protocol_handler, health_handler,
-    leaderboard_handler, list_agents_handler, list_bags_handler, login_v1_handler,
+    auth_v2_handler, bag_detail_handler, bag_unwind_handler, consensus_constants_handler,
+    dashboard_handler, dbrain_recall_get_handler, dbrain_recall_post_handler,
+    dbrain_remember_handler, dbrain_royalty_handler, dbrain_status_handler, dbrain_stores_handler,
+    dig_manifest_handler, dl_diff_handler, dl_proof_handler, dl_root_handler, dl_snapshot_handler,
+    dl_verify_handler, farmer_detail_handler, forbidden_reports_handler,
+    get_farmer_protocol_handler, health_handler, leaderboard_handler, list_agents_handler,
+    list_bags_handler, llms_full_txt_handler, llms_txt_handler, login_v1_handler,
     partial_v1_handler, partial_v2_handler, patch_farmer_handler, pool_info_v1_handler,
     pool_info_v2_handler, pos2_simulate_get_handler, pos2_simulate_post_handler,
     quorum_attest_handler, register_agent_handler, reports_summary_handler,
@@ -137,7 +138,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/agents", get(list_agents_handler))
         .route("/api/agents/register", post(register_agent_handler))
         .route("/api/agents/quorum-attest", post(quorum_attest_handler))
-        // Streamable HTTP Telemetry & Model Context Protocol (`2025-03-26`)
+        // Streamable HTTP Telemetry, Consensus Constants, LLMs Docs & Model Context Protocol (`2025-03-26`)
+        .route("/api/consensus/constants", get(consensus_constants_handler))
+        .route("/llms.txt", get(llms_txt_handler))
+        .route("/llms-full.txt", get(llms_full_txt_handler))
         .route("/api/stream", get(stream_handler))
         .route("/api/mcp", get(mcp_info_handler).post(mcp_rpc_handler))
         // DID-Gated Founder `/admin` Control Panel & Locked-Down Security Reports
@@ -635,5 +639,144 @@ mod tests {
         let rep_bytes = to_bytes(rep_resp.into_body(), 2 * 1024 * 1024).await.unwrap();
         let rep_val: Value = serde_json::from_slice(&rep_bytes).unwrap();
         assert_eq!(rep_val["quality_gates"]["rust_clippy_warnings"], 0);
+    }
+
+    #[tokio::test]
+    async fn test_v3_3_chia_for_agents_mcp_resources_llms_txt_frontier_and_ssrf_guards() {
+        let app = test_router();
+
+        // 1. Consensus constants & LLM discovery endpoints (`/api/consensus/constants`, `/llms.txt`, `/llms-full.txt`)
+        let (st_const, const_val) = json_get(&app, "/api/consensus/constants").await;
+        assert_eq!(st_const, StatusCode::OK);
+        assert_eq!(const_val["max_block_cost_clvm"], 11_000_000_000u64);
+        assert_eq!(const_val["max_tx_clvm_cost"], 5_500_000_000u64);
+        assert_eq!(const_val["pool_config"]["version"], crate::state::VAST_VERSION);
+
+        let llms_resp = app
+            .clone()
+            .oneshot(Request::builder().uri("/llms-full.txt").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(llms_resp.status(), StatusCode::OK);
+        let llms_bytes = to_bytes(llms_resp.into_body(), 1024 * 1024).await.unwrap();
+        let llms_text = String::from_utf8(llms_bytes.to_vec()).unwrap();
+        assert!(llms_text.contains("Vast.Farm"));
+
+        // 2. MCP `resources/list` & `resources/read` + `network_verified` + dynamic `VAST_VERSION`
+        let (st_rlist, rlist) = json_send(
+            &app,
+            "POST",
+            "/api/mcp",
+            json!({
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "resources/list",
+                "params": {}
+            }),
+        )
+        .await;
+        assert_eq!(st_rlist, StatusCode::OK);
+        assert_eq!(rlist["result"]["resources"].as_array().unwrap().len(), 4);
+
+        let (st_rread, rread) = json_send(
+            &app,
+            "POST",
+            "/api/mcp",
+            json!({
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "resources/read",
+                "params": { "uri": "vast://consensus/constants" }
+            }),
+        )
+        .await;
+        assert_eq!(st_rread, StatusCode::OK);
+        assert!(rread["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("singleton_top_layer_v1_1"));
+
+        let (st_pstat, pstat) = json_send(
+            &app,
+            "POST",
+            "/api/mcp",
+            json!({
+                "jsonrpc": "2.0",
+                "id": 12,
+                "method": "tools/call",
+                "params": { "name": "vast_pool_status", "arguments": {} }
+            }),
+        )
+        .await;
+        assert_eq!(st_pstat, StatusCode::OK);
+        assert_eq!(
+            pstat["result"]["structuredContent"]["version"],
+            crate::state::VAST_VERSION
+        );
+        assert_eq!(
+            pstat["result"]["structuredContent"]["network_verified"]["network"],
+            "testnet11"
+        );
+
+        // 3. Frontier pruning on `POST /api/bags/unwind` (`spent_puzzle_hashes` prunes spent root -> 1 hop)
+        let (st_fw, fw) = json_send(
+            &app,
+            "POST",
+            "/api/bags/unwind",
+            json!({
+                "bag_id": "bag-epoch-101",
+                "target_puzzle_hash": "0x4bc6435b409bcbabe53870dae0f03755f6aabb4594c5915ec983acf12a5d1fba",
+                "spent_puzzle_hashes": ["0x2a21783e7b1f5ab453e45315a35c1e02c4dd7234f3f41d2d64541819431d049d"]
+            }),
+        )
+        .await;
+        assert_eq!(st_fw, StatusCode::OK);
+        assert_eq!(fw["hops"], 1);
+        assert_eq!(fw["pruned_spent_hops"], 1);
+        assert_eq!(fw["leaf_already_created"], false);
+        assert!(fw["announcement_anchor_id"].is_string());
+
+        // 4. Cross-network Bech32m HRP guard (`xch1...` rejected on `testnet11`, `txch1...` accepted)
+        let ph = "0x344587cf06a39db471d2cc027504e8688a0a67cce961253500c956c73603fd58";
+        let xch_addr = vast_core::bech32m::encode_puzzle_hash(ph, "xch").unwrap();
+        let txch_addr = vast_core::bech32m::encode_puzzle_hash(ph, "txch").unwrap();
+
+        let (st_xch_err, _) = json_send(
+            &app,
+            "PUT",
+            "/v2/farmer",
+            json!({
+                "launcher_id": HERO_LAUNCHER_ID,
+                "payout_instructions": xch_addr
+            }),
+        )
+        .await;
+        assert_eq!(st_xch_err, StatusCode::BAD_REQUEST);
+
+        let (st_txch_ok, _) = json_send(
+            &app,
+            "PUT",
+            "/v2/farmer",
+            json!({
+                "launcher_id": HERO_LAUNCHER_ID,
+                "payout_instructions": txch_addr
+            }),
+        )
+        .await;
+        assert_eq!(st_txch_ok, StatusCode::OK);
+
+        // 5. SSRF guard on `POST /api/agents/register` (`169.254.169.254` & `127.0.0.1` blocked)
+        let (st_ssrf, _) = json_send(
+            &app,
+            "POST",
+            "/api/agents/register",
+            json!({
+                "did": "did:chia1ssrfattacker000000000000000000000000000000000099",
+                "name": "Metadata Probe",
+                "endpoint_uri": "http://169.254.169.254/latest/meta-data"
+            }),
+        )
+        .await;
+        assert_eq!(st_ssrf, StatusCode::BAD_REQUEST);
     }
 }

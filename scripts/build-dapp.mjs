@@ -82,6 +82,21 @@ if (fs.existsSync(wasmPath)) {
     filesManifest['/dApp/vast_core.wasm'] = `sha256:${wasmSha}`;
 }
 
+for (const docName of ['llms.txt', 'llms-full.txt']) {
+    const srcDoc = fs.existsSync(path.join(distDir, docName))
+        ? path.join(distDir, docName)
+        : path.join(rootDir, 'public', docName);
+    if (fs.existsSync(srcDoc)) {
+        const docBytes = fs.readFileSync(srcDoc);
+        fs.mkdirSync(distDir, { recursive: true });
+        fs.copyFileSync(srcDoc, path.join(distDir, docName));
+        fs.copyFileSync(srcDoc, path.join(dappDir, docName));
+        const docSha = crypto.createHash('sha256').update(docBytes).digest('hex');
+        filesManifest[`/${docName}`] = `sha256:${docSha}`;
+        filesManifest[`/dApp/${docName}`] = `sha256:${docSha}`;
+    }
+}
+
 const storeId = '0x766173746661726d646174616c6179657273696e676c65746f6e763330303031';
 const digManifest = {
     protocol: 'DIG-Network-Capsule',

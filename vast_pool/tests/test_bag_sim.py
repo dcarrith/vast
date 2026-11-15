@@ -138,3 +138,72 @@ class _SimWallet:
     async def send_transaction(self, *, payments, fee: uint64):  # not exercised here
         raise NotImplementedError
 
+
+async def test_bag_store_created_height_and_congestion_mempool_guard(tmp_path) -> None:
+    store = payouts.BagStore(tmp_path / "bags.sqlite")
+    try:
+        targets = [T1, T2]
+        root_ph, root_amount, _ = secure_the_bag(targets, LEAF_WIDTH)
+        tx_id = bytes32(b"\xaa" * 32)
+        bag_id = await store.add_pending(
+            root_ph=root_ph,
+            root_amount=root_amount,
+            leaf_width=LEAF_WIDTH,
+            targets=targets,
+            tx_id=tx_id,
+            created_at=uint64(1_000),
+            created_height=42_500,
+        )
+        pending = await store.get_by_status("pending")
+        assert len(pending) == 1
+        assert pending[0].bag_id == bag_id
+        assert pending[0].created_height == 42_500
+
+        seen_start_heights: list[int] = []
+        send_calls: list[int] = []
+
+        class _MempoolAwareNode:
+            def __init__(self, in_mempool: bool) -> None:
+                self.in_mempool = in_mempool
+
+            async def get_coin_records_by_puzzle_hashes(
+                self, *, puzzle_hashes, include_spent_coins, start_height, end_height=None
+            ) -> dict:
+                seen_start_heights.append(start_height)
+                return {"coin_records": []}
+
+            async def get_mempool_item_by_tx_id(self, q_tx_id: bytes32) -> dict:
+                assert q_tx_id == tx_id
+                return {"mempool_item": {"cost": 9_401_710} if self.in_mempool else None}
+
+        class _CountingWallet:
+            async def send_transaction(self, *, payments, fee: uint64):
+                send_calls.append(len(payments))
+
+                class _Resp:
+                    tx_ids = [bytes32(b"\xbb" * 32)]
+
+                return _Resp()
+
+        # 1. While original tx is still in mempool, even past PENDING_RETRY_SECONDS, NEVER re-send!
+        await payouts.promote_pending_bags(
+            node_rpc=_MempoolAwareNode(in_mempool=True),
+            wallet=_CountingWallet(),
+            bag_store=store,
+            now=uint64(1_000 + payouts.PENDING_RETRY_SECONDS + 120),
+        )
+        assert seen_start_heights == [42_500]
+        assert send_calls == []
+
+        # 2. Once evicted from mempool (`in_mempool=False`), re-secure cleanly once!
+        await payouts.promote_pending_bags(
+            node_rpc=_MempoolAwareNode(in_mempool=False),
+            wallet=_CountingWallet(),
+            bag_store=store,
+            now=uint64(1_000 + payouts.PENDING_RETRY_SECONDS + 120),
+        )
+        assert send_calls == [1]
+    finally:
+        await store.close()
+
+

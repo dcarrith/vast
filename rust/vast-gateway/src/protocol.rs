@@ -12,8 +12,11 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::Sha256;
 
-use vast_core::bag::{build_unwind_plan, secure_the_bag, BagTarget};
-use vast_core::bech32m::parse_payout_instructions;
+use vast_core::bag::{build_frontier_unwind_plan, secure_the_bag, BagTarget};
+use vast_core::bech32m::{parse_payout_instructions, parse_payout_instructions_for_network};
+use vast_core::consensus::{
+    consensus_constants_json, sanitize_untrusted_text, validate_external_endpoint,
+};
 use vast_core::dbrain::{
     attest_quorum_epoch, chip0059_decentralization_matrix, compute_agent_royalty_split,
     derive_mips_vault_puzzle_hash, mint_dbrain_capsule, CognitiveLobe, PoolAgentRecord,
@@ -283,9 +286,10 @@ pub async fn dashboard_handler(State(state): State<Arc<AppState>>) -> Response {
 // ============================================================================
 
 pub async fn pool_info_v1_handler(State(state): State<Arc<AppState>>) -> Response {
+    let v1_url = format!("{}/pool_info", state.config.pool_engine_v1_url);
     if let Ok(resp) = state
-        .http_client
-        .get(format!("{}/pool_info", state.config.pool_engine_v1_url))
+        .rpc_client_for_url(&v1_url)
+        .get(&v1_url)
         .send()
         .await
     {
@@ -334,9 +338,10 @@ pub async fn pool_info_v2_handler(State(state): State<Arc<AppState>>) -> Respons
         "authentication_token_timeout": 5
     });
 
+    let v2_url = format!("{}/pool_info", state.config.pool_engine_v2_url);
     if let Ok(resp) = state
-        .http_client
-        .get(format!("{}/pool_info", state.config.pool_engine_v2_url))
+        .rpc_client_for_url(&v2_url)
+        .get(&v2_url)
         .send()
         .await
     {
@@ -381,16 +386,18 @@ pub async fn auth_v2_handler(
     }
 
     let parsed_payout = match req.payout_instructions.as_deref() {
-        Some(raw) if !raw.trim().is_empty() => match parse_payout_instructions(raw) {
-            Ok(ph) => Some(ph),
-            Err(e) => {
-                return (
-                    StatusCode::BAD_REQUEST,
-                    Json(json!({"error_code": 2, "error_message": e})),
-                )
-                    .into_response();
+        Some(raw) if !raw.trim().is_empty() => {
+            match parse_payout_instructions_for_network(raw, Some(&state.config.network_name)) {
+                Ok(ph) => Some(ph),
+                Err(e) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(json!({"error_code": 2, "error_message": e})),
+                    )
+                        .into_response();
+                }
             }
-        },
+        }
         _ => None,
     };
 
@@ -560,22 +567,30 @@ pub async fn upsert_farmer_protocol_handler(
     };
 
     let payout_norm = match raw_payout.as_deref() {
-        Some(raw) if !raw.trim().is_empty() => match parse_payout_instructions(raw) {
-            Ok(ph) => Some(ph),
-            Err(e) => {
-                return (
-                    StatusCode::BAD_REQUEST,
-                    Json(json!({"error_code": 7, "error_message": e})),
-                )
-                    .into_response();
+        Some(raw) if !raw.trim().is_empty() => {
+            match parse_payout_instructions_for_network(raw, Some(&state.config.network_name)) {
+                Ok(ph) => Some(ph),
+                Err(e) => {
+                    return (
+                        StatusCode::BAD_REQUEST,
+                        Json(json!({"error_code": 7, "error_message": e})),
+                    )
+                        .into_response();
+                }
             }
-        },
+        }
         _ => None,
     };
 
+    let clean_display_name = body
+        .display_name
+        .as_deref()
+        .map(|s| sanitize_untrusted_text(s, 64))
+        .filter(|s| !s.is_empty());
+
     match state.db.upsert_farmer(
         &lid,
-        body.display_name.as_deref(),
+        clean_display_name.as_deref(),
         auth_pk.as_deref(),
         payout_norm.as_deref(),
         suggested_diff,
@@ -583,7 +598,7 @@ pub async fn upsert_farmer_protocol_handler(
         Ok(farmer) => {
             let root = state.refresh_datalayer().unwrap_or_default();
             Json(json!({
-                "welcome_message": format!("Welcome to {} v3.0 (Rust + Chia 3.0 PoS 2.0 + DataLayer)!", state.config.pool_name),
+                "welcome_message": format!("Welcome to {} v{} (Rust + Chia 3.0 PoS 2.0 + DataLayer)!", state.config.pool_name, VAST_VERSION),
                 "launcher_id": farmer.launcher_id,
                 "current_difficulty": farmer.difficulty,
                 "payout_instructions": farmer.payout_puzzle_hash,
@@ -857,6 +872,7 @@ pub async fn farmer_detail_handler(
                         "genesis_parent_coin_info": b.genesis_parent_coin_info,
                         "leaf_puzzle_hash": format!("0x{}", leaf.puzzle_hash.trim_start_matches("0x")),
                         "amount_mojos": leaf.amount,
+                        "amount_mojos_str": leaf.amount.to_string(),
                         "amount_xch": (leaf.amount as f64) / 1_000_000_000_000.0,
                     })
                 })
@@ -905,16 +921,26 @@ pub async fn patch_farmer_handler(
     Json(body): Json<PatchFarmerBody>,
 ) -> Response {
     let payout_norm = match body.payout_instructions.as_deref() {
-        Some(raw) if !raw.trim().is_empty() => match parse_payout_instructions(raw) {
-            Ok(ph) => Some(ph),
-            Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
-        },
+        Some(raw) if !raw.trim().is_empty() => {
+            match parse_payout_instructions_for_network(raw, Some(&state.config.network_name)) {
+                Ok(ph) => Some(ph),
+                Err(e) => {
+                    return (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response()
+                }
+            }
+        }
         _ => None,
     };
 
+    let clean_display_name = body
+        .display_name
+        .as_deref()
+        .map(|s| sanitize_untrusted_text(s, 64))
+        .filter(|s| !s.is_empty());
+
     match state.db.upsert_farmer(
         &launcher_id,
-        body.display_name.as_deref(),
+        clean_display_name.as_deref(),
         None,
         payout_norm.as_deref(),
         body.suggested_difficulty,
@@ -1009,6 +1035,8 @@ pub struct UnwindRequestBody {
     pub leaf_width: Option<usize>,
     #[serde(default)]
     pub targets: Option<Vec<BagTarget>>,
+    #[serde(default)]
+    pub spent_puzzle_hashes: Vec<String>,
 }
 
 pub async fn bag_unwind_handler(
@@ -1029,7 +1057,12 @@ pub async fn bag_unwind_handler(
             Ok(b) => b,
             Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
         };
-        return match build_unwind_plan(&bag, &genesis, &target_ph) {
+        return match build_frontier_unwind_plan(
+            &bag,
+            &genesis,
+            &target_ph,
+            &body.spent_puzzle_hashes,
+        ) {
             Ok(plan) => Json(plan).into_response(),
             Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
         };
@@ -1049,7 +1082,7 @@ pub async fn bag_unwind_handler(
         .genesis_parent_coin_info
         .unwrap_or(summary.genesis_parent_coin_info);
 
-    match build_unwind_plan(&bag, &genesis, &target_ph) {
+    match build_frontier_unwind_plan(&bag, &genesis, &target_ph, &body.spent_puzzle_hashes) {
         Ok(plan) => Json(plan).into_response(),
         Err(e) => (StatusCode::BAD_REQUEST, Json(json!({"error": e}))).into_response(),
     }
@@ -1891,14 +1924,16 @@ pub async fn dbrain_remember_handler(
     State(state): State<Arc<AppState>>,
     Json(body): Json<DbrainRememberBody>,
 ) -> Response {
-    if body.title.trim().len() < 3 {
+    let clean_title = sanitize_untrusted_text(&body.title, 160);
+    let clean_content = sanitize_untrusted_text(&body.content, 8_192);
+    if clean_title.len() < 3 {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Capsule title must be at least 3 characters." })),
         )
             .into_response();
     }
-    if body.content.trim().len() < 8 {
+    if clean_content.len() < 8 {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Capsule content must be at least 8 characters." })),
@@ -1924,8 +1959,8 @@ pub async fn dbrain_remember_handler(
         .call_dbrain_mcp(
             "dbrain_remember",
             json!({
-                "title": body.title.trim(),
-                "content": body.content.trim(),
+                "title": &clean_title,
+                "content": &clean_content,
                 "lobe": lobe.as_str(),
                 "storeId": store_id,
                 "tags": tags,
@@ -1937,8 +1972,8 @@ pub async fn dbrain_remember_handler(
     let capsule = mint_dbrain_capsule(
         &store_id,
         lobe,
-        &body.title,
-        &body.content,
+        &clean_title,
+        &clean_content,
         &author_did,
         tags,
         now_unix(),
@@ -2085,7 +2120,8 @@ pub async fn register_agent_handler(
         )
             .into_response();
     }
-    if body.name.trim().len() < 3 {
+    let clean_name = sanitize_untrusted_text(&body.name, 80);
+    if clean_name.len() < 3 {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Agent name must be at least 3 characters." })),
@@ -2104,20 +2140,31 @@ pub async fn register_agent_handler(
             .as_deref()
             .unwrap_or(crate::db::HERO_LAUNCHER_ID),
     );
+    let candidate_endpoint = body
+        .endpoint_uri
+        .unwrap_or_else(|| format!("dig://{}/agent", store_id.trim_start_matches("0x")));
+    let validated_endpoint = match validate_external_endpoint(&candidate_endpoint, true, false) {
+        Ok(uri) => uri,
+        Err(e) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": format!("Invalid endpoint_uri: {}", e) })),
+            )
+                .into_response()
+        }
+    };
 
     let record = PoolAgentRecord {
         agent_id: agent_id.clone(),
         did: did.to_string(),
-        name: body.name.trim().to_string(),
+        name: clean_name,
         role: body.role.unwrap_or_else(|| "pos2_verifier".to_string()),
         launcher_id: lid,
         dbrain_store_id: store_id.clone(),
         procedural_capsule_id: body
             .procedural_capsule_id
             .unwrap_or_else(|| "cap_chip0048_strength_tuner".to_string()),
-        endpoint_uri: body.endpoint_uri.unwrap_or_else(|| {
-            format!("dig://{}/agent", store_id.trim_start_matches("0x"))
-        }),
+        endpoint_uri: validated_endpoint,
         public_key_hex: format!("0x89{:094x}", now),
         pqc_public_key_hex: format!("0x{:064x}", now),
         partials_witnessed: 1,
@@ -2227,4 +2274,69 @@ pub async fn quorum_attest_handler(
         )
             .into_response(),
     }
+}
+
+/// `GET /api/consensus/constants` — Machine-readable Chia & Vast Pool consensus constants (`chia-for-agents` compatible).
+pub async fn consensus_constants_handler(State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    let mut base = consensus_constants_json();
+    if let Some(obj) = base.as_object_mut() {
+        obj.insert(
+            "pool_config".to_string(),
+            json!({
+                "pool_name": state.config.pool_name,
+                "version": VAST_VERSION,
+                "active_network": state.config.network_name,
+                "datalayer_store_id": state.config.datalayer_store_id,
+                "target_puzzle_hash": state.config.target_puzzle_hash,
+                "pool_claim_hash": state.config.pool_claim_hash,
+                "fee_basis_points": state.config.pool_fee_bps,
+                "minimum_difficulty": state.config.pool_min_difficulty,
+                "relative_lock_height": state.config.relative_lock_height,
+                "pos2_allowed_k_sizes": POS2_ALLOWED_K_SIZES,
+                "pos2_strength_range": [POS2_MIN_STRENGTH, POS2_MAX_STRENGTH],
+            }),
+        );
+    }
+    Json(base)
+}
+
+fn read_llms_doc(state: &AppState, filename: &str) -> Option<String> {
+    let dist_path = Path::new(&state.config.static_dist_dir).join(filename);
+    if let Ok(text) = std::fs::read_to_string(&dist_path) {
+        return Some(text);
+    }
+    let public_path = Path::new("public").join(filename);
+    std::fs::read_to_string(&public_path).ok()
+}
+
+/// `GET /llms.txt` — Concise LLM & Autonomous Agent Discovery Index (`llmstxt.org` / `chia-for-agents`).
+pub async fn llms_txt_handler(State(state): State<Arc<AppState>>) -> Response {
+    let body = read_llms_doc(&state, "llms.txt").unwrap_or_else(|| {
+        format!(
+            "# Vast.Farm Decentralized Chia 3.0 Pool (v{})\n\n> Verifiable Chia 3.0 PoS 2.0 (`CHIP-0048` / `CHIP-0059`), Secure-The-Bag permissionless CLVM payout escrow, Chia DataLayer + DIG Network (`/dApp/`), and Model Context Protocol (`2025-03-26`) at `/api/mcp`.\n\n- [Full Agent Reference](/llms-full.txt)\n- [Consensus Constants JSON](/api/consensus/constants)\n- [MCP Server](/api/mcp)\n- [Serverless DIG dApp](/dApp/index.html)\n",
+            VAST_VERSION
+        )
+    });
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+        body,
+    )
+        .into_response()
+}
+
+/// `GET /llms-full.txt` — Single-file self-contained Chia 3.0 Pooling, Secure-The-Bag, MCP & Guardrails Reference.
+pub async fn llms_full_txt_handler(State(state): State<Arc<AppState>>) -> Response {
+    let body = read_llms_doc(&state, "llms-full.txt").unwrap_or_else(|| {
+        format!(
+            "# Vast.Farm — Complete Agent & Farmer Reference (v{})\n\nNetwork: `{}` | DataLayer Store: `{}`\n\n## Core Endpoints\n- `POST /api/mcp`: MCP `2025-03-26` (`tools/list`, `tools/call`, `resources/list`, `resources/read`)\n- `GET /api/consensus/constants`: Machine-readable Chia consensus constants & puzzle mod hashes\n- `POST /api/bags/unwind`: Permissionless Secure-The-Bag `SpendBundle` builder with `spent_puzzle_hashes` frontier pruning\n- `GET /dApp/index.html`: Air-gapped DIG capsule with opt-in Coinset L1 verification & human-confirmed `push_tx`\n",
+            VAST_VERSION, state.config.network_name, state.config.datalayer_store_id
+        )
+    });
+    (
+        StatusCode::OK,
+        [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+        body,
+    )
+        .into_response()
 }

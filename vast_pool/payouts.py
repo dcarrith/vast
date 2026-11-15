@@ -62,6 +62,7 @@ class Bag:
     status: str  # "pending" | "secured" | "unwound"
     tx_id: bytes32 | None
     created_at: uint64
+    created_height: int
 
     def __init__(
         self,
@@ -73,6 +74,7 @@ class Bag:
         status: str,
         tx_id: bytes32 | None,
         created_at: uint64,
+        created_height: int = 0,
     ) -> None:
         self.bag_id = bag_id
         self.root_ph = root_ph
@@ -82,6 +84,7 @@ class Bag:
         self.status = status
         self.tx_id = tx_id
         self.created_at = created_at
+        self.created_height = max(0, int(created_height))
 
     @property
     def parent_puzzle_lookup(self) -> dict[str, Any]:
@@ -109,6 +112,7 @@ class BagStore:
     async def _connect(self) -> aiosqlite.Connection:
         if self._db is None:
             self._db = await aiosqlite.connect(self._db_path)
+            self._db.row_factory = aiosqlite.Row
             await self._db.execute(
                 """CREATE TABLE IF NOT EXISTS bags (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -119,9 +123,16 @@ class BagStore:
                     status TEXT NOT NULL,
                     tx_id BLOB,
                     created_at INTEGER NOT NULL,
+                    created_height INTEGER NOT NULL DEFAULT 0,
                     UNIQUE (root_ph)
                 )"""
             )
+            cursor = await self._db.execute("PRAGMA table_info(bags)")
+            cols = {row[1] for row in await cursor.fetchall()}
+            if "created_height" not in cols:
+                await self._db.execute(
+                    "ALTER TABLE bags ADD COLUMN created_height INTEGER NOT NULL DEFAULT 0"
+                )
             await self._db.commit()
         return self._db
 
@@ -142,12 +153,21 @@ class BagStore:
         targets: list[Target],
         tx_id: bytes32,
         created_at: uint64,
+        created_height: int = 0,
     ) -> int:
         db = await self._connect()
         cursor = await db.execute(
-            "INSERT INTO bags (root_ph, root_amount, leaf_width, targets, status, tx_id, created_at) "
-            "VALUES (?, ?, ?, ?, 'pending', ?, ?)",
-            (root_ph, root_amount, leaf_width, self._serialize_targets(targets), tx_id, created_at),
+            "INSERT INTO bags (root_ph, root_amount, leaf_width, targets, status, tx_id, created_at, created_height) "
+            "VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",
+            (
+                bytes(root_ph),
+                int(root_amount),
+                int(leaf_width),
+                self._serialize_targets(targets),
+                bytes(tx_id),
+                int(created_at),
+                max(0, int(created_height)),
+            ),
         )
         await db.commit()
         return int(cursor.lastrowid)
@@ -171,6 +191,7 @@ class BagStore:
                 status=row["status"],
                 tx_id=bytes32(row["tx_id"]) if row["tx_id"] is not None else None,
                 created_at=uint64(row["created_at"]),
+                created_height=int(row["created_height"]) if "created_height" in row.keys() else 0,
             )
             for row in rows
         ]
@@ -187,10 +208,12 @@ class BagStore:
 
 async def _node_records(node_rpc: NodeRPC, bag: Bag) -> dict[bytes32, Any]:
     """On-chain coin record for every internal node (root + nodes), keyed by the
-    node's puzzle hash. One batched fetch. Nodes that don't exist on-chain yet
-    are simply absent from the result."""
+    node's puzzle hash. One batched fetch bounded by ``bag.created_height`` so we
+    never re-scan from genesis (`chia-for-agents` Mistake #29)."""
     response = await node_rpc.get_coin_records_by_puzzle_hashes(
-        puzzle_hashes=bag.node_puzzle_hashes, include_spent_coins=True, start_height=0
+        puzzle_hashes=bag.node_puzzle_hashes,
+        include_spent_coins=True,
+        start_height=max(0, int(bag.created_height)),
     )
     return {cr.coin.puzzle_hash: cr for cr in response["coin_records"]}
 
@@ -198,6 +221,63 @@ async def _node_records(node_rpc: NodeRPC, bag: Bag) -> dict[bytes32, Any]:
 async def _root_record(node_rpc: NodeRPC, bag: Bag) -> Any | None:
     records = await _node_records(node_rpc, bag)
     return records.get(bag.root_ph)
+
+
+async def _is_tx_still_pending(node_rpc: Any, wallet: Any, bag: Bag) -> bool:
+    """Three-way pending/mempool check (`chia-for-agents` Mistake #13 & #27).
+
+    Returns ``True`` when the bag's root-funding transaction is still in the wallet's
+    mempool queue or full-node mempool (preventing duplicate double-payout re-sends
+    under fee congestion), and ``False`` only when confirmed absent/evicted/failed.
+    """
+    if bag.tx_id is None:
+        return False
+
+    get_tx = getattr(wallet, "get_transaction", None)
+    if callable(get_tx):
+        try:
+            tx = await get_tx(tx_id=bag.tx_id)
+        except TypeError:
+            tx = await get_tx(bag.tx_id)
+        if tx is not None:
+            in_mp = getattr(tx, "is_in_mempool", None)
+            if callable(in_mp) and in_mp():
+                return True
+            sent_to = getattr(tx, "sent_to", None) or []
+            for peer_entry in sent_to:
+                if isinstance(peer_entry, (list, tuple)) and len(peer_entry) >= 2:
+                    status_name = str(peer_entry[1]).upper()
+                    if "PENDING" in status_name or "SUCCESS" in status_name:
+                        return True
+
+    get_mp_by_tx = getattr(node_rpc, "get_mempool_item_by_tx_id", None)
+    if callable(get_mp_by_tx):
+        try:
+            mp_resp = await get_mp_by_tx(bag.tx_id)
+        except Exception:  # noqa: BLE001
+            mp_resp = None
+        if isinstance(mp_resp, dict) and mp_resp.get("mempool_item") is not None:
+            return True
+        if mp_resp is not None and not isinstance(mp_resp, dict):
+            return True
+
+    get_all_mp = getattr(node_rpc, "get_all_mempool_items", None)
+    if callable(get_all_mp):
+        try:
+            all_mp = await get_all_mp()
+        except Exception:  # noqa: BLE001
+            all_mp = None
+        items = all_mp.get("mempool_items", {}) if isinstance(all_mp, dict) else {}
+        root_hex = bag.root_ph.hex()
+        for item in items.values():
+            additions = item.get("additions", []) if isinstance(item, dict) else getattr(item, "additions", [])
+            for coin in additions:
+                c_ph = coin.get("puzzle_hash", "") if isinstance(coin, dict) else getattr(coin, "puzzle_hash", b"")
+                c_hex = c_ph.removeprefix("0x").lower() if isinstance(c_ph, str) else bytes(c_ph).hex()
+                if c_hex == root_hex:
+                    return True
+
+    return False
 
 
 # --------------------------------------------------------------------------
@@ -325,13 +405,21 @@ async def promote_pending_bags(
         # right before re-sending means a duplicate root would require the
         # original tx to land inside the re-send window (logged loudly).
         if bag.tx_id is not None and (now - bag.created_at) > PENDING_RETRY_SECONDS:
-            logger.warning("re-securing bag %s (tx %s unconfirmed >%ss)", bag.bag_id, bag.tx_id.hex(), PENDING_RETRY_SECONDS)
+            if await _is_tx_still_pending(node_rpc, wallet, bag):
+                logger.info(
+                    "bag %s tx %s still pending in mempool (>%ss); skipping duplicate re-secure",
+                    bag.bag_id,
+                    bag.tx_id.hex(),
+                    PENDING_RETRY_SECONDS,
+                )
+                continue
+            logger.warning("re-securing bag %s (tx %s unconfirmed & evicted >%ss)", bag.bag_id, bag.tx_id.hex(), PENDING_RETRY_SECONDS)
             new_root_ph, _amount, new_tx_id = await secure_bag(wallet=wallet, targets=bag.targets, leaf_width=bag.leaf_width)
             await bag_store.set_status(bag.bag_id, "pending")
             db = await bag_store._connect()  # update root + tx + attempt time in place
             await db.execute(
                 "UPDATE bags SET root_ph = ?, tx_id = ?, created_at = ? WHERE id = ?",
-                (new_root_ph, new_tx_id, now, bag.bag_id),
+                (bytes(new_root_ph), bytes(new_tx_id), int(now), bag.bag_id),
             )
             await db.commit()
 

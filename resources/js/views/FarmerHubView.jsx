@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
     AlertTriangle,
     CheckCircle2,
@@ -21,6 +21,11 @@ import AccessibleTabs from '../Components/modern/AccessibleTabs';
 import CopyButton from '../Components/modern/CopyButton';
 import ResponsiveTable from '../Components/modern/ResponsiveTable';
 import { buildFallbackFarmerAnalytics } from '../lib/seedCapsule';
+import {
+    expectedHrpForNetworkClient,
+    formatMojosToXch,
+    validatePayoutAddressClient,
+} from '../lib/vastCore';
 
 /**
  * Restored 5-Tab Farmer Hub (`FarmerProfile.jsx` heritage + Chia 3.0 PoS 2.0):
@@ -45,10 +50,47 @@ export default function FarmerHubView({
     partialSimStatus,
     onSelectFarmer,
     onNavigateBags,
+    activeNetwork = 'testnet11',
+    announceFieldError,
     motionPaused = false,
     currentTheme,
 }) {
     const [activeTab, setActiveTab] = useState('overview');
+    const [payoutTouched, setPayoutTouched] = useState(false);
+    const announcedPayoutErrRef = useRef('');
+
+    const expectedHrp = expectedHrpForNetworkClient(activeNetwork);
+    const payoutValidation = useMemo(
+        () => validatePayoutAddressClient(payoutInput, activeNetwork),
+        [payoutInput, activeNetwork]
+    );
+    const payoutInvalidVisible = payoutTouched && !payoutValidation.valid;
+
+    const handlePayoutBlur = () => {
+        setPayoutTouched(true);
+        if (!payoutValidation.valid && payoutValidation.error) {
+            if (announcedPayoutErrRef.current !== payoutValidation.error) {
+                announcedPayoutErrRef.current = payoutValidation.error;
+                announceFieldError?.(`Payout address error: ${payoutValidation.error}`);
+            }
+        } else {
+            announcedPayoutErrRef.current = '';
+        }
+    };
+
+    const handleFormSubmit = (e) => {
+        setPayoutTouched(true);
+        if (!payoutValidation.valid) {
+            e.preventDefault();
+            if (payoutValidation.error && announcedPayoutErrRef.current !== payoutValidation.error) {
+                announcedPayoutErrRef.current = payoutValidation.error;
+                announceFieldError?.(`Payout address error: ${payoutValidation.error}`);
+            }
+            return;
+        }
+        announcedPayoutErrRef.current = '';
+        onSaveSettings?.(e);
+    };
 
     const analytics = useMemo(() => {
         if (farmerDetail?.analytics) return farmerDetail.analytics;
@@ -550,7 +592,7 @@ export default function FarmerHubView({
                     <div className="rounded border border-green-500/25 bg-black/60 p-4">
                         <div className="text-[10px] uppercase text-gray-400">Total Settled</div>
                         <div className="mt-1 text-xl font-black text-green-300">
-                            {(farmer.total_paid_mojos / 1e12).toFixed(4)} XCH
+                            {formatMojosToXch(farmer.total_paid_mojos_str ?? farmer.total_paid_mojos, 4)} XCH
                         </div>
                         <div className="text-[11px] text-gray-400">{farmer.blocks_won} blocks won</div>
                     </div>
@@ -567,35 +609,58 @@ export default function FarmerHubView({
 
                 {/* Always-Reachable Chia 3.0 Pooling v2 Farmer Settings (`PR #21479` `signature: null` back-compat) */}
                 <form
-                    onSubmit={onSaveSettings}
-                    className="grid grid-cols-1 gap-4 md:grid-cols-12 items-end border-t border-green-500/20 pt-5 font-mono text-xs"
+                    onSubmit={handleFormSubmit}
+                    noValidate
+                    className="grid grid-cols-1 gap-4 md:grid-cols-12 items-start border-t border-green-500/20 pt-5 font-mono text-xs"
                 >
                     <div className="md:col-span-7">
                         <label htmlFor="farmer-payout-addr" className="block text-[11px] uppercase text-gray-300">
-                            Payout Address (`xch1` / `txch1` Bech32m or `0x` Puzzle Hash)
+                            Payout Address (`{expectedHrp}1` Bech32m for `{activeNetwork}` or `0x` Puzzle Hash)
                         </label>
+                        <span id="farmer-payout-hint" className="vast-field-hint">
+                            Format: {expectedHrp}1… Bech32m coin address ({activeNetwork}) or 0x-prefixed 64-hex puzzle hash. Single-address leaf target (HD wallets scan derived indices separately).
+                        </span>
                         <input
                             id="farmer-payout-addr"
                             type="text"
                             value={payoutInput}
-                            onChange={(e) => onChangePayoutInput(e.target.value)}
-                            className="mt-1 w-full rounded-xs border border-green-500/35 bg-black px-3 py-2 text-xs text-white"
+                            onChange={(e) => onChangePayoutInput?.(e.target.value)}
+                            onBlur={handlePayoutBlur}
+                            aria-invalid={payoutInvalidVisible ? 'true' : 'false'}
+                            aria-describedby={
+                                payoutInvalidVisible
+                                    ? 'farmer-payout-hint farmer-payout-error'
+                                    : 'farmer-payout-hint'
+                            }
+                            data-error="farmer-payout-error"
+                            className={`mt-1 w-full rounded-xs border border-green-500/35 bg-black px-3 py-2 text-xs text-white ${
+                                payoutInvalidVisible ? 'user-invalid-fallback' : ''
+                            }`}
                         />
+                        {payoutInvalidVisible && (
+                            <p id="farmer-payout-error" className="vast-field-error" style={{ display: 'block' }}>
+                                <span role="img" aria-label="Error">❌</span> {payoutValidation.error}
+                            </p>
+                        )}
                     </div>
                     <div className="md:col-span-3">
                         <label htmlFor="farmer-diff-input" className="block text-[11px] uppercase text-gray-300">
                             Suggested Difficulty (&gt;= 10)
                         </label>
+                        <span id="farmer-diff-hint" className="vast-field-hint">
+                            Auto-tuned varDiff floor (&gt;= 10)
+                        </span>
                         <input
                             id="farmer-diff-input"
                             type="number"
                             min="10"
+                            aria-describedby="farmer-diff-hint"
                             value={difficultyInput}
-                            onChange={(e) => onChangeDifficultyInput(e.target.value)}
+                            onChange={(e) => onChangeDifficultyInput?.(e.target.value)}
                             className="mt-1 w-full rounded-xs border border-green-500/35 bg-black px-3 py-2 text-xs text-white"
                         />
                     </div>
-                    <div className="md:col-span-2">
+                    <div className="md:col-span-2 md:pt-8">
                         <button
                             type="submit"
                             className="w-full rounded-xs bg-green-500 px-4 py-2 font-bold uppercase text-black hover:bg-green-400"

@@ -51,7 +51,7 @@ from chia.protocols.pool_protocol import (
 )
 from chia.types.blockchain_format.coin import Coin
 from chia.types.blockchain_format.proof_of_space import verify_and_get_quality_string
-from chia.util.bech32m import decode_puzzle_hash
+from chia.util.bech32m import bech32_decode, decode_puzzle_hash
 from chia.util.byte_types import hexstr_to_bytes
 from chia.util.hash import std_hash
 from chia.util.lru_cache import LRUCache
@@ -468,7 +468,7 @@ class PoolProtocol:
                     singleton_coin_record = await self.node_rpc_client.get_coin_record_by_name(singleton_tip.name())
                     if singleton_coin_record is None:
                         continue
-                    if singleton_coin_record.spent:
+                    if singleton_coin_record.spent_block_index > 0:
                         self.log.warning("Singleton coin %s is spent; will not claim", singleton_coin_record.coin.name())
                         continue
 
@@ -485,10 +485,24 @@ class PoolProtocol:
                     if spend_bundle is None:
                         continue
                     push_tx_response: Dict = await self.node_rpc_client.push_tx(spend_bundle)
-                    if push_tx_response.get("status") == "SUCCESS":
+                    tx_status = push_tx_response.get("status")
+                    if tx_status == "SUCCESS":
                         self.log.info("Submitted claim tx: %s", spend_bundle.name().hex())
+                    elif tx_status == "PENDING":
+                        self.log.warning(
+                            "Claim tx %s returned PENDING (mempool conflict / unconfirmed ancestor; will retry next cycle): %s",
+                            spend_bundle.name().hex(),
+                            push_tx_response,
+                        )
                     else:
-                        self.log.error("Error submitting claim tx: %s", push_tx_response)
+                        structured = push_tx_response.get("structuredError") or {}
+                        structured_data = structured.get("data") if isinstance(structured, dict) else None
+                        err_detail = (
+                            (structured_data.get("error") if isinstance(structured_data, dict) else None)
+                            or push_tx_response.get("error")
+                            or push_tx_response
+                        )
+                        self.log.error("Error submitting claim tx %s: %s", spend_bundle.name().hex(), err_detail)
                 await asyncio.sleep(self.collect_pool_rewards_interval)
             except asyncio.CancelledError:
                 self.log.info("Cancelled collect_pool_rewards_loop, closing")
@@ -719,16 +733,31 @@ class PoolProtocol:
     # helpers
     # ------------------------------------------------------------------ #
     async def validate_payout_instructions(self, payout_instructions: str) -> Optional[str]:
-        """Return the 32-byte puzzle hash hex if the instructions are valid, else None."""
+        """Return the 32-byte puzzle hash hex if the instructions are valid for this pool's network, else None."""
+        cleaned = payout_instructions.strip()
+        if not cleaned:
+            return None
+        expected_hrp = "xch" if str(self.config.network).strip().lower() == "mainnet" else "txch"
+        if "1" in cleaned and not cleaned.startswith("0x") and len(cleaned) != 64:
+            try:
+                hrp, _data = bech32_decode(cleaned)
+                if hrp != expected_hrp:
+                    self.log.warning(
+                        "Rejected payout address with HRP '%s' on network '%s' (expected '%s')",
+                        hrp,
+                        self.config.network,
+                        expected_hrp,
+                    )
+                    return None
+                ph = decode_puzzle_hash(cleaned)
+                if len(ph) == 32:
+                    return ph.hex()
+            except (ValueError, Exception):  # noqa: BLE001 - invalid bech32m address
+                return None
+            return None
         try:
-            ph = decode_puzzle_hash(payout_instructions)
-            if len(ph) == 32:
-                return ph.hex()
-        except (ValueError, Exception):  # noqa: BLE001 - not a Chia address
-            pass
-        try:
-            if len(hexstr_to_bytes(payout_instructions)) == 32:
-                return payout_instructions
+            if len(hexstr_to_bytes(cleaned)) == 32:
+                return cleaned
         except (ValueError, Exception):  # noqa: BLE001 - not a puzzle hash
             pass
         return None
@@ -806,7 +835,7 @@ class PoolProtocol:
 
             assert self.node_rpc_client
             launcher_coin = await self.node_rpc_client.get_coin_record_by_name(request.payload.launcher_id)
-            if launcher_coin is None or not launcher_coin.spent:
+            if launcher_coin is None or launcher_coin.spent_block_index == 0:
                 return error_dict(PoolErrorCode.INVALID_SINGLETON, f"Invalid singleton {request.payload.launcher_id}")
             launcher_solution = await get_coin_spend(self.node_rpc_client, launcher_coin)
             if launcher_solution is None:

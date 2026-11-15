@@ -1,6 +1,7 @@
 //! BIP-350 `bech32m` encoder & decoder for Chia `xch1` / `txch1` <-> `bytes32` puzzle hashes.
 
 use crate::clvm::parse_bytes32;
+use crate::consensus::expected_hrp_for_network;
 
 const CHARSET: &[u8; 32] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 const BECH32M_CONST: u32 = 0x2bc8_30a3;
@@ -150,9 +151,34 @@ pub fn decode_puzzle_hash(address: &str) -> Result<(String, String), String> {
 
 /// Accept either a `0x`/64-hex puzzle hash OR a `bech32m` (`xch1`/`txch1`) address and normalize to `0x`-prefixed hex32.
 pub fn parse_payout_instructions(input: &str) -> Result<String, String> {
+    parse_payout_instructions_for_network(input, None)
+}
+
+/// Accept either a `0x`/64-hex puzzle hash OR a `bech32m` (`xch1`/`txch1`) address, enforcing
+/// that any `bech32m` HRP is a coin payout prefix (`xch` / `txch`) and matches `expected_network`
+/// when provided (`"mainnet"` -> `"xch"`, `"testnet11"` -> `"txch"`).
+pub fn parse_payout_instructions_for_network(
+    input: &str,
+    expected_network: Option<&str>,
+) -> Result<String, String> {
     let trimmed = input.trim();
     if trimmed.contains('1') && !trimmed.starts_with("0x") && trimmed.len() != 64 {
-        let (_, hex32) = decode_puzzle_hash(trimmed)?;
+        let (hrp, hex32) = decode_puzzle_hash(trimmed)?;
+        if hrp != "xch" && hrp != "txch" {
+            return Err(format!(
+                "unsupported payout address prefix '{}1' (expected xch1 or txch1)",
+                hrp
+            ));
+        }
+        if let Some(net) = expected_network {
+            let expected_hrp = expected_hrp_for_network(net);
+            if hrp != expected_hrp {
+                return Err(format!(
+                    "network prefix mismatch: payout address uses '{}1...' but pool network '{}' requires '{}1...'",
+                    hrp, net, expected_hrp
+                ));
+            }
+        }
         Ok(hex32)
     } else {
         let bytes = parse_bytes32(trimmed)?;
@@ -177,5 +203,32 @@ mod tests {
         assert!(txch.starts_with("txch1"));
         assert_eq!(parse_payout_instructions(&txch).unwrap(), ph);
         assert_eq!(parse_payout_instructions(ph).unwrap(), ph);
+    }
+
+    #[test]
+    fn test_parse_payout_instructions_enforces_network_hrp() {
+        let ph = "0x344587cf06a39db471d2cc027504e8688a0a67cce961253500c956c73603fd58";
+        let xch = encode_puzzle_hash(ph, "xch").unwrap();
+        let txch = encode_puzzle_hash(ph, "txch").unwrap();
+        let nft = encode_puzzle_hash(ph, "nft").unwrap();
+
+        assert_eq!(
+            parse_payout_instructions_for_network(&xch, Some("mainnet")).unwrap(),
+            ph
+        );
+        assert_eq!(
+            parse_payout_instructions_for_network(&txch, Some("testnet11")).unwrap(),
+            ph
+        );
+        assert_eq!(
+            parse_payout_instructions_for_network(ph, Some("testnet11")).unwrap(),
+            ph
+        );
+
+        // Cross-network Bech32m mismatch MUST fail (`chia-for-agents` Mistake #8)
+        assert!(parse_payout_instructions_for_network(&xch, Some("testnet11")).is_err());
+        assert!(parse_payout_instructions_for_network(&txch, Some("mainnet")).is_err());
+        // Non-coin Bech32m HRPs (`nft1...`) MUST fail
+        assert!(parse_payout_instructions_for_network(&nft, None).is_err());
     }
 }

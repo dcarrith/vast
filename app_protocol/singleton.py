@@ -51,7 +51,7 @@ async def get_coin_spend(
     node_rpc_client: FullNodeRpcClient, coin_record: CoinRecord
 ) -> Optional[CoinSpend]:
     """Fetch the ``CoinSpend`` for a spent coin, or ``None`` if unspent."""
-    if not coin_record.spent:
+    if coin_record.spent_block_index == 0:
         return None
     return await node_rpc_client.get_puzzle_and_solution(
         coin_record.coin.name(), coin_record.spent_block_index
@@ -96,7 +96,7 @@ async def get_singleton_state(
             if launcher_coin is None:
                 log.warning("Can not find genesis coin %s", launcher_id)
                 return None
-            if not launcher_coin.spent:
+            if launcher_coin.spent_block_index == 0:
                 log.warning("Genesis coin %s not spent", launcher_id)
                 return None
 
@@ -131,7 +131,7 @@ async def get_singleton_state(
             if next_coin_record is None:
                 return None
 
-            if not next_coin_record.spent:
+            if next_coin_record.spent_block_index == 0:
                 if not validate_puzzle_hash(
                     launcher_id,
                     delay_puzzle_hash,

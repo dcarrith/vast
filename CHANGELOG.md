@@ -5,6 +5,23 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] - 2026-11-15
+
+### Added
+- **`chia-for-agents` Consensus & Protocol Hardening (`vast-core`, `vast-gateway`, `vastCore.js`, `coinsetRpc.js`)**:
+  - New `consensus` module embedding canonical Chia consensus constants (`MAX_BLOCK_COST_CLVM = 11B`, `MAX_TX_BLOCK_COST_CLVM = 5.5B`, `MOJOS_PER_XCH = 10^12`, `SINGLETON_AMOUNT_MOJOS = 1`), standard puzzle mod hashes, confirmation depth tiers (`UNCONFIRMED` / `UNBURIED` / `STANDARD_CONFIDENCE` / `HIGH_CONFIDENCE_1H`), and `GET /api/consensus/constants`.
+  - **Live L1 Frontier Ancestor Pruning**: `build_frontier_unwind_plan` (Rust/WASM) and `buildFrontierUnwindPlanClient` (JS) accept `spent_puzzle_hashes` to prune already-spent intermediate `Secure-The-Bag` nodes, compute deterministic `announcement_anchor_id` (`sha256(coin_id || "$")`), and estimate CLVM unwind cost against the `5.5B` transaction block ceiling.
+  - **Opt-In Chia Layer-1 Public RPC (`Coinset`) & Companion Fee Bridge**: Session-scoped opt-in L1 RPC client (`coinsetRpc.js`) supporting `Coinset Testnet11`, `Coinset Mainnet`, and validated custom HTTPS full nodes while preserving the air-gapped `OFFLINE_CAPSULE` default, plus human-confirmed live `push_tx` broadcast and optional `CHIP-0002` WalletConnect companion congestion-fee spends (`ASSERT_COIN_ANNOUNCEMENT`).
+  - **AI Agent Documentation Corpus (`/llms.txt` & `/llms-full.txt`) & MCP `2025-03-26` Resources**: Deterministic generator (`scripts/build-llms-full.mjs` with `--check` CI drift gate), SHA-256 integrity hashes in `/dig.json`, and MCP `resources/list` + `resources/read` (`vast://guide/pooling-v2`, `vast://guide/secure-the-bag`, `vast://consensus/constants`, `vast://security/agent-guardrails`).
+
+### Changed
+- **Exact 64-Bit Mojo Fidelity Above `Number.MAX_SAFE_INTEGER`**: Added `amount_mojos_str` / `total_amount_mojos_str` / `target_amount_mojos_str` across Rust & JS engines, pure `BigInt` `formatMojosToXch`, and `serializeSpendBundleJson` emitting exact unquoted `uint64` literals on the wire.
+- **Python Consensus Engines (`vast_pool` & `app_protocol`)**: Replaced removed `coin_record.spent` attribute accesses with `spent_block_index == 0` / `> 0`, added `created_height` scan bounds and 3-way mempool pending verification (`_is_tx_still_pending`) in `vast_pool/payouts.py` to prevent congestion double-payouts, and handled `push_tx` `status == "PENDING"` plus two-level `structuredError.data.error`.
+
+### Security
+- **TLS Certificate Validation Split**: `AppState` in `vast-gateway` now uses a strict WebPKI `reqwest::Client` for all external HTTPS requests and scopes self-signed TLS acceptance strictly to `.svc.cluster.local` internal Chia RPC pods.
+- **SSRF, Origin & Bech32m Network Guards**: Blocked loopback, RFC1918 private, link-local (`169.254.0.0/16`), and internal `.cluster.local` endpoints on `/api/agents/register` and custom RPC inputs; enforced `xch1` vs `txch1` network HRP matching on `/v2/auth`, `/v2/farmer`, `PATCH /api/farmers/{id}`, and `FarmerHubView`; stripped Unicode BiDi overrides and control characters on untrusted farmer/agent/capsule text.
+
 ## [3.2.0] - 2026-11-11
 
 ### Added

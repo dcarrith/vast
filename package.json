@@ -1,11 +1,13 @@
 {
     "name": "vast-farm",
-    "version": "3.2.0",
+    "version": "3.3.0",
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build && node scripts/build-dapp.mjs",
+        "build": "node scripts/build-llms-full.mjs && vite build && node scripts/build-dapp.mjs",
         "dev": "vite",
+        "llms:build": "node scripts/build-llms-full.mjs",
+        "llms:check": "node scripts/build-llms-full.mjs --check",
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
         "version:check": "node scripts/version.mjs --check",

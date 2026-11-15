@@ -138,6 +138,32 @@ export function isWasmLoaded() {
 export const G2_INFINITY_SIGNATURE =
     '0xc00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000';
 
+export const CHIA_CONSENSUS_CONSTANTS = Object.freeze({
+    MAX_BLOCK_COST_CLVM: 11_000_000_000,
+    MAX_TX_BLOCK_COST_CLVM: 5_500_000_000,
+    COST_PER_BYTE: 12_000,
+    CREATE_COIN_COST: 1_800_000,
+    BASE_BAG_NODE_SPEND_COST: 420_000,
+    MOJOS_PER_XCH: 1_000_000_000_000n,
+    SINGLETON_AMOUNT_MOJOS: 1,
+    STANDARD_CONFIRMATION_BLOCKS: 32,
+    HIGH_CONFIDENCE_1H_BLOCKS: 192,
+    MAINNET_GENESIS_CHALLENGE: 'ccd5bb71183532bff220ba46c268991a3ff07eb358e8255a65c30a2dce0e5fbb',
+    TESTNET11_GENESIS_CHALLENGE: '37a90eb5185a9c4439a91ddc98bbadce7b4feba060d50116a067de66bf236615',
+});
+
+export function formatMojosToXch(mojosInput, decimals = 6) {
+    const raw = typeof mojosInput === 'bigint' ? mojosInput : BigInt(String(mojosInput ?? 0).trim() || '0');
+    const neg = raw < 0n;
+    const abs = neg ? -raw : raw;
+    const whole = abs / 1_000_000_000_000n;
+    const rem = abs % 1_000_000_000_000n;
+    const fullFrac = rem.toString().padStart(12, '0');
+    const clampedDecimals = Math.min(12, Math.max(0, Number(decimals)));
+    const frac = clampedDecimals > 0 ? `.${fullFrac.slice(0, clampedDecimals)}` : '';
+    return `${neg ? '-' : ''}${whole.toString()}${frac}`;
+}
+
 export function intToClvmBytes(value) {
     let n = BigInt(value);
     if (n === 0n) return new Uint8Array(0);
@@ -227,27 +253,56 @@ export function puzzleForTargets(children) {
     return Clvm.pair(Clvm.int(1), Clvm.list(conditions));
 }
 
+export function computeAnnouncementAnchorIdClient(coinIdHex) {
+    const coinBytes = hexToBytes(coinIdHex);
+    if (coinBytes.length !== 32) {
+        throw new Error('coin_id must be 32 bytes');
+    }
+    return '0x' + bytesToHex(sha256Bytes(concatBytes(coinBytes, utf8Encoder.encode('$'))));
+}
+
+export function estimateBagUnwindCostClient(childrenCounts = []) {
+    return childrenCounts.reduce((acc, count) => {
+        const c = Math.max(0, Number(count));
+        const byteEstimate = 48 + c * 40;
+        return (
+            acc +
+            CHIA_CONSENSUS_CONSTANTS.BASE_BAG_NODE_SPEND_COST +
+            c * CHIA_CONSENSUS_CONSTANTS.CREATE_COIN_COST +
+            byteEstimate * CHIA_CONSENSUS_CONSTANTS.COST_PER_BYTE
+        );
+    }, 0);
+}
+
 export function secureTheBagClient(targets, leafWidth = 2) {
     if (leafWidth < 2) throw new Error('leaf_width must be >= 2');
     const seen = new Map();
     const aggregated = [];
 
     for (const t of targets) {
+        const amt = typeof t.amount === 'bigint' ? t.amount : BigInt(String(t.amount_mojos_str ?? t.amount ?? 0));
+        // Filter zero-mojo targets (`chia-for-agents` Mistake #5)
+        if (amt <= 0n) continue;
         const ph = bytesToHex(hexToBytes(t.puzzle_hash));
-        const amt = BigInt(t.amount);
         if (seen.has(ph)) {
             const idx = seen.get(ph);
             aggregated[idx].amountBig += amt;
             aggregated[idx].amount = Number(aggregated[idx].amountBig);
+            aggregated[idx].amount_mojos_str = aggregated[idx].amountBig.toString();
         } else {
             seen.set(ph, aggregated.length);
             aggregated.push({
                 puzzle_hash: ph,
                 amountBig: amt,
                 amount: Number(amt),
+                amount_mojos_str: amt.toString(),
                 launcher_id: t.launcher_id || null,
             });
         }
+    }
+
+    if (aggregated.length === 0) {
+        throw new Error('Secure-The-Bag requires at least one positive-amount target');
     }
 
     const parent_map = {};
@@ -262,7 +317,7 @@ export function secureTheBagClient(targets, leafWidth = 2) {
             const puzzle = puzzleForTargets(chunk.map((c) => ({ puzzle_hash: c.puzzle_hash, amount: c.amountBig })));
             const ph = bytesToHex(Clvm.treeHash(puzzle));
             const revealHex = '0x' + bytesToHex(Clvm.toBytes(puzzle));
-            const amountBig = chunk.reduce((acc, c) => acc + BigInt(c.amountBig ?? c.amount), 0n);
+            const amountBig = chunk.reduce((acc, c) => acc + BigInt(c.amount_mojos_str ?? c.amountBig ?? c.amount), 0n);
 
             for (const c of chunk) {
                 parent_map[c.puzzle_hash] = ph;
@@ -271,15 +326,20 @@ export function secureTheBagClient(targets, leafWidth = 2) {
                 puzzle_hash: ph,
                 amount: Number(amountBig),
                 amountBig: amountBig.toString(),
+                amount_mojos_str: amountBig.toString(),
                 depth_from_leaves: depth,
                 puzzle_reveal_hex: revealHex,
-                children: chunk.map((c) => ({
-                    puzzle_hash: c.puzzle_hash,
-                    amount: Number(c.amountBig ?? c.amount),
-                    launcher_id: c.launcher_id || undefined,
-                })),
+                children: chunk.map((c) => {
+                    const childBig = BigInt(c.amount_mojos_str ?? c.amountBig ?? c.amount);
+                    return {
+                        puzzle_hash: c.puzzle_hash,
+                        amount: Number(childBig),
+                        amount_mojos_str: childBig.toString(),
+                        launcher_id: c.launcher_id || undefined,
+                    };
+                }),
             };
-            next.push({ puzzle_hash: ph, amountBig, amount: Number(amountBig) });
+            next.push({ puzzle_hash: ph, amountBig, amount: Number(amountBig), amount_mojos_str: amountBig.toString() });
         }
 
         if (next.length <= 1) {
@@ -287,12 +347,14 @@ export function secureTheBagClient(targets, leafWidth = 2) {
             return {
                 root_puzzle_hash: root.puzzle_hash,
                 total_amount_mojos: Number(root.amountBig),
+                total_amount_mojos_str: root.amountBig.toString(),
                 leaf_width: leafWidth,
                 leaf_count: aggregated.length,
                 node_count: Object.keys(nodes).length,
                 aggregated_leaves: aggregated.map((a) => ({
                     puzzle_hash: a.puzzle_hash,
                     amount: Number(a.amountBig),
+                    amount_mojos_str: a.amountBig.toString(),
                     launcher_id: a.launcher_id || undefined,
                 })),
                 parent_map,
@@ -304,13 +366,17 @@ export function secureTheBagClient(targets, leafWidth = 2) {
     }
 }
 
-export function buildUnwindPlanClient(bag, genesisParentCoinInfo, targetPuzzleHash) {
+export function buildFrontierUnwindPlanClient(bag, genesisParentCoinInfo, targetPuzzleHash, spentPuzzleHashes = []) {
     const genesisNorm = '0x' + bytesToHex(hexToBytes(genesisParentCoinInfo));
     const targetNorm = bytesToHex(hexToBytes(targetPuzzleHash));
     const leaf = bag.aggregated_leaves.find((l) => l.puzzle_hash === targetNorm);
     if (!leaf) {
         throw new Error(`Leaf puzzle hash 0x${targetNorm} not found in Secure-The-Bag tree`);
     }
+
+    const spentSet = new Set(
+        (spentPuzzleHashes || []).map((h) => bytesToHex(hexToBytes(h)).toLowerCase())
+    );
 
     const ancestors = [];
     let cursor = targetNorm;
@@ -325,20 +391,38 @@ export function buildUnwindPlanClient(bag, genesisParentCoinInfo, targetPuzzleHa
     let currentParent = genesisNorm;
     let rootCoinId = '';
     let valueConserved = true;
+    let prunedSpentHops = 0;
+    let pruningActive = true;
     const coin_spends = [];
+    const activeChildrenCounts = [];
+    let lastActiveCoinId = '';
 
     ancestors.forEach((nodePh, idx) => {
         const node = bag.nodes[nodePh];
-        const sumChildren = node.children.reduce((acc, c) => acc + BigInt(c.amount), 0n);
-        if (sumChildren !== BigInt(node.amount)) valueConserved = false;
-        const coinId = chiaCoinId(currentParent, node.puzzle_hash, node.amount);
+        const nodeAmountBig = BigInt(node.amount_mojos_str ?? node.amountBig ?? node.amount);
+        const sumChildren = node.children.reduce(
+            (acc, c) => acc + BigInt(c.amount_mojos_str ?? c.amountBig ?? c.amount),
+            0n
+        );
+        if (sumChildren !== nodeAmountBig) valueConserved = false;
+        const coinId = chiaCoinId(currentParent, node.puzzle_hash, nodeAmountBig);
         if (idx === 0) rootCoinId = coinId;
+
+        if (pruningActive && spentSet.has(node.puzzle_hash.toLowerCase())) {
+            prunedSpentHops += 1;
+            currentParent = coinId;
+            return;
+        }
+        pruningActive = false;
+        lastActiveCoinId = coinId;
+        activeChildrenCounts.push(node.children.length);
 
         coin_spends.push({
             coin: {
                 parent_coin_info: currentParent,
                 puzzle_hash: '0x' + node.puzzle_hash,
-                amount: node.amount,
+                amount: Number(nodeAmountBig),
+                amount_mojos_str: nodeAmountBig.toString(),
             },
             puzzle_reveal: node.puzzle_reveal_hex,
             solution: '0x80',
@@ -346,15 +430,25 @@ export function buildUnwindPlanClient(bag, genesisParentCoinInfo, targetPuzzleHa
         currentParent = coinId;
     });
 
-    const finalLeafCoinId = chiaCoinId(currentParent, targetNorm, leaf.amount);
+    const leafAmountBig = BigInt(leaf.amount_mojos_str ?? leaf.amountBig ?? leaf.amount);
+    const finalLeafCoinId = chiaCoinId(currentParent, targetNorm, leafAmountBig);
+    const estimatedClvmCost = estimateBagUnwindCostClient(activeChildrenCounts);
+    const anchorSourceCoinId = lastActiveCoinId || finalLeafCoinId;
+    const announcementAnchorId = computeAnnouncementAnchorIdClient(anchorSourceCoinId);
 
     return {
         target_puzzle_hash: '0x' + targetNorm,
-        target_amount_mojos: leaf.amount,
+        target_amount_mojos: Number(leafAmountBig),
+        target_amount_mojos_str: leafAmountBig.toString(),
         genesis_parent_coin_info: genesisNorm,
         root_coin_id: rootCoinId,
         final_leaf_coin_id: finalLeafCoinId,
         hops: coin_spends.length,
+        pruned_spent_hops: prunedSpentHops,
+        leaf_already_created: coin_spends.length === 0,
+        estimated_clvm_cost: estimatedClvmCost,
+        within_tx_block_cost_limit: estimatedClvmCost <= CHIA_CONSENSUS_CONSTANTS.MAX_TX_BLOCK_COST_CLVM,
+        announcement_anchor_id: announcementAnchorId,
         value_conserved: valueConserved,
         verified_client_side: true,
         spend_bundle: {
@@ -362,6 +456,47 @@ export function buildUnwindPlanClient(bag, genesisParentCoinInfo, targetPuzzleHa
             aggregated_signature: G2_INFINITY_SIGNATURE,
         },
     };
+}
+
+export function buildUnwindPlanClient(bag, genesisParentCoinInfo, targetPuzzleHash) {
+    return buildFrontierUnwindPlanClient(bag, genesisParentCoinInfo, targetPuzzleHash, []);
+}
+
+/**
+ * Serializes a Chia `SpendBundle` (or `{ spend_bundle }` RPC wrapper) with exact unquoted
+ * `uint64` integer literals for `coin.amount`, avoiding IEEE-754 precision loss above
+ * `Number.MAX_SAFE_INTEGER` (`9,007,199,254,740,991` mojos ≈ `9,007.20 XCH`).
+ */
+export function serializeSpendBundleJson(payload, pretty = true) {
+    const isWrapped = Boolean(payload && payload.spend_bundle && Array.isArray(payload.spend_bundle.coin_spends));
+    const bundle = isWrapped ? payload.spend_bundle : payload;
+    const sentinelPrefix = '__VAST_U64_START__';
+    const sentinelSuffix = '__VAST_U64_END__';
+
+    const normalizedBundle = {
+        coin_spends: (bundle?.coin_spends || []).map((cs) => {
+            const exactAmountStr = BigInt(
+                String(cs?.coin?.amount_mojos_str ?? cs?.coin?.amount ?? 0)
+            ).toString();
+            return {
+                coin: {
+                    parent_coin_info: cs.coin.parent_coin_info,
+                    puzzle_hash: cs.coin.puzzle_hash,
+                    amount: `${sentinelPrefix}${exactAmountStr}${sentinelSuffix}`,
+                },
+                puzzle_reveal: cs.puzzle_reveal,
+                solution: cs.solution,
+            };
+        }),
+        aggregated_signature: bundle?.aggregated_signature || G2_INFINITY_SIGNATURE,
+    };
+
+    const targetObj = isWrapped ? { spend_bundle: normalizedBundle } : normalizedBundle;
+    const rawJson = JSON.stringify(targetObj, null, pretty ? 2 : 0);
+    return rawJson.replace(
+        new RegExp(`"${sentinelPrefix}(\\d+)${sentinelSuffix}"`, 'g'),
+        '$1'
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -456,6 +591,312 @@ export function encodePuzzleHashBech32m(puzzleHashHex, hrp = 'xch') {
     const pm = (bech32Polymod(values) ^ BECH32M_CONST) >>> 0;
     const checksum = [0, 1, 2, 3, 4, 5].map((i) => (pm >>> (5 * (5 - i))) & 31);
     return `${hrp}1` + [...data5, ...checksum].map((d) => BECH32_CHARSET[d]).join('');
+}
+
+export function decodePuzzleHashBech32m(address) {
+    const trimmed = String(address || '').trim();
+    if (!trimmed) throw new Error('Empty Bech32m address');
+    if (trimmed !== trimmed.toLowerCase() && trimmed !== trimmed.toUpperCase()) {
+        throw new Error('Mixed-case Bech32m address is invalid');
+    }
+    const lower = trimmed.toLowerCase();
+    const pos = lower.lastIndexOf('1');
+    if (pos < 1 || pos + 7 > lower.length) {
+        throw new Error('Invalid Bech32m separator position');
+    }
+    const hrp = lower.slice(0, pos);
+    const dataPart = lower.slice(pos + 1);
+    const data = [];
+    for (let i = 0; i < dataPart.length; i++) {
+        const idx = BECH32_CHARSET.indexOf(dataPart[i]);
+        if (idx === -1) throw new Error(`Invalid Bech32m character '${dataPart[i]}'`);
+        data.push(idx);
+    }
+    if (bech32Polymod([...hrpExpand(hrp), ...data]) !== BECH32M_CONST) {
+        throw new Error('Invalid BIP-350 Bech32m checksum');
+    }
+    const payload5 = data.slice(0, -6);
+    let acc = 0;
+    let bits = 0;
+    const out = [];
+    for (const value of payload5) {
+        acc = (acc << 5) | value;
+        bits += 5;
+        while (bits >= 8) {
+            bits -= 8;
+            out.push((acc >> bits) & 0xff);
+        }
+    }
+    if (bits >= 5 || ((acc << (8 - bits)) & 0xff) !== 0) {
+        throw new Error('Invalid Bech32m zero padding');
+    }
+    if (out.length !== 32) {
+        throw new Error(`Expected 32-byte puzzle hash, decoded ${out.length} bytes`);
+    }
+    return {
+        hrp,
+        puzzleHashHex: '0x' + bytesToHex(new Uint8Array(out)),
+    };
+}
+
+export function expectedHrpForNetworkClient(network = 'testnet11') {
+    return String(network || '').trim().toLowerCase() === 'mainnet' ? 'xch' : 'txch';
+}
+
+export function validatePayoutAddressClient(input, expectedNetwork = 'testnet11') {
+    const raw = String(input || '').trim();
+    const expectedHrp = expectedHrpForNetworkClient(expectedNetwork);
+    if (!raw) {
+        return {
+            valid: false,
+            puzzleHashHex: null,
+            hrp: null,
+            isBech32m: false,
+            error: `Enter a ${expectedHrp}1... Bech32m address or 0x-prefixed 64-character puzzle hash.`,
+        };
+    }
+
+    const cleanHex = raw.replace(/^0x/i, '');
+    if (/^[0-9a-fA-F]{64}$/.test(cleanHex) && (raw.startsWith('0x') || raw.startsWith('0X') || raw.length === 64)) {
+        return {
+            valid: true,
+            puzzleHashHex: '0x' + cleanHex.toLowerCase(),
+            hrp: null,
+            isBech32m: false,
+            error: null,
+        };
+    }
+
+    try {
+        const { hrp, puzzleHashHex } = decodePuzzleHashBech32m(raw);
+        if (hrp !== 'xch' && hrp !== 'txch') {
+            return {
+                valid: false,
+                puzzleHashHex: null,
+                hrp,
+                isBech32m: true,
+                error: `Unsupported address prefix '${hrp}1' — payouts require a coin address (${expectedHrp}1...), not an NFT or DID identifier.`,
+            };
+        }
+        if (hrp !== expectedHrp) {
+            return {
+                valid: false,
+                puzzleHashHex: null,
+                hrp,
+                isBech32m: true,
+                error: `Network prefix mismatch: got '${hrp}1...' on '${expectedNetwork}' (expected '${expectedHrp}1...').`,
+            };
+        }
+        return {
+            valid: true,
+            puzzleHashHex,
+            hrp,
+            isBech32m: true,
+            error: null,
+        };
+    } catch (err) {
+        return {
+            valid: false,
+            puzzleHashHex: null,
+            hrp: null,
+            isBech32m: false,
+            error: err?.message || `Invalid ${expectedHrp}1... Bech32m address or 32-byte puzzle hash.`,
+        };
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 5b. Untrusted Text Sanitization, Origin Verification (`validate-origins`), & SSRF Guard
+// ---------------------------------------------------------------------------
+
+export function sanitizeUntrustedTextClient(raw, maxChars = 256) {
+    const str = String(raw ?? '');
+    let out = '';
+    let count = 0;
+    for (const ch of str) {
+        if (count >= maxChars) break;
+        const cp = ch.codePointAt(0);
+        // Strip Unicode BiDi overrides & isolates (`chia-for-agents` prompt-injection guardrail)
+        if (
+            (cp >= 0x202a && cp <= 0x202e) ||
+            (cp >= 0x2066 && cp <= 0x2069) ||
+            cp === 0x200e ||
+            cp === 0x200f ||
+            cp === 0x061c
+        ) {
+            continue;
+        }
+        if (cp < 0x20 || cp === 0x7f) {
+            if (ch === '\n' || ch === '\t') {
+                out += ' ';
+                count += 1;
+            }
+            continue;
+        }
+        out += ch;
+        count += 1;
+    }
+    return out.trim();
+}
+
+/**
+ * Verifies same-origin equality using Modern Web Guidance (`validate-origins`):
+ * feature-detects `Origin` in `globalThis` (`Origin.from(...)` + `.isSameOrigin(...)`)
+ * and falls back to `new URL(...)` while explicitly rejecting `'null'` opaque origins.
+ */
+export function isTrustedSameOriginClient(candidate, trustedUrl) {
+    if ('Origin' in globalThis && typeof globalThis.Origin?.from === 'function') {
+        try {
+            const candidateOrigin = globalThis.Origin.from(candidate);
+            const trustedOrigin = globalThis.Origin.from(trustedUrl);
+            if (!candidateOrigin || !trustedOrigin || candidateOrigin.opaque || trustedOrigin.opaque) {
+                return false;
+            }
+            return Boolean(candidateOrigin.isSameOrigin(trustedOrigin));
+        } catch {
+            return false;
+        }
+    }
+
+    let candidateParsed;
+    let trustedParsed;
+    try {
+        candidateParsed = new URL(String(candidate));
+        trustedParsed = new URL(String(trustedUrl));
+    } catch {
+        return false;
+    }
+    return (
+        candidateParsed.origin !== 'null' &&
+        trustedParsed.origin !== 'null' &&
+        candidateParsed.origin === trustedParsed.origin
+    );
+}
+
+function isBlockedPrivateHost(hostname, allowLocalhost = false) {
+    const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+    if (!host) return true;
+    if (
+        host === 'localhost' ||
+        host.endsWith('.localhost') ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        host.endsWith('.svc') ||
+        host.endsWith('.cluster.local')
+    ) {
+        return !(allowLocalhost && host === 'localhost');
+    }
+
+    // IPv4 literal inspection
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+        const octets = host.split('.').map((p) => Number(p));
+        if (octets.some((o) => Number.isNaN(o) || o < 0 || o > 255)) return true;
+        const [a, b] = octets;
+        if (a === 127) return !allowLocalhost;
+        if (
+            a === 0 ||
+            a === 10 ||
+            (a === 172 && b >= 16 && b <= 31) ||
+            (a === 192 && b === 168) ||
+            (a === 169 && b === 254) ||
+            (a === 100 && b >= 64 && b <= 127) ||
+            a >= 224
+        ) {
+            return true;
+        }
+        return false;
+    }
+
+    // IPv6 literal inspection
+    if (host.includes(':')) {
+        if (host === '::1' || host === '0:0:0:0:0:0:0:1') return !allowLocalhost;
+        if (
+            host === '::' ||
+            host.startsWith('fc') ||
+            host.startsWith('fd') ||
+            host.startsWith('fe8') ||
+            host.startsWith('fe9') ||
+            host.startsWith('fea') ||
+            host.startsWith('feb') ||
+            host.startsWith('::ffff:127.') ||
+            host.startsWith('::ffff:10.') ||
+            host.startsWith('::ffff:192.168.') ||
+            host.startsWith('::ffff:169.254.')
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function validateExternalEndpointClient(
+    uri,
+    { allowDig = false, allowLocalhostHttp = false } = {}
+) {
+    const trimmed = String(uri || '').trim();
+    if (!trimmed) {
+        return { valid: false, normalizedOrigin: null, url: null, error: 'Enter an HTTPS endpoint URL.' };
+    }
+    if (allowDig && trimmed.toLowerCase().startsWith('dig://')) {
+        const rest = trimmed.slice(6);
+        const host = rest.split(/[/?#]/)[0];
+        if (!host || host.includes('@') || isBlockedPrivateHost(host.split(':')[0], false)) {
+            return {
+                valid: false,
+                normalizedOrigin: null,
+                url: null,
+                error: 'dig:// URI must reference a public host without credentials or private/link-local IPs.',
+            };
+        }
+        return { valid: true, normalizedOrigin: `dig://${host.toLowerCase()}`, url: trimmed, error: null };
+    }
+
+    let parsed;
+    try {
+        parsed = new URL(trimmed);
+    } catch {
+        return { valid: false, normalizedOrigin: null, url: null, error: 'Malformed URL syntax.' };
+    }
+
+    if (parsed.username || parsed.password) {
+        return {
+            valid: false,
+            normalizedOrigin: null,
+            url: null,
+            error: 'Embedded URL credentials (user:pass@) are rejected.',
+        };
+    }
+
+    const protocol = parsed.protocol.toLowerCase();
+    const isLocalHttpAllowed =
+        allowLocalhostHttp &&
+        protocol === 'http:' &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+
+    if (protocol !== 'https:' && !isLocalHttpAllowed) {
+        return {
+            valid: false,
+            normalizedOrigin: null,
+            url: null,
+            error: 'Only https:// endpoints are permitted for external RPC/gateway connections.',
+        };
+    }
+
+    if (parsed.origin === 'null' || isBlockedPrivateHost(parsed.hostname, isLocalHttpAllowed)) {
+        return {
+            valid: false,
+            normalizedOrigin: null,
+            url: null,
+            error: 'Loopback, RFC1918 private, link-local (169.254.0.0/16), and internal cluster hosts are blocked (SSRF protection).',
+        };
+    }
+
+    return {
+        valid: true,
+        normalizedOrigin: parsed.origin,
+        url: parsed.toString().replace(/\/+$/, ''),
+        error: null,
+    };
 }
 
 // ---------------------------------------------------------------------------
@@ -597,7 +1038,9 @@ export function mintDbrainCapsuleClient({
         ? String(author_did).trim()
         : 'did:chia109d7zvka4n9y7na0c6n5u3aa3srz67fa267eht6h2af4jun4k07qst9eyx';
     const cleanLobe = String(lobe || 'procedural').trim().toLowerCase();
-    const canonical = `${DBRAIN_PROTOCOL_VERSION}|${cleanStore}|${cleanLobe}|${String(title || '').trim()}|${String(content || '').trim()}|${cleanDid}`;
+    const safeTitle = sanitizeUntrustedTextClient(title, 180);
+    const safeContent = sanitizeUntrustedTextClient(content, 2000);
+    const canonical = `${DBRAIN_PROTOCOL_VERSION}|${cleanStore}|${cleanLobe}|${safeTitle}|${safeContent}|${cleanDid}`;
     const contentDigest = bytesToHex(sha256Bytes(utf8Encoder.encode(canonical)));
     const capsuleId = `cap_${contentDigest.slice(0, 16)}`;
     const sigDigest = bytesToHex(
@@ -613,8 +1056,8 @@ export function mintDbrainCapsuleClient({
         protocol: DBRAIN_PROTOCOL_VERSION,
         store_id: cleanStore,
         lobe: cleanLobe,
-        title: String(title || '').trim(),
-        content: String(content || '').trim(),
+        title: safeTitle,
+        content: safeContent,
         author_did: cleanDid,
         tags,
         content_hash: `0x${contentDigest}`,
@@ -625,7 +1068,7 @@ export function mintDbrainCapsuleClient({
             domain: DBRAIN_CLEAR_SIGN_DOMAIN,
             chip_standards: ['CHIP-0028', 'CHIP-0043'],
             signer_did: cleanDid,
-            human_summary: `Anchor [${cleanLobe}] capsule '${String(title || '').trim()}' into Chia DataLayer store`,
+            human_summary: `Anchor [${cleanLobe}] capsule '${safeTitle}' into Chia DataLayer store`,
             payload_sha256: `0x${contentDigest}`,
             signature_hex: `0x${sigDigest}`,
             pqc_suite: PQC_HYBRID_SUITE,

@@ -37,7 +37,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm install --legacy-peer-deps --no-audit --no-fund
 
-COPY index.html vite.config.js tailwind.config.js postcss.config.js ./
+COPY VERSION index.html vite.config.js tailwind.config.js postcss.config.js ./
 COPY public ./public
 COPY resources ./resources
 COPY scripts ./scripts
@@ -46,7 +46,8 @@ COPY scripts ./scripts
 RUN rm -rf public/storage public/index.php && mkdir -p public/wasm public/reports dist/wasm
 COPY --from=rust-builder /build/rust/target/wasm32-unknown-unknown/release/vast_core.wasm ./public/wasm/vast_core.wasm
 
-RUN npx vite build && \
+RUN node scripts/build-llms-full.mjs && \
+    npx vite build && \
     rm -rf dist/reports dist/frontend-coverage dist/coverage && \
     mkdir -p dist/wasm && \
     cp public/wasm/vast_core.wasm dist/wasm/vast_core.wasm && \
@@ -57,7 +58,7 @@ RUN npx vite build && \
 # -----------------------------------------------------------------------------
 FROM alpine:3.21 AS runtime
 
-ARG VAST_VERSION="3.2.0"
+ARG VAST_VERSION="3.3.0"
 ARG VAST_GIT_SHA="dev"
 ARG VAST_BUILD_DATE="unknown"
 

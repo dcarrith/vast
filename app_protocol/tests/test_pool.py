@@ -8,6 +8,8 @@ pool-contract puzzle hash) — both run before any chain lookup.
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 from chia.protocols.pool_protocol import PoolErrorCode, PostPartialPayload, PostPartialRequest
 from chia.types.blockchain_format.proof_of_space import ProofOfSpace
@@ -18,6 +20,7 @@ from chia_rs.sized_ints import uint16, uint32, uint64, uint8
 
 from app_protocol.pool import PoolProtocol
 from app_protocol.record import FarmerRecord
+from app_protocol.singleton import get_coin_spend
 from conftest import LAUNCHER_ID, TARGET_PH, PAYOUT_PH, ph
 
 
@@ -82,15 +85,44 @@ async def test_validate_payout_instructions(pool: PoolProtocol, instructions: st
 
 
 async def test_validate_payout_instructions_bech32m_mainnet(pool: PoolProtocol) -> None:
+    mainnet_pool = PoolProtocol(dataclasses.replace(pool.config, network="mainnet"), store=pool.store)
     address = encode_puzzle_hash(PAYOUT_PH, "xch")
+    txch_address = encode_puzzle_hash(PAYOUT_PH, "txch")
     assert address.startswith("xch1")
-    assert await pool.validate_payout_instructions(address) == PAYOUT_PH.hex()
+    assert await mainnet_pool.validate_payout_instructions(address) == PAYOUT_PH.hex()
+    # Cross-network testnet address on mainnet pool MUST be rejected (`chia-for-agents` Mistake #8)
+    assert await mainnet_pool.validate_payout_instructions(txch_address) is None
 
 
 async def test_validate_payout_instructions_bech32m_testnet(pool: PoolProtocol) -> None:
     address = encode_puzzle_hash(PAYOUT_PH, "txch")
+    xch_address = encode_puzzle_hash(PAYOUT_PH, "xch")
+    nft_address = encode_puzzle_hash(PAYOUT_PH, "nft")
     assert address.startswith("txch1")
     assert await pool.validate_payout_instructions(address) == PAYOUT_PH.hex()
+    # Cross-network mainnet address or non-coin HRP on testnet11 pool MUST be rejected
+    assert await pool.validate_payout_instructions(xch_address) is None
+    assert await pool.validate_payout_instructions(nft_address) is None
+
+
+async def test_get_coin_spend_relies_on_spent_block_index_without_spent_attr() -> None:
+    class _NoSpentAttrCoinRecord:
+        def __init__(self, spent_block_index: int) -> None:
+            self.spent_block_index = spent_block_index
+
+            class _Coin:
+                @staticmethod
+                def name() -> bytes32:
+                    return LAUNCHER_ID
+
+            self.coin = _Coin()
+
+    class _StubNode:
+        async def get_puzzle_and_solution(self, coin_id: bytes32, height: int):
+            return (coin_id, height)
+
+    assert await get_coin_spend(_StubNode(), _NoSpentAttrCoinRecord(0)) is None
+    assert await get_coin_spend(_StubNode(), _NoSpentAttrCoinRecord(123)) == (LAUNCHER_ID, 123)
 
 
 # ---------------------------------------------------------------------- #

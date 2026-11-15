@@ -49,12 +49,21 @@ export default function ModalDialog({ open, onClose, title, subtitle, children }
         }
     };
 
+    const handleDialogClose = () => {
+        const dialog = dialogRef.current;
+        const action = dialog?.returnValue || '';
+        if (dialog) {
+            dialog.returnValue = '';
+        }
+        onClose?.(action);
+    };
+
     return (
         <dialog
             ref={dialogRef}
             closedby="any"
             aria-labelledby={titleId}
-            onClose={() => onClose?.()}
+            onClose={handleDialogClose}
             onClick={handlePointerClick}
             className="vast-dialog shadow-2xl"
         >

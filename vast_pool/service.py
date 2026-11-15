@@ -144,8 +144,17 @@ class BagService(Service):
                 for user, amount in payouts_map.items()
             ]
             root_ph, root_amount, tx_id = await payouts.secure_bag(wallet=self.wallet, targets=targets, leaf_width=self.bag_leaf_width)
+            bstate = getattr(self, "blockchain_state", None) or {}
+            peak_obj = bstate.get("peak") if isinstance(bstate, dict) else None
+            created_height = int(getattr(peak_obj, "height", 0) or 0)
             bag_id = await self.bag_store.add_pending(
-                root_ph=root_ph, root_amount=root_amount, leaf_width=self.bag_leaf_width, targets=targets, tx_id=tx_id, created_at=timestamp
+                root_ph=root_ph,
+                root_amount=root_amount,
+                leaf_width=self.bag_leaf_width,
+                targets=targets,
+                tx_id=tx_id,
+                created_at=timestamp,
+                created_height=created_height,
             )
             logger.info("escrowed %d payouts (%s mojos) in bag %s root=%s", len(targets), root_amount, bag_id, root_ph.hex())
             await self.store.add_payout(timestamp=timestamp)

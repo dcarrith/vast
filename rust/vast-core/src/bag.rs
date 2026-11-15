@@ -6,11 +6,15 @@
 //! farmer to permissionlessly unwind their own payout from a single on-chain root coin with
 //! zero signatures (`G2Element` infinity) even if the pool disappears forever.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::clvm::{coin_name, normalize_hex32, parse_bytes32, ClvmNode};
+use crate::consensus::{
+    BYTE_COST_PER_BYTE, CREATE_COIN_ANNOUNCEMENT_COST, CREATE_COIN_COST, MAX_TX_CLVM_COST,
+};
 
 /// Canonical 96-byte BLS12-381 G2 identity / infinity signature in Chia `0x`-prefixed hex.
 pub const G2_INFINITY_SIGNATURE: &str = "0xc00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
@@ -35,6 +39,8 @@ pub struct BagTarget {
 pub struct BagNode {
     pub puzzle_hash: String,
     pub amount: u64,
+    #[serde(default)]
+    pub amount_mojos_str: String,
     pub depth_from_leaves: usize,
     pub puzzle_reveal_hex: String,
     pub children: Vec<BagTarget>,
@@ -45,6 +51,8 @@ pub struct BagNode {
 pub struct SecuredBag {
     pub root_puzzle_hash: String,
     pub total_amount_mojos: u64,
+    #[serde(default)]
+    pub total_amount_mojos_str: String,
     pub leaf_width: usize,
     pub leaf_count: usize,
     pub node_count: usize,
@@ -91,22 +99,33 @@ pub struct ChiaSpendBundle {
 pub struct UnwindPlan {
     pub target_puzzle_hash: String,
     pub target_amount_mojos: u64,
+    pub target_amount_mojos_str: String,
     pub genesis_parent_coin_info: String,
     pub root_coin_id: String,
     pub final_leaf_coin_id: String,
     pub hops: usize,
+    pub pruned_spent_hops: usize,
+    pub leaf_already_created: bool,
+    pub estimated_clvm_cost: u64,
+    pub within_tx_block_cost_limit: bool,
+    /// `0x`-hex `SHA256(first_unspent_coin_id || b"$")` used by optional companion fee coins via `ASSERT_COIN_ANNOUNCEMENT (61)`.
+    pub announcement_anchor_id: Option<String>,
     pub value_conserved: bool,
     pub spend_bundle: ChiaSpendBundle,
 }
 
 /// Merge duplicate target puzzle hashes while preserving first-seen insertion order
-/// (matches Python 3.7+ `dict` ordering in `vast_pool/bag.py::aggregate_targets`).
+/// and filtering zero-mojo targets (`t.amount == 0`) to prevent invalid 0-value coins
+/// (matches `vast_pool/bag.py::aggregate_targets`).
 pub fn aggregate_targets(targets: &[BagTarget]) -> Result<Vec<BagTarget>, String> {
     let mut index_map: HashMap<String, usize> = HashMap::new();
     let mut aggregated: Vec<BagTarget> = Vec::new();
 
     for t in targets {
         let norm_ph = normalize_hex32(&t.puzzle_hash)?;
+        if t.amount == 0 {
+            continue;
+        }
         if let Some(&idx) = index_map.get(&norm_ph) {
             aggregated[idx].amount = aggregated[idx]
                 .amount
@@ -191,6 +210,7 @@ pub fn secure_the_bag(targets: &[BagTarget], leaf_width: usize) -> Result<Secure
                 BagNode {
                     puzzle_hash: ph.clone(),
                     amount,
+                    amount_mojos_str: amount.to_string(),
                     depth_from_leaves: depth,
                     puzzle_reveal_hex,
                     children: chunk.to_vec(),
@@ -212,6 +232,7 @@ pub fn secure_the_bag(targets: &[BagTarget], leaf_width: usize) -> Result<Secure
             return Ok(SecuredBag {
                 root_puzzle_hash: root.puzzle_hash,
                 total_amount_mojos: root.amount,
+                total_amount_mojos_str: root.amount.to_string(),
                 leaf_width,
                 leaf_count: aggregated.len(),
                 node_count: nodes.len(),
@@ -226,15 +247,65 @@ pub fn secure_the_bag(targets: &[BagTarget], leaf_width: usize) -> Result<Secure
     }
 }
 
+/// Estimates total CLVM + condition + serialized byte cost of a Secure-The-Bag unwind `SpendBundle`
+/// against Chia's `MAX_TX_CLVM_COST` (`5_500_000_000`) ceiling (`chia-for-agents/constants.json`).
+pub fn estimate_bag_unwind_cost(spends: &[ChiaCoinSpend], children_counts: &[usize]) -> u64 {
+    spends
+        .iter()
+        .enumerate()
+        .map(|(i, sp)| {
+            let reveal_bytes = sp
+                .puzzle_reveal
+                .strip_prefix("0x")
+                .unwrap_or(&sp.puzzle_reveal)
+                .len()
+                / 2;
+            let sol_bytes = sp
+                .solution
+                .strip_prefix("0x")
+                .unwrap_or(&sp.solution)
+                .len()
+                / 2;
+            // Coin descriptor (parent 32B + puzzle_hash 32B + u64 8B) + reveal + solution
+            let wire_bytes = (72 + reveal_bytes + sol_bytes) as u64;
+            let children = children_counts.get(i).copied().unwrap_or(0) as u64;
+            let byte_cost = wire_bytes.saturating_mul(BYTE_COST_PER_BYTE);
+            let cond_cost = CREATE_COIN_ANNOUNCEMENT_COST
+                .saturating_add(children.saturating_mul(CREATE_COIN_COST))
+                .saturating_add(40);
+            byte_cost.saturating_add(cond_cost)
+        })
+        .fold(0u64, u64::saturating_add)
+}
+
+/// Computes `0x` + hex `SHA256(coin_id_bytes || b"$")` matching `[0x3c, b"$"]` (`CREATE_COIN_ANNOUNCEMENT "$"`).
+pub fn compute_announcement_anchor_id(coin_id_hex: &str) -> Result<String, String> {
+    let coin_bytes = parse_bytes32(coin_id_hex)?;
+    let mut hasher = Sha256::new();
+    hasher.update(coin_bytes);
+    hasher.update(b"$");
+    Ok(format!("0x{}", hex::encode(hasher.finalize())))
+}
+
 /// Generate a signature-free Chia `SpendBundle` that permissionlessly unwinds a specific
-/// leaf payout (`target_puzzle_hash`) from the funded root coin (`genesis_parent_coin_info`).
-pub fn build_unwind_plan(
+/// leaf payout (`target_puzzle_hash`) from the funded root coin (`genesis_parent_coin_info`),
+/// pruning any intermediate ancestor hops already spent on-chain (`spent_puzzle_hashes` — accepts
+/// either 32-byte node puzzle hashes or 32-byte node coin IDs).
+pub fn build_frontier_unwind_plan(
     bag: &SecuredBag,
     genesis_parent_coin_info: &str,
     target_puzzle_hash: &str,
+    spent_puzzle_hashes: &[String],
 ) -> Result<UnwindPlan, String> {
     let genesis_bytes = parse_bytes32(genesis_parent_coin_info)?;
     let norm_target = normalize_hex32(target_puzzle_hash)?;
+
+    let mut spent_set: HashSet<String> = HashSet::with_capacity(spent_puzzle_hashes.len());
+    for s in spent_puzzle_hashes {
+        if !s.trim().is_empty() {
+            spent_set.insert(normalize_hex32(s)?);
+        }
+    }
 
     let leaf = bag
         .aggregated_leaves
@@ -257,13 +328,16 @@ pub fn build_unwind_plan(
         return Err("broken parent chain in SecuredBag".to_string());
     }
 
-    // Reverse so we spend top-down: root coin first, down to the immediate parent of leaf.
+    // Reverse so we walk top-down: root coin first, down to the immediate parent of leaf.
     ancestor_hashes.reverse();
 
     let mut current_parent = genesis_bytes;
-    let mut coin_spends = Vec::with_capacity(ancestor_hashes.len());
+    let mut full_spends = Vec::with_capacity(ancestor_hashes.len());
+    let mut full_children_counts = Vec::with_capacity(ancestor_hashes.len());
+    let mut full_coin_ids_norm = Vec::with_capacity(ancestor_hashes.len());
     let mut root_coin_id = String::new();
     let mut all_conserved = true;
+    let mut deepest_spent_idx: Option<usize> = None;
 
     for (idx, node_ph) in ancestor_hashes.iter().enumerate() {
         let node = bag
@@ -277,11 +351,18 @@ pub fn build_unwind_plan(
         }
 
         let this_coin_id = coin_name(&current_parent, &node_ph_bytes, node.amount);
+        let this_coin_hex = hex::encode(this_coin_id);
         if idx == 0 {
-            root_coin_id = format!("0x{}", hex::encode(this_coin_id));
+            root_coin_id = format!("0x{}", this_coin_hex);
         }
 
-        coin_spends.push(ChiaCoinSpend {
+        if spent_set.contains(&node.puzzle_hash) || spent_set.contains(&this_coin_hex) {
+            deepest_spent_idx = Some(idx);
+        }
+
+        full_coin_ids_norm.push(this_coin_hex);
+        full_children_counts.push(node.children.len());
+        full_spends.push(ChiaCoinSpend {
             coin: ChiaCoin {
                 parent_coin_info: format!("0x{}", hex::encode(current_parent)),
                 puzzle_hash: format!("0x{}", node.puzzle_hash),
@@ -297,20 +378,49 @@ pub fn build_unwind_plan(
 
     let leaf_ph_bytes = parse_bytes32(&norm_target)?;
     let final_leaf_id = coin_name(&current_parent, &leaf_ph_bytes, leaf.amount);
+    let final_leaf_hex = hex::encode(final_leaf_id);
+
+    let start_idx = deepest_spent_idx.map(|i| i + 1).unwrap_or(0);
+    let pruned_spent_hops = start_idx;
+    let coin_spends: Vec<ChiaCoinSpend> = full_spends.into_iter().skip(start_idx).collect();
+    let active_children_counts: Vec<usize> =
+        full_children_counts.into_iter().skip(start_idx).collect();
+    let leaf_already_created = coin_spends.is_empty();
+    let estimated_clvm_cost = estimate_bag_unwind_cost(&coin_spends, &active_children_counts);
+    let within_tx_block_cost_limit = estimated_clvm_cost <= MAX_TX_CLVM_COST;
+    let announcement_anchor_id = full_coin_ids_norm
+        .get(start_idx)
+        .map(|cid| compute_announcement_anchor_id(cid))
+        .transpose()?;
 
     Ok(UnwindPlan {
         target_puzzle_hash: format!("0x{}", norm_target),
         target_amount_mojos: leaf.amount,
+        target_amount_mojos_str: leaf.amount.to_string(),
         genesis_parent_coin_info: format!("0x{}", hex::encode(genesis_bytes)),
         root_coin_id,
-        final_leaf_coin_id: format!("0x{}", hex::encode(final_leaf_id)),
+        final_leaf_coin_id: format!("0x{}", final_leaf_hex),
         hops: coin_spends.len(),
+        pruned_spent_hops,
+        leaf_already_created,
+        estimated_clvm_cost,
+        within_tx_block_cost_limit,
+        announcement_anchor_id,
         value_conserved: all_conserved,
         spend_bundle: ChiaSpendBundle {
             coin_spends,
             aggregated_signature: G2_INFINITY_SIGNATURE.to_string(),
         },
     })
+}
+
+/// Generate a full top-down signature-free Chia `SpendBundle` from the root coin (`spent_puzzle_hashes = []`).
+pub fn build_unwind_plan(
+    bag: &SecuredBag,
+    genesis_parent_coin_info: &str,
+    target_puzzle_hash: &str,
+) -> Result<UnwindPlan, String> {
+    build_frontier_unwind_plan(bag, genesis_parent_coin_info, target_puzzle_hash, &[])
 }
 
 #[cfg(test)]
@@ -410,5 +520,95 @@ mod tests {
         let bag = secure_the_bag(&targets, 2).expect("secure_the_bag should succeed");
         assert_eq!(bag.leaf_count, 3);
         assert_eq!(bag.root_puzzle_hash, ROOT_HASH);
+    }
+
+    #[test]
+    fn test_zero_amount_targets_filtered_and_above_max_safe_integer_precision() {
+        // Odd mojo value strictly exceeding IEEE-754 `Number.MAX_SAFE_INTEGER` (`9_007_199_254_740_991`)
+        let odd_large_mojos: u64 = 10_000_000_000_000_001;
+        let targets = vec![
+            BagTarget {
+                puzzle_hash: T1_PH.to_string(),
+                amount: odd_large_mojos,
+                launcher_id: None,
+            },
+            BagTarget {
+                puzzle_hash: T2_PH.to_string(),
+                amount: 0, // zero-mojo target MUST be filtered out (`chia-for-agents` Mistake #5)
+                launcher_id: None,
+            },
+            BagTarget {
+                puzzle_hash: T3_PH.to_string(),
+                amount: T2_AMOUNT,
+                launcher_id: None,
+            },
+        ];
+
+        let bag = secure_the_bag(&targets, 2).expect("secure_the_bag should succeed");
+        assert_eq!(bag.leaf_count, 2);
+        assert_eq!(
+            bag.total_amount_mojos_str,
+            (odd_large_mojos + T2_AMOUNT).to_string()
+        );
+
+        let plan = build_unwind_plan(&bag, GENESIS, T1_PH).expect("unwind should succeed");
+        assert_eq!(plan.target_amount_mojos, odd_large_mojos);
+        assert_eq!(plan.target_amount_mojos_str, "10000000000000001");
+        assert!(plan.estimated_clvm_cost > 0);
+        assert!(plan.within_tx_block_cost_limit);
+        assert!(plan.announcement_anchor_id.is_some());
+    }
+
+    #[test]
+    fn test_frontier_unwind_prunes_already_spent_ancestors() {
+        let targets = vec![
+            BagTarget {
+                puzzle_hash: T1_PH.to_string(),
+                amount: T1_AMOUNT,
+                launcher_id: None,
+            },
+            BagTarget {
+                puzzle_hash: T2_PH.to_string(),
+                amount: T2_AMOUNT,
+                launcher_id: None,
+            },
+            BagTarget {
+                puzzle_hash: T3_PH.to_string(),
+                amount: T3_AMOUNT,
+                launcher_id: None,
+            },
+        ];
+        let bag = secure_the_bag(&targets, 2).unwrap();
+
+        // 1. Root coin already spent on-chain by sibling farmer -> prune hop 0, spend only NODE_1!
+        let partial_plan =
+            build_frontier_unwind_plan(&bag, GENESIS, T1_PH, &[ROOT_HASH.to_string()]).unwrap();
+        assert_eq!(partial_plan.pruned_spent_hops, 1);
+        assert_eq!(partial_plan.hops, 1);
+        assert!(!partial_plan.leaf_already_created);
+        assert_eq!(
+            partial_plan.spend_bundle.coin_spends[0].coin.puzzle_hash,
+            format!("0x{}", NODE_1_PH)
+        );
+        assert_eq!(
+            partial_plan.spend_bundle.coin_spends[0]
+                .coin
+                .parent_coin_info,
+            format!("0x{}", ROOT_NAME)
+        );
+        // Anchor announcement must now point at NODE_1_NAME (`first_unspent_coin_id`)!
+        assert_eq!(
+            partial_plan.announcement_anchor_id,
+            Some(compute_announcement_anchor_id(NODE_1_NAME).unwrap())
+        );
+
+        // 2. Immediate parent (`NODE_1_PH`) already spent -> leaf coin already exists on L1 (`0` hops)!
+        let full_pruned =
+            build_frontier_unwind_plan(&bag, GENESIS, T1_PH, &[NODE_1_PH.to_string()]).unwrap();
+        assert_eq!(full_pruned.pruned_spent_hops, 2);
+        assert_eq!(full_pruned.hops, 0);
+        assert!(full_pruned.leaf_already_created);
+        assert_eq!(full_pruned.estimated_clvm_cost, 0);
+        assert_eq!(full_pruned.announcement_anchor_id, None);
     }
 }

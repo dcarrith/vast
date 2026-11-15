@@ -6,6 +6,7 @@ echo "Running Vitest Frontend, SemVer Lockstep & Serverless DIG Crypto Tests for
 
 mkdir -p public/reports public/frontend-coverage
 
+node scripts/build-llms-full.mjs --check
 npx vitest run --coverage 2>&1 | tee /tmp/frontend-test-output.txt
 
 VAST_REL_VERSION="$VERSION" python3 -c '

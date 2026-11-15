@@ -1,7 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { generateLlmsDocuments } from '../../../scripts/build-llms-full.mjs';
 import { bumpSemver, checkAllFiles, parseSemver } from '../../../scripts/version.mjs';
 import V3App from '../V3App';
+import {
+    attachWalletConnectFeeCompanion,
+    classifyConfirmationDepthClient,
+    estimateBundleFeeMojos,
+    fetchLiveChainState,
+    inspectBagChainState,
+    pushSpendBundleLive,
+    resolveL1RpcConfig,
+    verifySingletonOnChain,
+} from '../lib/coinsetRpc';
 import {
     buildEmbeddedFallbackDashboard,
     FOUNDER_ADMIN_CORE,
@@ -10,12 +21,22 @@ import {
 } from '../lib/seedCapsule';
 import {
     attestQuorumClient,
+    buildFrontierUnwindPlanClient,
     buildUnwindPlanClient,
+    CHIA_CONSENSUS_CONSTANTS,
+    computeAnnouncementAnchorIdClient,
     computeCitationRoyaltyClient,
+    decodePuzzleHashBech32m,
     encodePuzzleHashBech32m,
+    formatMojosToXch,
     G2_INFINITY_SIGNATURE,
+    isTrustedSameOriginClient,
+    sanitizeUntrustedTextClient,
     secureTheBagClient,
+    serializeSpendBundleJson,
     simulatePos2Client,
+    validateExternalEndpointClient,
+    validatePayoutAddressClient,
     verifyMerkleProofClient,
     verifyQuorumAttestationClient,
 } from '../lib/vastCore';
@@ -130,6 +151,300 @@ describe('vastCore.js — Client Cryptographic & Chia 3.0 Consensus Engine', () 
         expect(bumpSemver('3.2.0', 'major')).toBe('4.0.0');
         expect(bumpSemver('3.2.1-rc.1', 'patch')).toBe('3.2.1');
         expect(() => parseSemver('not-a-semver')).toThrow(/Invalid SemVer 2\.0\.0/);
+    });
+
+    it('preserves exact BigInt mojos > Number.MAX_SAFE_INTEGER, filters 0-mojo targets, and prunes spent ancestors', () => {
+        // 10,000.000000000001 XCH = 10_000_000_000_000_001n (> Number.MAX_SAFE_INTEGER = 9_007_199_254_740_991)
+        const bag = secureTheBagClient(
+            [
+                { puzzle_hash: T1_PH, amount: 10_000_000_000_000_001n },
+                { puzzle_hash: T2_PH, amount: 0n },
+                { puzzle_hash: T3_PH, amount: 32_100_000_000n },
+            ],
+            2
+        );
+
+        expect(bag.leaf_count).toBe(2);
+        expect(bag.root_puzzle_hash).toBe(
+            '4007adb9bc2f8d6b2286ea97c5936f1e17b308a16c7159ea7e352e49ea44f551'
+        );
+        expect(bag.total_amount_mojos_str).toBe('10000032100000001');
+        expect(formatMojosToXch('10000000000000001', 12)).toBe('10000.000000000001');
+
+        const highPlan = buildFrontierUnwindPlanClient(bag, GENESIS, T1_PH, []);
+        expect(highPlan.target_amount_mojos_str).toBe('10000000000000001');
+        const wireJson = serializeSpendBundleJson({ spend_bundle: highPlan.spend_bundle }, false);
+        expect(wireJson).toContain('"amount":10000032100000001');
+
+        // Verify announcement anchor & frontier pruning on the 3-leaf reference tree
+        expect(computeAnnouncementAnchorIdClient(EXPECTED_ROOT_NAME)).toBe(
+            '0x4eb969437a236024ad5277caae0570f5d09e0a06785bdeec7ef13f508451b195'
+        );
+
+        const stdBag = secureTheBagClient(
+            [
+                { puzzle_hash: T1_PH, amount: T1_AMOUNT },
+                { puzzle_hash: T2_PH, amount: T2_AMOUNT },
+                { puzzle_hash: T3_PH, amount: T3_AMOUNT },
+            ],
+            2
+        );
+        const fullPlan = buildFrontierUnwindPlanClient(stdBag, GENESIS, T1_PH, []);
+        const prunedOne = buildFrontierUnwindPlanClient(stdBag, GENESIS, T1_PH, [EXPECTED_ROOT_HASH]);
+        expect(prunedOne.hops).toBe(1);
+        expect(prunedOne.pruned_spent_hops).toBe(1);
+        expect(prunedOne.final_leaf_coin_id).toBe(fullPlan.final_leaf_coin_id);
+        expect(prunedOne.within_tx_block_cost_limit).toBe(true);
+
+        const prunedAll = buildFrontierUnwindPlanClient(stdBag, GENESIS, T1_PH, [
+            EXPECTED_ROOT_HASH,
+            EXPECTED_NODE_1_PH,
+        ]);
+        expect(prunedAll.hops).toBe(0);
+        expect(prunedAll.leaf_already_created).toBe(true);
+        expect(prunedAll.final_leaf_coin_id).toBe(fullPlan.final_leaf_coin_id);
+    });
+
+    it('enforces Bech32m network HRP guards, SSRF endpoint validation, origin checks, and BiDi sanitization', () => {
+        const xchAddr = encodePuzzleHashBech32m(`0x${T1_PH}`, 'xch');
+        const txchAddr = encodePuzzleHashBech32m(`0x${T1_PH}`, 'txch');
+        const nftAddr = encodePuzzleHashBech32m(`0x${T1_PH}`, 'nft');
+
+        expect(decodePuzzleHashBech32m(txchAddr)).toEqual({
+            hrp: 'txch',
+            puzzleHashHex: `0x${T1_PH}`,
+        });
+
+        expect(validatePayoutAddressClient(txchAddr, 'testnet11').valid).toBe(true);
+        expect(validatePayoutAddressClient(xchAddr, 'testnet11').valid).toBe(false);
+        expect(validatePayoutAddressClient(xchAddr, 'mainnet').valid).toBe(true);
+        expect(validatePayoutAddressClient(txchAddr, 'mainnet').valid).toBe(false);
+        expect(validatePayoutAddressClient(nftAddr, 'testnet11').valid).toBe(false);
+        expect(validatePayoutAddressClient(`0x${T1_PH}`, 'testnet11').valid).toBe(true);
+
+        // SSRF & protocol guards
+        expect(validateExternalEndpointClient('https://testnet11.api.coinset.org').valid).toBe(true);
+        expect(
+            validateExternalEndpointClient('dig://data.higgs.global/capsule', { allowDig: true }).valid
+        ).toBe(true);
+        expect(validateExternalEndpointClient('http://api.coinset.org').valid).toBe(false);
+        expect(validateExternalEndpointClient('https://169.254.169.254/latest/meta-data').valid).toBe(
+            false
+        );
+        expect(validateExternalEndpointClient('https://127.0.0.1:8555').valid).toBe(false);
+        expect(validateExternalEndpointClient('https://192.168.1.20:8555').valid).toBe(false);
+        expect(validateExternalEndpointClient('https://chia.default.svc.cluster.local').valid).toBe(
+            false
+        );
+        expect(validateExternalEndpointClient('https://admin:secret@api.coinset.org').valid).toBe(
+            false
+        );
+
+        // Same-origin verification (`validate-origins`)
+        expect(
+            isTrustedSameOriginClient(
+                'https://api.coinset.org/get_blockchain_state',
+                'https://api.coinset.org'
+            )
+        ).toBe(true);
+        expect(
+            isTrustedSameOriginClient('https://evil.coinset.org', 'https://api.coinset.org')
+        ).toBe(false);
+        expect(isTrustedSameOriginClient('data:text/html,<h1>x</h1>', 'https://api.coinset.org')).toBe(
+            false
+        );
+
+        // BiDi prompt-injection sanitization
+        expect(sanitizeUntrustedTextClient('cypher\u202E_harvester\u2066_01\nignore')).toBe(
+            'cypher_harvester_01 ignore'
+        );
+
+        // Deterministic /llms-full.txt generation
+        const docs = generateLlmsDocuments('3.3.0');
+        expect(docs.llmsTxt).toContain('v3.3.0');
+        expect(docs.llmsFullTxt).toContain('vast://security/agent-guardrails');
+        expect(docs.llmsFullTxt).toContain('5,500,000,000');
+    });
+
+    it('handles Coinset L1 RPC inspection, spent_block_index > 0, PENDING push_tx, structuredError, and companion fee', async () => {
+        expect(classifyConfirmationDepthClient(0)).toBe('UNCONFIRMED');
+        expect(classifyConfirmationDepthClient(6)).toBe('UNBURIED');
+        expect(classifyConfirmationDepthClient(32)).toBe('STANDARD_CONFIDENCE');
+        expect(classifyConfirmationDepthClient(200)).toBe('HIGH_CONFIDENCE_1H');
+        expect(resolveL1RpcConfig('COINSET_TESTNET11').rpcUrl).toBe(
+            'https://testnet11.api.coinset.org'
+        );
+        expect(
+            resolveL1RpcConfig('CUSTOM_HTTPS_NODE', 'https://127.0.0.1:8555').enabled
+        ).toBe(false);
+
+        const stdBag = secureTheBagClient(
+            [
+                { puzzle_hash: T1_PH, amount: T1_AMOUNT },
+                { puzzle_hash: T2_PH, amount: T2_AMOUNT },
+                { puzzle_hash: T3_PH, amount: T3_AMOUNT },
+            ],
+            2
+        );
+
+        const mockFetch = vi.fn(async (url, opts) => {
+            if (url.endsWith('/get_blockchain_state')) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        success: true,
+                        blockchain_state: {
+                            peak: {
+                                height: 4_812_500,
+                                weight: 99123456,
+                                challenge_block_info_hash:
+                                    CHIA_CONSENSUS_CONSTANTS.TESTNET11_GENESIS_CHALLENGE,
+                            },
+                            difficulty: 120,
+                            mempool_size: 2,
+                            sync: { synced: true },
+                        },
+                    }),
+                };
+            }
+            if (url.endsWith('/get_coin_records_by_puzzle_hashes')) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        success: true,
+                        coin_records: [
+                            // Root coin spent on-chain (`spent_block_index > 0`, NO `.spent` boolean!)
+                            {
+                                coin: {
+                                    parent_coin_info: `0x${GENESIS}`,
+                                    puzzle_hash: `0x${EXPECTED_ROOT_HASH}`,
+                                    amount: T1_AMOUNT + T2_AMOUNT + T3_AMOUNT,
+                                },
+                                confirmed_block_index: 4_812_450,
+                                spent_block_index: 4_812_455,
+                            },
+                        ],
+                    }),
+                };
+            }
+            if (url.endsWith('/get_all_mempool_items')) {
+                return { ok: true, json: async () => ({ success: true, mempool_items: {} }) };
+            }
+            if (url.endsWith('/get_coin_record_by_name')) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        success: true,
+                        coin_record: {
+                            coin: { amount: 1 },
+                            confirmed_block_index: 4_800_000,
+                            spent_block_index: 4_800_000,
+                        },
+                    }),
+                };
+            }
+            if (url.endsWith('/get_fee_estimate')) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        success: true,
+                        estimates: [250000],
+                        fee_rate_last_block: 5,
+                    }),
+                };
+            }
+            if (url.endsWith('/push_tx')) {
+                const parsed = JSON.parse(opts.body);
+                if (parsed.spend_bundle.coin_spends.length === 0) {
+                    return {
+                        ok: true,
+                        json: async () => ({
+                            success: false,
+                            structured_error: { data: { error: 'DOUBLE_SPEND' } },
+                        }),
+                    };
+                }
+                return {
+                    ok: true,
+                    json: async () => ({
+                        success: true,
+                        status: 'PENDING',
+                    }),
+                };
+            }
+            throw new Error(`Unexpected URL ${url}`);
+        });
+
+        const state = await fetchLiveChainState('https://testnet11.api.coinset.org', mockFetch);
+        expect(state.height).toBe(4_812_500);
+        expect(state.network).toBe('testnet11');
+
+        const insp = await inspectBagChainState({
+            rpcUrl: 'https://testnet11.api.coinset.org',
+            bag: stdBag,
+            targetPuzzleHash: T1_PH,
+            peakHeight: state.height,
+            fetchImpl: mockFetch,
+        });
+        expect(insp.rootFoundOnChain).toBe(true);
+        expect(insp.confirmationTier).toBe('STANDARD_CONFIDENCE');
+        expect(insp.unwindPlan.pruned_spent_hops).toBe(1);
+        expect(insp.unwindPlan.hops).toBe(1);
+
+        const singleton = await verifySingletonOnChain({
+            rpcUrl: 'https://testnet11.api.coinset.org',
+            launcherId: HERO_LAUNCHER_ID,
+            peakHeight: state.height,
+            fetchImpl: mockFetch,
+        });
+        expect(singleton.validOddSingletonAmount).toBe(true);
+        expect(singleton.eveLaunched).toBe(true);
+
+        const feeEst = await estimateBundleFeeMojos({
+            rpcUrl: 'https://testnet11.api.coinset.org',
+            clvmCost: insp.unwindPlan.estimated_clvm_cost,
+            fetchImpl: mockFetch,
+        });
+        expect(feeEst.feeMojos).toBe('250000');
+
+        const companion = await attachWalletConnectFeeCompanion({
+            unwindPlan: insp.unwindPlan,
+            feeMojos: '250000',
+            walletProvider: {
+                request: async ({ params }) => ({
+                    companion_coin_spends: [
+                        {
+                            coin: {
+                                parent_coin_info: `0x${'ab'.repeat(32)}`,
+                                puzzle_hash: `0x${'cd'.repeat(32)}`,
+                                amount: 250000,
+                            },
+                            puzzle_reveal: '0x01',
+                            solution: `0x${params.assert_coin_announcement_id.slice(2)}`,
+                        },
+                    ],
+                    aggregated_signature: `0x${'99'.repeat(96)}`,
+                }),
+            },
+        });
+        expect(companion.attached).toBe(true);
+        expect(companion.spendBundle.coin_spends.length).toBe(2);
+
+        const pendingPush = await pushSpendBundleLive({
+            rpcUrl: 'https://testnet11.api.coinset.org',
+            spendBundle: companion.spendBundle,
+            fetchImpl: mockFetch,
+        });
+        expect(pendingPush.accepted).toBe(true);
+        expect(pendingPush.pending).toBe(true);
+
+        const rejectedPush = await pushSpendBundleLive({
+            rpcUrl: 'https://testnet11.api.coinset.org',
+            spendBundle: { coin_spends: [], aggregated_signature: G2_INFINITY_SIGNATURE },
+            fetchImpl: mockFetch,
+        });
+        expect(rejectedPush.accepted).toBe(false);
+        expect(rejectedPush.error).toBe('DOUBLE_SPEND');
     });
 });
 
@@ -313,5 +628,91 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
 
         fireEvent.click(screen.getByRole('tab', { name: /RUNTIME & QUEUE/i }));
         expect(screen.getByText(/TOKIO_WORK_STEALING_PIPELINE_WORKERS/i)).toBeInTheDocument();
+    });
+
+    it('enforces opt-in Coinset L1 privacy modal, live SpendBundle broadcast confirmation, and cross-network Bech32m validation', async () => {
+        globalThis.fetch = vi.fn(async (url) => {
+            const u = String(url);
+            if (u.includes('coinset.org/get_blockchain_state')) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        success: true,
+                        blockchain_state: {
+                            peak: { height: 4_900_100, weight: 1000 },
+                            difficulty: 120,
+                            mempool_size: 1,
+                            sync: { synced: true },
+                        },
+                    }),
+                };
+            }
+            if (u.includes('coinset.org/get_coin_records_by_puzzle_hashes')) {
+                return { ok: true, json: async () => ({ success: true, coin_records: [] }) };
+            }
+            if (u.includes('coinset.org/get_all_mempool_items')) {
+                return { ok: true, json: async () => ({ success: true, mempool_items: {} }) };
+            }
+            if (u.includes('coinset.org/push_tx')) {
+                return { ok: true, json: async () => ({ success: true, status: 'PENDING' }) };
+            }
+            throw new Error('serverless fallback');
+        });
+
+        render(<V3App serverlessBanner={true} />);
+
+        await waitFor(() => {
+            expect(screen.getByRole('button', { name: /^Secure-The-Bag$/i })).toBeInTheDocument();
+        });
+
+        // 1. Verify air-gapped default & privacy confirmation dialog on BagExplorerView
+        fireEvent.click(screen.getByRole('button', { name: /^Secure-The-Bag$/i }));
+        expect(screen.getByText(/AIR-GAPPED DEFAULT/i)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /Coinset Testnet11/i }));
+        expect(screen.getByText(/Enable Live Chia Layer-1 RPC Queries\?/i)).toBeInTheDocument();
+
+        // Cancel keeps air-gapped default
+        fireEvent.click(screen.getByRole('button', { name: /Keep Air-Gapped \(Cancel\)/i }));
+        expect(screen.getByText(/AIR-GAPPED DEFAULT/i)).toBeInTheDocument();
+
+        // Explicit opt-in enables Coinset Testnet11 for this session
+        fireEvent.click(screen.getByRole('button', { name: /Coinset Testnet11/i }));
+        fireEvent.click(screen.getByRole('button', { name: /Enable Live L1 RPC/i }));
+        expect(screen.getByText(/LIVE: https:\/\/testnet11\.api\.coinset\.org/i)).toBeInTheDocument();
+
+        // Unwind leaf with live L1 inspection and confirm human-gated push_tx broadcast
+        const verifyBtns = screen.getAllByRole('button', { name: /Verify L1 & Unwind/i });
+        fireEvent.click(verifyBtns[0]);
+        expect(await screen.findByText(/Human-Confirmed Live L1 Broadcast/i)).toBeInTheDocument();
+
+        const broadcastBtn = screen.getByRole('button', { name: /Broadcast SpendBundle to L1/i });
+        expect(broadcastBtn).toBeDisabled();
+
+        fireEvent.click(screen.getByRole('checkbox', { name: /I have verified target puzzle hash/i }));
+        expect(broadcastBtn).not.toBeDisabled();
+        fireEvent.click(broadcastBtn);
+        expect(await screen.findByText(/push_tx PENDING/i)).toBeInTheDocument();
+
+        // 2. Navigate to Farmer Hub and verify cross-network Bech32m deferred validation (`xch1` rejected on `testnet11`)
+        fireEvent.click(screen.getByRole('button', { name: /Farmer Hub/i }));
+        const payoutField = screen.getByLabelText(/Payout Address/i);
+        expect(payoutField.getAttribute('aria-invalid')).toBe('false');
+        expect(payoutField.getAttribute('aria-describedby')).toBe('farmer-payout-hint');
+
+        const wrongNetAddr = encodePuzzleHashBech32m(`0x${T1_PH}`, 'xch');
+        fireEvent.change(payoutField, { target: { value: wrongNetAddr } });
+        // Still aria-invalid="false" before blur!
+        expect(payoutField.getAttribute('aria-invalid')).toBe('false');
+
+        fireEvent.blur(payoutField);
+        expect(payoutField.getAttribute('aria-invalid')).toBe('true');
+        expect(payoutField.getAttribute('aria-describedby')).toContain('farmer-payout-error');
+        expect(screen.getAllByText(/Network prefix mismatch/i).length).toBeGreaterThanOrEqual(2);
+
+        // Entering valid txch1 address clears error immediately
+        const validTestnetAddr = encodePuzzleHashBech32m(`0x${T1_PH}`, 'txch');
+        fireEvent.change(payoutField, { target: { value: validTestnetAddr } });
+        expect(payoutField.getAttribute('aria-invalid')).toBe('false');
     });
 });
