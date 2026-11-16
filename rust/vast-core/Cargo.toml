@@ -1,6 +1,6 @@
 [package]
 name = "vast-core"
-version = "3.3.1"
+version = "3.3.2"
 edition = "2021"
 description = "Vast.Farm Chia 3.0 PoS 2.0, CLVM Secure-The-Bag, Bech32m, and DataLayer Merkle Core (Native + WASM)"
 license = "Apache-2.0"

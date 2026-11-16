@@ -510,6 +510,14 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
             })
         ).toBeInTheDocument();
 
+        fireEvent.click(screen.getByRole('tab', { name: /Why DataLayer & DIG\? \(Charts\)/i }));
+        expect(
+            screen.getByRole('img', {
+                name: /Six-axis radar chart comparing Vast\.Farm DataLayer and DIG pool/i,
+            })
+        ).toBeInTheDocument();
+        expect(screen.getByText(/Why Pool Operators Win/i)).toBeInTheDocument();
+
         fireEvent.click(screen.getByRole('tab', { name: /DIG Endpoints & Data Storage/i }));
         expect(
             screen.getByRole('img', {

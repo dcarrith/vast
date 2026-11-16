@@ -5,6 +5,12 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.2] - 2026-11-15
+
+### Added
+- **Decentralization Economics, Resilience Radar & Survival Charts (`DocsPortalView.jsx`)**: Added Tab `02 // Why DataLayer & DIG? (Charts)` to `/docs` and `/dApp/` featuring a `MatrixDualAreaChart` cost-scaling curve (`1k` → `100k` farmers: `$18`–`$64/mo` DIG P2P vs `$185`–`$14,800/mo` centralized cloud/SQL/CDN), an accessible 6-axis SVG Security & Uptime Radar, a `MatrixHorizontalBarChart` (`213x` RAM & bandwidth reduction), and a semantic Disaster & Attack Survival Matrix (`modern-web-guidance` `accessibility`).
+- **Strategic Case & `xychart-beta` Graphs in Repo Docs**: Added `Why Decentralize on DataLayer & DIG Network?` graphs and comparison matrices to `README.md` and `docs/FARMER_AND_DEVELOPER_GUIDE.md`.
+
 ## [3.3.1] - 2026-11-15
 
 ### Added

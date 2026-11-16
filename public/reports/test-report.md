@@ -1,8 +1,8 @@
-# Backend Test Report — Vast.Farm v3.3.1 (Rust)
+# Backend Test Report — Vast.Farm v3.3.2 (Rust)
 
-**Generated**: 2026-11-15 17:30:33
-**Release**: `v3.3.1`
-**Toolchain**: `cargo test` (`vast-core` v3.3.1 + `vast-gateway` v3.3.1)
+**Generated**: 2026-11-15 19:48:32
+**Release**: `v3.3.2`
+**Toolchain**: `cargo test` (`vast-core` v3.3.2 + `vast-gateway` v3.3.2)
 **Status**: ✅ **ALL 24 TESTS PASSED (0 Failures)**
 
 ## Verified Suites
@@ -16,20 +16,20 @@
 
 ## Raw Test Output
 ```text
-Compiling vast-core v3.3.1 (/Users/dcarrith/Repositories/vast/rust/vast-core)
-   Compiling vast-gateway v3.3.1 (/Users/dcarrith/Repositories/vast/rust/vast-gateway)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.53s
-     Running unittests src/lib.rs (rust/target/debug/deps/vast_core-c99a70ea35ace699)
+Compiling vast-core v3.3.2 (/Users/dcarrith/Repositories/vast/rust/vast-core)
+   Compiling vast-gateway v3.3.2 (/Users/dcarrith/Repositories/vast/rust/vast-gateway)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.70s
+     Running unittests src/lib.rs (rust/target/debug/deps/vast_core-f4a861ca2349e458)
 
 running 17 tests
 test clvm::tests::test_clvm_int_encoding ... ok
-test consensus::tests::test_confirmation_depth_tiers ... ok
 test clvm::tests::test_nil_serialization ... ok
+test consensus::tests::test_confirmation_depth_tiers ... ok
 test bech32m::tests::test_bech32m_roundtrip_xch_and_txch ... ok
 test consensus::tests::test_sanitize_untrusted_text_strips_bidi_and_zero_width ... ok
 test bech32m::tests::test_parse_payout_instructions_enforces_network_hrp ... ok
-test consensus::tests::test_validate_external_endpoint_ssrf_and_schemes ... ok
 test merkle::tests::test_kv_diff ... ok
+test consensus::tests::test_validate_external_endpoint_ssrf_and_schemes ... ok
 test pos2::tests::test_pos2_simulator_monotonic_strength_bonus ... ok
 test dbrain::tests::test_mint_dbrain_capsule_and_citation_royalty_conservation ... ok
 test pos2::tests::test_pos2_validation_rules ... ok
@@ -42,7 +42,7 @@ test merkle::tests::test_merkle_proof_generation_and_verification_across_odd_and
 
 test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (rust/target/debug/deps/vast_gateway-8d7158134d27eb95)
+     Running unittests src/lib.rs (rust/target/debug/deps/vast_gateway-c5d5c4e9d6a7ff6f)
 
 running 7 tests
 test tests::test_health_and_pooling_v1_v2_descriptors ... ok
@@ -55,7 +55,7 @@ test tests::test_dbrain_bridge_agent_registry_and_quorum_attestation ... ok
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
-     Running unittests src/main.rs (rust/target/debug/deps/vast_gateway-f669bf4ffbd3c1e0)
+     Running unittests src/main.rs (rust/target/debug/deps/vast_gateway-a1277d50342d77f0)
 
 running 0 tests
 
