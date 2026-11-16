@@ -51,6 +51,48 @@ const PROOF_THRESHOLDS = [
 ];
 
 /**
+ * Strips Markdown noise (`#`, `**`, `[[wiki]]`, multi-line procedure preambles),
+ * truncates to a succinct 1-line summary, and converts any inline `` `code` ``
+ * spans into semantic `<code>` elements so zero literal backticks render.
+ */
+function formatCapsuleNodes(rawText, maxChars = 130) {
+    const raw = String(rawText || '')
+        .replace(/\[\[|\]\]|\*\*|__/g, '')
+        .split(/\r?\n/)
+        .map((line) => line.trim().replace(/^#+\s*/, ''))
+        .filter((line) => line && !line.startsWith('Status::') && !line.startsWith('Next_Milestone::'))
+        .map((line) => line.replace(/^SKILL PROCEDURE\s*\([^)]*\)\s*:\s*/i, ''))
+        .filter(Boolean)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    if (!raw) return null;
+
+    let shortened = raw;
+    if (shortened.length > maxChars) {
+        const cut = shortened.slice(0, maxChars - 1);
+        const lastSpace = cut.lastIndexOf(' ');
+        shortened = `${(lastSpace > maxChars * 0.5 ? cut.slice(0, lastSpace) : cut).replace(/[,;.:-]+$/, '')}…`;
+    }
+
+    const parts = shortened.split(/`([^`]+)`/g);
+    if (parts.length === 1) {
+        return shortened.replace(/`/g, '');
+    }
+
+    return parts.map((part, idx) =>
+        idx % 2 === 1 ? (
+            <code key={idx} className="rounded bg-white/10 px-1 text-cyan-200">
+                {part.replace(/`/g, '')}
+            </code>
+        ) : (
+            part.replace(/`/g, '')
+        )
+    );
+}
+
+/**
  * Accessible Dual-Loop Agentic Pooling & dbrain.to Architecture Diagram.
  */
 function DualLoopAgentArchitectureSvg({ agentCount = 4, storeCount = 4 }) {
@@ -1433,42 +1475,44 @@ export default function AgentSwarmView({
                                                 </p>
                                             )}
 
-                                            <div className="space-y-3">
-                                                {capsules.map((cap) => (
+                                            <div className="space-y-2.5">
+                                                {capsules.slice(0, 5).map((cap) => (
                                                     <article
                                                         key={cap.id}
-                                                        className="rounded border border-white/15 bg-black/80 p-4 space-y-2"
+                                                        className="rounded border border-white/15 bg-black/80 p-3 space-y-1"
                                                     >
                                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                                             <span className="rounded bg-green-500/15 border border-green-500/40 px-2 py-0.5 text-[10px] font-bold uppercase text-green-300">
                                                                 {cap.lobe}
                                                             </span>
-                                                            <code className="text-[10px] text-gray-400">
-                                                                {cap.bpc_envelope || cap.id}
-                                                            </code>
-                                                        </div>
-                                                        <h4 className="text-sm font-bold text-white">{cap.title}</h4>
-                                                        <p className="text-xs text-gray-300 leading-relaxed">{cap.content}</p>
-                                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] text-gray-400">
-                                                            <span className="truncate max-w-[20rem]">
-                                                                Clear-Sign: <code>{cap.clear_signature?.domain || 'CHIP-0028'}</code>
+                                                            <span className="text-[10px] text-gray-400">
+                                                                <code>{cap.id}</code> · {cap.clear_signature?.domain || 'CHIP-0028'}
                                                             </span>
-                                                            <span className="text-cyan-300">{cap.dig_urn || cap.id}</span>
                                                         </div>
+                                                        <h4 className="text-xs font-bold text-white">
+                                                            {formatCapsuleNodes(cap.title, 72)}
+                                                        </h4>
+                                                        <p className="text-[11px] text-gray-300 leading-snug">
+                                                            {formatCapsuleNodes(cap.content, 130)}
+                                                        </p>
                                                     </article>
                                                 ))}
 
-                                                {remoteCapsules.slice(0, 3).map((rc, idx) => (
+                                                {remoteCapsules.slice(0, 2).map((rc, idx) => (
                                                     <article
                                                         key={rc.id || `remote-${idx}`}
-                                                        className="rounded border border-cyan-500/30 bg-cyan-950/15 p-4 space-y-1.5"
+                                                        className="rounded border border-cyan-500/30 bg-cyan-950/15 p-3 space-y-1"
                                                     >
                                                         <div className="flex items-center justify-between text-[10px] text-cyan-300">
-                                                            <span>LIVE_DBRAIN_CAPSULE · {rc.lobe || 'semantic'}</span>
-                                                            <code>{rc.id}</code>
+                                                            <span>LIVE · {rc.lobe || 'semantic'}</span>
+                                                            <code>{String(rc.id || 'cap_remote').slice(0, 18)}</code>
                                                         </div>
-                                                        <h4 className="text-xs font-bold text-white">{rc.title}</h4>
-                                                        <p className="text-[11px] text-gray-300">{rc.content || rc.summary}</p>
+                                                        <h4 className="text-xs font-bold text-white">
+                                                            {formatCapsuleNodes(rc.title, 72)}
+                                                        </h4>
+                                                        <p className="text-[11px] text-gray-300 leading-snug">
+                                                            {formatCapsuleNodes(rc.content || rc.summary, 130)}
+                                                        </p>
                                                     </article>
                                                 ))}
                                             </div>
@@ -1476,7 +1520,7 @@ export default function AgentSwarmView({
 
                                         {/* Right: POST Anchor DBRAIN-v1.3 Capsule Form */}
                                         <div className="lg:col-span-5">
-                                            <div className="rounded border border-green-500/30 bg-black/80 p-5 space-y-4">
+                                            <div className="rounded border border-green-500/30 bg-black/80 p-4 space-y-3.5">
                                                 <h3
                                                     id="dbrain-anchor-heading"
                                                     className="vast-agent-heading text-sm font-bold uppercase text-green-300"
@@ -1490,13 +1534,13 @@ export default function AgentSwarmView({
                                                     aria-labelledby="dbrain-anchor-heading"
                                                     noValidate
                                                     onSubmit={handleAnchorSubmit}
-                                                    className="space-y-4"
+                                                    className="space-y-3.5"
                                                 >
-                                                    <fieldset className="rounded border border-white/15 p-3 space-y-2">
+                                                    <fieldset className="rounded border border-white/15 p-2.5 space-y-1.5">
                                                         <legend className="px-1 text-xs font-bold text-gray-200">
-                                                            Cognitive Lobe (5-Lobe Cortex) *
+                                                            Cognitive Lobe *
                                                         </legend>
-                                                        <div className="space-y-1.5">
+                                                        <div className="space-y-1">
                                                             {DBRAIN_COGNITIVE_LOBES.map((lobe) => {
                                                                 const radioId = `lobe-radio-${lobe.id}`;
                                                                 return (
@@ -1522,7 +1566,7 @@ export default function AgentSwarmView({
 
                                                     <div>
                                                         <label htmlFor="capsule-store-id" className="block text-xs font-bold text-gray-200 mb-1">
-                                                            Target dbrain.to Singleton Store
+                                                            Singleton Store
                                                         </label>
                                                         <select
                                                             id="capsule-store-id"
@@ -1544,7 +1588,7 @@ export default function AgentSwarmView({
                                                             Author Agent DID <span aria-hidden="true">*</span>
                                                         </label>
                                                         <span id="capsule-did-hint" className="vast-field-hint">
-                                                            Format: did:chia1… (identifier auto-correction disabled)
+                                                            did:chia1…
                                                         </span>
                                                         <input
                                                             ref={didInputRef}
@@ -1578,7 +1622,7 @@ export default function AgentSwarmView({
                                                             Capsule Title <span aria-hidden="true">*</span>
                                                         </label>
                                                         <span id="capsule-title-hint" className="vast-field-hint">
-                                                            Minimum 3 characters describing the pooling skill or epoch memory.
+                                                            3+ characters
                                                         </span>
                                                         <input
                                                             ref={titleInputRef}
@@ -1610,7 +1654,7 @@ export default function AgentSwarmView({
                                                             Capsule Memory Payload <span aria-hidden="true">*</span>
                                                         </label>
                                                         <span id="capsule-content-hint" className="vast-field-hint">
-                                                            Minimum 8 characters; signed with CHIP-0028 Clear-Sign + WOTS+ PQC.
+                                                            8+ chars · CHIP-0028 + WOTS+ PQC
                                                         </span>
                                                         <textarea
                                                             ref={contentInputRef}

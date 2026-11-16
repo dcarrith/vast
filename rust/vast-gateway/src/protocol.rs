@@ -19,8 +19,8 @@ use vast_core::consensus::{
 };
 use vast_core::dbrain::{
     attest_quorum_epoch, chip0059_decentralization_matrix, compute_agent_royalty_split,
-    derive_mips_vault_puzzle_hash, mint_dbrain_capsule, CognitiveLobe, PoolAgentRecord,
-    QuorumAttestationRequest, DBRAIN_PROTOCOL_VERSION,
+    derive_mips_vault_puzzle_hash, mint_dbrain_capsule, CognitiveLobe, DbrainCapsule,
+    PoolAgentRecord, QuorumAttestationRequest, DBRAIN_PROTOCOL_VERSION,
 };
 use vast_core::merkle::{verify_merkle_proof, MerkleProof};
 use vast_core::pos2::{
@@ -1845,8 +1845,92 @@ pub async fn dbrain_recall_post_handler(
     execute_dbrain_recall(state, params).await
 }
 
+fn summarize_plain_capsule_text(raw: &str, max_chars: usize) -> String {
+    let stripped = raw
+        .replace(['`', '*'], "")
+        .replace("[[", "")
+        .replace("]]", "");
+    let lines: Vec<String> = stripped
+        .lines()
+        .map(|l| l.trim().trim_start_matches('#').trim())
+        .filter(|l| !l.is_empty() && !l.starts_with("Status::") && !l.starts_with("Next_Milestone::"))
+        .map(|l| {
+            if let Some(idx) = l.find("SKILL PROCEDURE") {
+                if let Some(colon) = l[idx..].find(':') {
+                    return l[idx + colon + 1..].trim().to_string();
+                }
+            }
+            l.to_string()
+        })
+        .filter(|l| !l.is_empty())
+        .collect();
+
+    let collapsed = lines
+        .join(" ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    let char_count = collapsed.chars().count();
+    if char_count <= max_chars {
+        return collapsed;
+    }
+    let slice: String = collapsed.chars().take(max_chars.saturating_sub(1)).collect();
+    if let Some(space_idx) = slice.rfind(' ') {
+        if space_idx > max_chars / 2 {
+            return format!(
+                "{}…",
+                slice[..space_idx].trim_end_matches([',', ';', '.', ':', '-'])
+            );
+        }
+    }
+    format!("{}…", slice.trim_end())
+}
+
+fn normalize_remote_dbrain_capsule(raw: &Value) -> Value {
+    let raw_id = raw
+        .get("id")
+        .or_else(|| raw.get("capsuleId"))
+        .or_else(|| raw.get("digCapsuleId"))
+        .and_then(Value::as_str)
+        .unwrap_or("cap_remote");
+    let short_id: String = raw_id.chars().take(28).collect();
+    let lobe = raw
+        .get("lobe")
+        .and_then(Value::as_str)
+        .unwrap_or("semantic");
+    let title = summarize_plain_capsule_text(
+        raw.get("title")
+            .and_then(Value::as_str)
+            .unwrap_or("dBrain Capsule"),
+        76,
+    );
+    let body_src = raw
+        .get("content")
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| raw.get("summary").and_then(Value::as_str))
+        .unwrap_or("");
+    let clean_body = summarize_plain_capsule_text(body_src, 136);
+    let dig_urn = raw
+        .get("digCapsuleUri")
+        .or_else(|| raw.get("dig_urn"))
+        .or_else(|| raw.get("chiaUri"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+
+    json!({
+        "id": short_id,
+        "lobe": lobe,
+        "title": title,
+        "summary": clean_body,
+        "content": clean_body,
+        "dig_urn": dig_urn,
+    })
+}
+
 async fn execute_dbrain_recall(state: Arc<AppState>, params: DbrainRecallParams) -> Response {
-    let limit = params.limit.unwrap_or(8).clamp(1, 30);
+    let limit = params.limit.unwrap_or(6).clamp(1, 20);
     let parsed_lobe = match params.lobe.as_deref() {
         Some(raw) if !raw.trim().is_empty() && raw.trim() != "all" => {
             match CognitiveLobe::parse_lobe(raw) {
@@ -1865,14 +1949,21 @@ async fn execute_dbrain_recall(state: Arc<AppState>, params: DbrainRecallParams)
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| "pos2 chip-0059 datalayer".to_string());
 
-    let local_caps = state
+    let local_caps: Vec<DbrainCapsule> = state
         .db
         .list_dbrain_capsules(parsed_lobe, params.query.as_deref(), limit)
-        .unwrap_or_default();
+        .unwrap_or_default()
+        .into_iter()
+        .map(|mut c| {
+            c.title = summarize_plain_capsule_text(&c.title, 76);
+            c.content = summarize_plain_capsule_text(&c.content, 136);
+            c
+        })
+        .collect();
 
     let mut mcp_args = json!({
         "query": query_str,
-        "limit": limit,
+        "limit": limit.min(4),
     });
     if let Some(l) = parsed_lobe {
         mcp_args["lobe"] = json!(l.as_str());
@@ -1884,11 +1975,16 @@ async fn execute_dbrain_recall(state: Arc<AppState>, params: DbrainRecallParams)
     let (live_dbrain, remote_capsules) = match state.call_dbrain_mcp("dbrain_recall", mcp_args).await
     {
         Ok(val) => {
-            let caps = val
+            let caps: Vec<Value> = val
                 .get("capsules")
                 .or_else(|| val.get("results"))
                 .and_then(|v| v.as_array())
-                .cloned()
+                .map(|arr| {
+                    arr.iter()
+                        .take(3)
+                        .map(normalize_remote_dbrain_capsule)
+                        .collect()
+                })
                 .unwrap_or_default();
             (true, caps)
         }

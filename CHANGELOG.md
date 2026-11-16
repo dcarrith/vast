@@ -5,6 +5,11 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.7] - 2026-11-16
+
+### Fixed
+- **Live `dbrain.to` Recall Capsule Sanitization & Compact Cards (`protocol.rs`, `db.rs`, `AgentSwarmView.jsx`, `seedCapsule.js`)**: Normalized `/api/dbrain/recall` (`pool_capsules` and live `remote_dbrain_capsules` from `dbrain-web.dbrain.svc.cluster.local`) on both the Rust gateway and React client to strip Markdown backticks, headings, Obsidian `[[wiki-links]]`, and multi-line skill procedure preambles into succinct `<=135`-character summaries with semantic `<code>` chips, and compacted the Recall & Anchor section layout.
+
 ## [3.3.6] - 2026-11-16
 
 ### Fixed

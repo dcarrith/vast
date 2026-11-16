@@ -626,12 +626,42 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
 
         const contentInput = screen.getByLabelText(/Capsule Memory Payload/i);
         fireEvent.change(contentInput, {
-            target: { value: 'Coordinates peer Verifier Agents within 120s signage window.' },
+            target: {
+                value: 'SKILL PROCEDURE (dbrain://skill/dig): Run `vite build --mode dapp` for [[Chia BPC]] within 120s.',
+            },
         });
         fireEvent.click(screen.getByLabelText(/Working/i));
         fireEvent.click(screen.getByRole('button', { name: /Anchor DBRAIN-v1\.3 Capsule/i }));
 
         expect(await screen.findByText(/Minted offline DBRAIN-v1\.3 capsule/i)).toBeInTheDocument();
+        expect(screen.getByText('vite build --mode dapp')).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
+
+        // Also verify live /api/dbrain/recall remote_dbrain_capsules with raw Markdown backticks render cleanly
+        globalThis.fetch = vi.fn(async (url) => {
+            if (String(url).includes('/api/dbrain/recall')) {
+                return {
+                    ok: true,
+                    json: async () => ({
+                        pool_capsules: [],
+                        remote_dbrain_capsules: [
+                            {
+                                id: 'CAP-BRAIN-2026-0003',
+                                lobe: 'procedural',
+                                title: '# `dapp-shim.js` Packager',
+                                content:
+                                    'SKILL PROCEDURE (dbrain://skill/dig):\n1. Build with `vite build --mode dapp`.\n2. Bundle `dapp-shim.js` for `/api/*` snapshots.',
+                            },
+                        ],
+                    }),
+                };
+            }
+            throw new Error('offline');
+        });
+        fireEvent.click(screen.getByRole('button', { name: /Recall Capsules/i }));
+        expect(await screen.findByText(/Recalled 0 pool capsules \+ 1 live dbrain\.to capsules/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
+        globalThis.fetch = vi.fn(() => Promise.reject(new Error('offline serverless mode')));
 
         // Switch to Autonomous Agent Swarm & Royalty tabs
         fireEvent.click(screen.getByRole('tab', { name: /Autonomous Agent Swarm/i }));
