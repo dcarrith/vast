@@ -34,3 +34,6 @@ plan.md
 /rust/target/
 /dist/
 /dApp/
+
+# Terraform local provider caches (never commit >100MB binaries)
+**/.terraform/
