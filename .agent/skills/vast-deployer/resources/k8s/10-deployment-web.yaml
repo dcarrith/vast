@@ -7,7 +7,7 @@ metadata:
     app: vast
     tier: web
     runtime: rust-axum-v3
-    app.kubernetes.io/version: "3.3.4"
+    app.kubernetes.io/version: "3.3.5"
 spec:
   replicas: 2
   strategy:
@@ -25,11 +25,11 @@ spec:
         app: vast
         tier: web
         runtime: rust-axum-v3
-        app.kubernetes.io/version: "3.3.4"
+        app.kubernetes.io/version: "3.3.5"
     spec:
       initContainers:
         - name: fix-pvc-ownership
-          image: vast-pool:v3.3.4
+          image: vast-pool:v3.3.5
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 0
@@ -42,7 +42,7 @@ spec:
               mountPath: /var/lib/vast
       containers:
         - name: vast-gateway
-          image: vast-pool:v3.3.4
+          image: vast-pool:v3.3.5
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

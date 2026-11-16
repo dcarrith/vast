@@ -1151,7 +1151,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                 <div className="space-y-4 font-mono text-xs">
                     <div>
                         <label htmlFor="wc-launcher-input" className="block text-[11px] uppercase text-gray-300">
-                            Plot NFT Launcher ID (`0x...`)
+                            Plot NFT Launcher ID (0x…)
                         </label>
                         <input
                             id="wc-launcher-input"
@@ -1175,7 +1175,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                     <div className="border-t border-white/10 pt-3 space-y-2">
                         <div className="flex items-center justify-between">
                             <span className="text-[11px] uppercase text-cyan-300">
-                                Chia WalletConnect (`CHIP-0002`) Pairing URI:
+                                Chia WalletConnect (CHIP-0002) Pairing URI:
                             </span>
                             <CopyButton
                                 text={wcUri}

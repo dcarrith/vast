@@ -5,6 +5,14 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.5] - 2026-11-15
+
+### Added
+- **Green Matrix Visualizations on `/agents` (`AgentSwarmView.jsx`, `seedCapsule.js`)**: Added 5 interactive/accessible data visualizations across `/agents`: an accessible Dual-Loop Agent Architecture SVG (`role="img"` + `<title>`/`<desc>`), a 24h Harvester Proof-Time Latency `MatrixBarChart` (`8s WARN` & `16s CRIT` thresholds), a 5-Lobe Cognitive Memory `MatrixDonutChart` + DIG Mirror & Subscriber `MatrixHorizontalBarChart`, a Partials Witnessed per Verifier Agent `MatrixHorizontalBarChart`, and a live 60 / 25 / 10 / 5 Citation-DAG Skill Royalty `MatrixDonutChart`.
+
+### Fixed
+- **JSX Backtick Cleanup & Succinct Copy on `/agents` (`AgentSwarmView.jsx`, `V3App.jsx`, `app.css`)**: Replaced all literal Markdown backtick characters (`\``) inside JSX text nodes and WalletConnect modal labels with semantic `<code>` tags or clean plain text (enforced via Vitest regression assertions), streamlined `/agents` prose by ~45%, collapsed the 4-layer `CHIP-0059` specification reference into a native `<details>` disclosure (`modern-web-guidance` `content-first-noise-reduction`), and added scoped `.vast-agent-heading` (`text-wrap: balance`) + `.vast-pretty-copy p` (`text-wrap: pretty`) rules (`modern-web-guidance` `improve-text-layout-and-legibility`).
+
 ## [3.3.4] - 2026-11-15
 
 ### Fixed

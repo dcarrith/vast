@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
     Activity,
     AlertTriangle,
     Brain,
     CheckCircle2,
-    Cpu,
     HardDrive,
     Lock,
-    Network,
     Search,
     ShieldCheck,
-    Sparkles,
-    Terminal,
-    Users,
     Wrench,
 } from 'lucide-react';
-import { MatrixWindow } from '../Components/MatrixCharts';
+import {
+    MatrixBarChart,
+    MatrixDonutChart,
+    MatrixHorizontalBarChart,
+    MatrixWindow,
+} from '../Components/MatrixCharts';
 import PixelAvatar from '../Components/PixelAvatar';
 import AccessibleTabs from '../Components/modern/AccessibleTabs';
 import CopyButton from '../Components/modern/CopyButton';
@@ -38,6 +38,159 @@ import {
 } from '../lib/vastCore';
 
 const DID_PATTERN = /^did:chia1[a-z0-9]{10,}$/;
+
+const PROOF_ZONE_COLORS = {
+    good: '#22c55e',
+    warn: '#f59e0b',
+    crit: '#ef4444',
+};
+
+const PROOF_THRESHOLDS = [
+    { afterBucketIndex: 4, label: '8s WARN', color: '#f59e0b' },
+    { afterBucketIndex: 6, label: '16s CRIT', color: '#ef4444' },
+];
+
+/**
+ * Accessible Dual-Loop Agentic Pooling & dbrain.to Architecture Diagram.
+ */
+function DualLoopAgentArchitectureSvg({ agentCount = 4, storeCount = 4 }) {
+    const titleId = useId();
+    const descId = useId();
+
+    return (
+        <svg
+            viewBox="0 0 860 228"
+            role="img"
+            aria-labelledby={`${titleId} ${descId}`}
+            className="w-full h-auto rounded border border-green-500/25 bg-[#040a07] p-2 select-none"
+        >
+            <title id={titleId}>
+                Vast.Farm dual-loop agent architecture connecting Farmer Copilot MCP diagnostics and autonomous dbrain.to quorum settlement
+            </title>
+            <desc id={descId}>
+                Loop A routes harvester telemetry through Vast.Farm /api/mcp and dbrain.to 5-lobe DataLayer memory for read-only rig tuning. Loop B routes sub-120-second partial witnesses through a 3-of-4 CHIP-0043 MIPS quorum into signature-free Chia L1 Secure-The-Bag payouts.
+            </desc>
+
+            {/* Lane Headers */}
+            <text x="18" y="22" fill="#4ade80" fontSize="9.5" fontWeight="bold">
+                LOOP A // FARMER RIG COPILOT (READ-ONLY · ZERO PRIVATE KEYS)
+            </text>
+            <text x="18" y="128" fill="#fbbf24" fontSize="9.5" fontWeight="bold">
+                LOOP B // AUTONOMOUS POOL QUORUM (NO CENTRAL POOL ADMIN)
+            </text>
+
+            {/* Loop A Nodes */}
+            <rect x="18" y="34" width="182" height="62" rx="3" fill="#07150d" stroke="#22c55e" strokeWidth="1.3" />
+            <text x="109" y="56" textAnchor="middle" fill="#ffffff" fontSize="10.5" fontWeight="bold">
+                1. Farmer Rig &amp; Harvesters
+            </text>
+            <text x="109" y="72" textAnchor="middle" fill="#86efac" fontSize="9">
+                PoS 2.0 proofs · disk I/O
+            </text>
+            <text x="109" y="86" textAnchor="middle" fill="#9ca3af" fontSize="8.5">
+                BLS12-381 PlotNFT partials
+            </text>
+
+            <rect x="236" y="34" width="184" height="62" rx="3" fill="#061318" stroke="#06b6d4" strokeWidth="1.3" />
+            <text x="328" y="56" textAnchor="middle" fill="#ffffff" fontSize="10.5" fontWeight="bold">
+                2. Vast.Farm /api/mcp
+            </text>
+            <text x="328" y="72" textAnchor="middle" fill="#67e8f9" fontSize="9">
+                Latency · varDiff · Merkle
+            </text>
+            <text x="328" y="86" textAnchor="middle" fill="#9ca3af" fontSize="8.5">
+                Streamable HTTP MCP
+            </text>
+
+            <rect x="456" y="34" width="192" height="62" rx="3" fill="#091020" stroke="#38bdf8" strokeWidth="1.4" />
+            <text x="552" y="56" textAnchor="middle" fill="#ffffff" fontSize="10.5" fontWeight="bold">
+                3. dbrain.to 5-Lobe Cortex
+            </text>
+            <text x="552" y="72" textAnchor="middle" fill="#7dd3fc" fontSize="9">
+                {storeCount} DataLayer + DIG Brains
+            </text>
+            <text x="552" y="86" textAnchor="middle" fill="#9ca3af" fontSize="8.5">
+                Shared CHIP-0048 playbooks
+            </text>
+
+            <rect x="684" y="34" width="158" height="62" rx="3" fill="#07150d" stroke="#22c55e" strokeWidth="1.3" />
+            <text x="763" y="56" textAnchor="middle" fill="#ffffff" fontSize="10.5" fontWeight="bold">
+                4. AI Rig Doctor
+            </text>
+            <text x="763" y="72" textAnchor="middle" fill="#86efac" fontSize="9">
+                Claude · Cursor · Web UI
+            </text>
+            <text x="763" y="86" textAnchor="middle" fill="#9ca3af" fontSize="8.5">
+                create2 &amp; I/O fixes
+            </text>
+
+            {/* Loop A Connectors */}
+            <line x1="200" y1="65" x2="234" y2="65" stroke="#22c55e" strokeWidth="1.6" />
+            <polygon points="236,65 229,61 229,69" fill="#22c55e" />
+
+            <line x1="420" y1="65" x2="454" y2="65" stroke="#06b6d4" strokeWidth="1.6" />
+            <polygon points="456,65 449,61 449,69" fill="#06b6d4" />
+
+            <line x1="648" y1="65" x2="682" y2="65" stroke="#22c55e" strokeWidth="1.6" />
+            <polygon points="684,65 677,61 677,69" fill="#22c55e" />
+
+            {/* Vertical Cortex Bridge */}
+            <line
+                x1="552"
+                y1="96"
+                x2="552"
+                y2="140"
+                stroke="#38bdf8"
+                strokeWidth="1.4"
+                strokeDasharray="4 3"
+            />
+
+            {/* Divider */}
+            <line x1="18" y1="109" x2="842" y2="109" stroke="rgba(255,255,255,0.1)" strokeDasharray="3 3" />
+
+            {/* Loop B Nodes */}
+            <rect x="18" y="140" width="242" height="66" rx="3" fill="#171105" stroke="#f59e0b" strokeWidth="1.3" />
+            <text x="139" y="162" textAnchor="middle" fill="#ffffff" fontSize="10.5" fontWeight="bold">
+                1. Signage Timeliness Witness
+            </text>
+            <text x="139" y="178" textAnchor="middle" fill="#fcd34d" fontSize="9">
+                Verifies partials arrive &lt;= 120s
+            </text>
+            <text x="139" y="193" textAnchor="middle" fill="#9ca3af" fontSize="8.5">
+                Blocks offline proof grinding (CHIP-0059)
+            </text>
+
+            <rect x="298" y="140" width="276" height="66" rx="3" fill="#0b131e" stroke="#38bdf8" strokeWidth="1.3" />
+            <text x="436" y="162" textAnchor="middle" fill="#ffffff" fontSize="10.5" fontWeight="bold">
+                2. 3-of-{agentCount} Verifier Quorum Vault
+            </text>
+            <text x="436" y="178" textAnchor="middle" fill="#7dd3fc" fontSize="9">
+                CHIP-0043 MIPS + CHIP-0028 Clear-Sign
+            </text>
+            <text x="436" y="193" textAnchor="middle" fill="#9ca3af" fontSize="8.5">
+                WOTS+ Hybrid PQC co-signatures
+            </text>
+
+            <rect x="612" y="140" width="230" height="66" rx="3" fill="#07150d" stroke="#22c55e" strokeWidth="1.4" />
+            <text x="727" y="162" textAnchor="middle" fill="#ffffff" fontSize="10.5" fontWeight="bold">
+                3. Chia L1 Secure-The-Bag
+            </text>
+            <text x="727" y="178" textAnchor="middle" fill="#86efac" fontSize="9">
+                Deterministic CLVM coin-tree root
+            </text>
+            <text x="727" y="193" textAnchor="middle" fill="#9ca3af" fontSize="8.5">
+                100% signature-free farmer unwind
+            </text>
+
+            {/* Loop B Connectors */}
+            <line x1="260" y1="173" x2="296" y2="173" stroke="#f59e0b" strokeWidth="1.6" />
+            <polygon points="298,173 291,169 291,177" fill="#f59e0b" />
+
+            <line x1="574" y1="173" x2="610" y2="173" stroke="#22c55e" strokeWidth="1.6" />
+            <polygon points="612,173 605,169 605,177" fill="#22c55e" />
+        </svg>
+    );
+}
 
 export default function AgentSwarmView({
     dashboard,
@@ -127,6 +280,10 @@ export default function AgentSwarmView({
             null
         );
         const dist = analytics?.proof_time_distribution || [];
+        const totalProofs = dist.reduce((s, b) => s + Number(b.count || 0), 0);
+        const fastCount = dist
+            .filter((b) => b.zone === 'good')
+            .reduce((s, b) => s + Number(b.count || 0), 0);
         const warnCount = dist
             .filter((b) => b.zone === 'warn')
             .reduce((s, b) => s + Number(b.count || 0), 0);
@@ -154,6 +311,8 @@ export default function AgentSwarmView({
                 : (dashboard?.bags || []).slice(0, 2);
 
         return {
+            proofDist: dist,
+            fastPct: totalProofs > 0 ? Math.round((fastCount / totalProofs) * 1000) / 10 : 100,
             slowest,
             warnCount,
             critCount,
@@ -170,6 +329,55 @@ export default function AgentSwarmView({
             bagCount: bagList.length,
         };
     }, [targetFarmer, farmerDetail, dashboard?.bags, auditRunCount]);
+
+    const lobeSegments = useMemo(() => {
+        const combined = [...capsules, ...remoteCapsules];
+        const counts = {
+            procedural: 0,
+            working: 0,
+            episodic: 0,
+            semantic: 0,
+            alignment: 0,
+        };
+        combined.forEach((c) => {
+            const key = String(c.lobe || 'semantic').toLowerCase();
+            if (Object.hasOwn(counts, key)) {
+                counts[key] += 1;
+            }
+        });
+        const colors = {
+            procedural: '#22c55e',
+            working: '#06b6d4',
+            episodic: '#f59e0b',
+            semantic: '#a855f7',
+            alignment: '#ec4899',
+        };
+        return DBRAIN_COGNITIVE_LOBES.map((l) => ({
+            label: `${l.label} (${l.hint.split(' ')[0]})`,
+            value: Math.max(1, counts[l.id] || 0),
+            rawCount: counts[l.id] || 0,
+            color: colors[l.id],
+        }));
+    }, [capsules, remoteCapsules]);
+
+    const storeMeshItems = useMemo(
+        () =>
+            stores.map((st) => ({
+                label: st.slug || st.name,
+                mirrors: Number(st.mirrorNodes || 38),
+                subscribers: Number(st.subscriberAgents || 14),
+            })),
+        [stores]
+    );
+
+    const agentWitnessItems = useMemo(
+        () =>
+            agents.map((ag) => ({
+                label: ag.name,
+                witnessed: Number(ag.partials_witnessed || 0),
+            })),
+        [agents]
+    );
 
     const mcpClientConfigJson = useMemo(() => {
         const origin =
@@ -198,7 +406,7 @@ export default function AgentSwarmView({
         () =>
             `Audit my Vast.Farm PlotNFT (${
                 targetFarmer?.launcher_id || HERO_LAUNCHER_ID
-            }): call vast_farmer_lookup and vast_verify_merkle_proof, check for >8s harvester proof-time bottlenecks or varDiff mismatches, recall matching Chia 3.0 PoS 2.0 playbooks via vast_dbrain_recall, and inspect any claimable Secure-The-Bag payouts via vast_inspect_bag.`,
+            }): call vast_farmer_lookup and vast_verify_merkle_proof, check for >8s harvester proof-time spikes or varDiff drift, recall matching Chia 3.0 PoS 2.0 playbooks via vast_dbrain_recall, and inspect claimable Secure-The-Bag payouts via vast_inspect_bag.`,
         [targetFarmer?.launcher_id]
     );
 
@@ -261,8 +469,10 @@ export default function AgentSwarmView({
             setAttestModalOpen(true);
             return;
         } catch (err) {
-            // If network failed (offline serverless /dApp/), run deterministic client quorum verifier!
-            if (String(err.message || '').includes('exceeds CHIP-0059') || String(err.message || '').includes('Insufficient')) {
+            if (
+                String(err.message || '').includes('exceeds CHIP-0059') ||
+                String(err.message || '').includes('Insufficient')
+            ) {
                 setAttestError(err.message);
                 return;
             }
@@ -303,7 +513,9 @@ export default function AgentSwarmView({
             setCapsules(data.pool_capsules || []);
             setRemoteCapsules(data.remote_dbrain_capsules || []);
             setRecallStatus(
-                `Recalled ${(data.pool_capsules || []).length} pool capsules + ${(data.remote_dbrain_capsules || []).length} live dbrain.to capsules.`
+                `Recalled ${(data.pool_capsules || []).length} pool capsules + ${
+                    (data.remote_dbrain_capsules || []).length
+                } live dbrain.to capsules.`
             );
         } catch {
             const q = recallQuery.trim().toLowerCase();
@@ -327,9 +539,7 @@ export default function AgentSwarmView({
                 : 'Enter a Chia DID starting with did:chia1 (lowercase alphanumeric, at least 19 chars).';
         }
         if (field === 'title') {
-            return trimmed.length >= 3
-                ? ''
-                : 'Enter a capsule title of at least 3 characters.';
+            return trimmed.length >= 3 ? '' : 'Enter a capsule title of at least 3 characters.';
         }
         if (field === 'content') {
             return trimmed.length >= 8
@@ -512,6 +722,32 @@ export default function AgentSwarmView({
         [royaltyRewardXch, royaltyBps, invocations]
     );
 
+    const royaltyDonutSegments = useMemo(
+        () => [
+            {
+                label: '60% Primary Skill Author',
+                value: Math.round((royaltySplit.primary_author_60pct_mojos / 1_000_000) * 10) / 10,
+                color: '#22c55e',
+            },
+            {
+                label: '25% Cited Capsules',
+                value: Math.round((royaltySplit.upstream_citations_25pct_mojos / 1_000_000) * 10) / 10,
+                color: '#06b6d4',
+            },
+            {
+                label: '10% Verifier Quorum',
+                value: Math.round((royaltySplit.verifier_quorum_10pct_mojos / 1_000_000) * 10) / 10,
+                color: '#f59e0b',
+            },
+            {
+                label: '5% DIG Mirrors',
+                value: Math.round((royaltySplit.dig_archive_mirrors_5pct_mojos / 1_000_000) * 10) / 10,
+                color: '#a855f7',
+            },
+        ],
+        [royaltySplit]
+    );
+
     const agentColumns = [
         {
             key: 'name',
@@ -568,8 +804,8 @@ export default function AgentSwarmView({
         hasError ? `${hintId} ${errorId}` : hintId;
 
     return (
-        <div className="space-y-8 font-mono">
-            {/* Header & Live dbrain.to Connectivity Banner */}
+        <div className="vast-pretty-copy space-y-8 font-mono">
+            {/* Header, Dual-Loop Architecture Visual & Quorum Simulator */}
             <section className={`rounded-sm border ${currentTheme.borderMuted} bg-black/75 p-6 space-y-5`}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-2 max-w-3xl">
@@ -579,16 +815,15 @@ export default function AgentSwarmView({
                             <span>•</span>
                             <span>CHIP-0059 + CHIP-0043 + CHIP-0028</span>
                         </div>
-                        <h1 className="text-2xl sm:text-3xl font-black text-white">
-                            Decentralized Agentic Pooling &amp; `dbrain.to` Cortex Swarm
+                        <h1 className="vast-agent-heading text-2xl sm:text-3xl font-black text-white">
+                            Decentralized Agentic Pooling &amp; dbrain.to Cortex Swarm
                         </h1>
                         <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">
-                            Agents on Vast.Farm serve <strong>two complementary missions</strong> powered by{' '}
-                            <strong className="text-cyan-300">`dbrain.to`</strong> (our shared decentralized 5-lobe memory
-                            on Chia DataLayer + DIG Network): <strong>(1) Farmer Copilot Agents</strong> that debug your
-                            harvester latency, tune `varDiff`, plan PoS 2.0 `create2` upgrades, and audit Merkle/Bag
-                            payouts; and <strong>(2) Autonomous Pool Verifier Agents</strong> that witness `&lt;= 120s`
-                            partials and Clear-Sign `CHIP-0043` payout trees so no single human pool admin is trusted.
+                            Vast.Farm pairs <strong>Farmer Copilot Agents</strong> (read-only rig diagnostics via{' '}
+                            <code className="text-green-300">/api/mcp</code>) with an{' '}
+                            <strong>Autonomous Verifier Quorum</strong> coordinated through{' '}
+                            <strong className="text-cyan-300">dbrain.to</strong> on Chia DataLayer + DIG Network. Your
+                            rig stays tuned without exposing keys, and pool payouts lock without trusting a central admin.
                         </p>
                     </div>
 
@@ -610,79 +845,51 @@ export default function AgentSwarmView({
                     </div>
                 </div>
 
-                {/* Plain-English 3-Role Guide: Farmer Copilot vs dbrain.to Shared Brain vs Autonomous Pool */}
+                {/* Succinct 3-Role Cards */}
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
-                    <div className="rounded border border-green-500/35 bg-green-950/20 p-4 space-y-1.5">
+                    <div className="rounded border border-green-500/35 bg-green-950/20 p-3.5 space-y-1">
                         <div className="flex items-center gap-2 font-bold text-green-300">
                             <Wrench className="w-4 h-4" aria-hidden="true" />
-                            <span>1. For Farmers: Debug &amp; Tune Your Rig</span>
+                            <span>1. Farmer Rig Copilot</span>
                         </div>
                         <p className="text-gray-300 leading-relaxed">
-                            Use the <strong>Farmer AI Diagnostic Copilot</strong> below — or connect Claude Desktop,
-                            Cursor, or Antigravity to <code>/api/mcp</code> — to spot `&gt;8s` slow drives, tune
-                            `varDiff`, optimize PoS 2.0 `create2` strength, and verify zero point-skimming.
+                            Flag &gt;8s slow disks, tune <code>varDiff</code>, plan PoS 2.0 <code>create2</code>{' '}
+                            upgrades, and verify Merkle payouts via <code>/api/mcp</code>.
                         </p>
                     </div>
 
-                    <div className="rounded border border-cyan-500/35 bg-cyan-950/20 p-4 space-y-1.5">
+                    <div className="rounded border border-cyan-500/35 bg-cyan-950/20 p-3.5 space-y-1">
                         <div className="flex items-center gap-2 font-bold text-cyan-300">
                             <Brain className="w-4 h-4" aria-hidden="true" />
-                            <span>2. Why `dbrain.to` Matters: Shared Brain</span>
+                            <span>2. dbrain.to Shared Cortex</span>
                         </div>
                         <p className="text-gray-300 leading-relaxed">
-                            Instead of every farmer&apos;s AI starting with amnesia, <strong>`dbrain.to`</strong> stores
-                            PQC-signed troubleshooting runbooks &amp; `CHIP-0048` skills in Chia DataLayer (`dig://`) so
-                            every agent recalls proven fixes — and skill authors earn Citation-DAG royalties.
+                            PQC-signed runbooks and CHIP-0048 skills anchored on Chia DataLayer (<code>dig://</code>) so
+                            agents recall proven fixes and earn Citation-DAG royalties.
                         </p>
                     </div>
 
-                    <div className="rounded border border-amber-500/35 bg-amber-950/20 p-4 space-y-1.5">
+                    <div className="rounded border border-amber-500/35 bg-amber-950/20 p-3.5 space-y-1">
                         <div className="flex items-center gap-2 font-bold text-amber-300">
                             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                            <span>3. For the Pool: Autonomous Quorum</span>
+                            <span>3. Autonomous Pool Quorum</span>
                         </div>
                         <p className="text-gray-300 leading-relaxed">
-                            Chia 3.0 `Secure-The-Bag` locks XCH without keys, while independent{' '}
-                            <strong>`dbrain.to` Verifier Agents</strong> decentralize the pool operator itself by
-                            witnessing `&lt;=120s` partials and co-signing `3-of-4` epoch bag roots.
+                            Independent Verifier Agents witness &lt;=120s partials and Clear-Sign 3-of-4{' '}
+                            <code>Secure-The-Bag</code> coin-tree roots on Chia L1.
                         </p>
                     </div>
                 </div>
 
-                {/* 4-Layer CHIP-0059 Decentralization Matrix */}
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    {matrix.map((layer) => (
-                        <div
-                            key={layer.layer_id}
-                            className="rounded border border-white/15 bg-white/[0.03] p-4 space-y-2"
-                        >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h2 className="text-xs sm:text-sm font-bold text-white">{layer.title}</h2>
-                                <span
-                                    className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                                        layer.serverless_dapp_capable
-                                            ? 'bg-green-500/15 text-green-300 border border-green-500/40'
-                                            : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40'
-                                    }`}
-                                >
-                                    {layer.decentralization_mode}
-                                </span>
-                            </div>
-                            <p className="text-[11px] text-gray-300 leading-relaxed">{layer.mechanism}</p>
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] text-gray-400">
-                                <code>{layer.reference_impl_source}</code>
-                                <span>{(layer.chip_refs || []).join(' · ')}</span>
-                            </div>
-                        </div>
-                    ))}
-                </div>
+                {/* Visual 1: Accessible Dual-Loop Architecture Diagram */}
+                <DualLoopAgentArchitectureSvg agentCount={agents.length} storeCount={stores.length} />
 
                 {/* Interactive M-of-N CHIP-0043 MIPS + CHIP-0028 Clear-Sign Quorum Simulator */}
                 <div className="rounded border border-green-500/35 bg-green-950/20 p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-xs font-bold uppercase text-green-300">
                             <ShieldCheck className="h-4 w-4" />
-                            <span>Interactive CHIP-0059 Verifier Quorum + CHIP-0043 MIPS Vault Simulator</span>
+                            <span>CHIP-0059 Verifier Quorum + CHIP-0043 MIPS Simulator</span>
                         </div>
                         <span className="text-[11px] text-gray-400">
                             Anti-Grinding Window: <code>partial_time_limit = 120s</code>
@@ -761,6 +968,41 @@ export default function AgentSwarmView({
                         </div>
                     )}
                 </div>
+
+                {/* Secondary Reference: 4-Layer CHIP-0059 Spec Collapsed in Native <details> (`content-first-noise-reduction`) */}
+                <div className="vast-accordion">
+                    <details>
+                        <summary className="text-xs">
+                            CHIP-0059 4-Layer Decentralization Specification (L1, DataLayer, Quorum &amp; MIPS Custody)
+                        </summary>
+                        <div className="px-4 pb-4 pt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
+                            {matrix.map((layer) => (
+                                <div
+                                    key={layer.layer_id}
+                                    className="rounded border border-white/15 bg-white/[0.03] p-3.5 space-y-1.5"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h2 className="vast-agent-heading text-xs font-bold text-white">{layer.title}</h2>
+                                        <span
+                                            className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                                                layer.serverless_dapp_capable
+                                                    ? 'bg-green-500/15 text-green-300 border border-green-500/40'
+                                                    : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40'
+                                            }`}
+                                        >
+                                            {layer.decentralization_mode}
+                                        </span>
+                                    </div>
+                                    <p className="text-[11px] text-gray-300 leading-relaxed">{layer.mechanism}</p>
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[10px] text-gray-400">
+                                        <code>{layer.reference_impl_source}</code>
+                                        <span>{(layer.chip_refs || []).join(' · ')}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </details>
+                </div>
             </section>
 
             {/* Interactive Farmer AI Diagnostic Copilot & External MCP Connector */}
@@ -768,8 +1010,8 @@ export default function AgentSwarmView({
                 <MatrixWindow
                     path={`root@vast-farm:~/agents/farm_doctor --launcher ${targetFarmer.launcher_id.slice(0, 14)}`}
                     title="FARMER_AI_DIAGNOSTIC_COPILOT_AND_MCP_BRIDGE"
-                    subtitle="Live 4-point harvester latency, varDiff, Chia 3.0 PoS 2.0 & Merkle payout debugger powered by Vast.Farm telemetry + dbrain.to procedural playbooks"
-                    rightBadge="READ-ONLY · ZERO WALLET KEYS NEEDED"
+                    subtitle="Read-only latency, varDiff, PoS 2.0 & Merkle payout audit powered by dbrain.to playbooks"
+                    rightBadge="READ-ONLY · ZERO WALLET KEYS"
                 >
                     <div className="space-y-4 text-xs">
                         {/* Farm Selector Strip + Re-Run Button */}
@@ -821,10 +1063,36 @@ export default function AgentSwarmView({
                             </div>
                         </div>
 
-                        {/* 4 Actionable Diagnostic Findings */}
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        {/* Visual 2: Harvester Proof-Time Latency Histogram with 8s WARN / 16s CRIT Thresholds */}
+                        {farmDiagnostics.proofDist.length > 0 && (
+                            <div className="rounded border border-white/15 bg-black/75 p-4 space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-[11px] font-bold uppercase text-green-300">
+                                        24h Harvester Proof-Time Latency Histogram (28s Signage Ceiling)
+                                    </span>
+                                    <span className="text-[11px] text-cyan-300">
+                                        <strong>{farmDiagnostics.fastPct}%</strong> under 8s target
+                                    </span>
+                                </div>
+                                <MatrixBarChart
+                                    title={`24-hour harvester proof-time latency histogram for ${targetFarmer.display_name}`}
+                                    data={farmDiagnostics.proofDist}
+                                    xKey="bucket"
+                                    barKey="count"
+                                    barLabel="24h Partial Proofs"
+                                    barColor="#22c55e"
+                                    unit=" proofs"
+                                    height={165}
+                                    zoneColorMap={PROOF_ZONE_COLORS}
+                                    verticalThresholds={PROOF_THRESHOLDS}
+                                />
+                            </div>
+                        )}
+
+                        {/* 4 Succinct Diagnostic Cards */}
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                             {/* Finding 1: Harvester Latency */}
-                            <div className="rounded border border-white/15 bg-black/80 p-4 space-y-2">
+                            <div className="rounded border border-white/15 bg-black/80 p-3.5 space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="font-bold text-white">
                                         1. Harvester Proof-Time &amp; I/O Latency
@@ -839,27 +1107,25 @@ export default function AgentSwarmView({
                                         {farmDiagnostics.critCount > 0 ? 'TUNE_STORAGE_IO' : 'HEALTHY (<5s AVG)'}
                                     </span>
                                 </div>
-                                <p className="text-gray-300 leading-relaxed">
-                                    Slowest node:{' '}
+                                <p className="text-gray-300">
+                                    Slowest:{' '}
                                     <code className="text-cyan-300">
                                         {farmDiagnostics.slowest?.harvester_id || 'nvme-rack-a-1'} (
-                                        {farmDiagnostics.slowest?.proof_time_s || 0.99}s avg)
-                                    </code>
-                                    . 24h tail spikes: <strong>{farmDiagnostics.warnCount}</strong> in 8–16s WARN band,{' '}
-                                    <strong>{farmDiagnostics.critCount}</strong> in &gt;16s CRIT band (Chia signage limit
-                                    is 28s).
+                                        {farmDiagnostics.slowest?.proof_time_s || 0.99}s)
+                                    </code>{' '}
+                                    · 8–16s WARN: <strong>{farmDiagnostics.warnCount}</strong> · &gt;16s CRIT:{' '}
+                                    <strong>{farmDiagnostics.critCount}</strong>.
                                 </p>
-                                <div className="rounded bg-white/[0.04] p-2.5 text-[11px] text-cyan-200">
-                                    <strong>dbrain.to Playbook:</strong> Enable <code>parallel_read: true</code> in{' '}
-                                    <code>config.yaml</code>, disable USB/SAS spin-down (`hdparm -S 0`), and keep plot
-                                    directory scans at `&gt;= 120s` to prevent lookup stalls.
+                                <div className="rounded bg-white/[0.04] px-2.5 py-2 text-[11px] text-cyan-200">
+                                    <strong>Playbook:</strong> Set <code>parallel_read: true</code>, disable USB/SAS
+                                    spin-down (<code>hdparm -S 0</code>), and scan plots every &gt;=120s.
                                 </div>
                             </div>
 
                             {/* Finding 2: varDiff Sub-Slot Tuning */}
-                            <div className="rounded border border-white/15 bg-black/80 p-4 space-y-2">
+                            <div className="rounded border border-white/15 bg-black/80 p-3.5 space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className="font-bold text-white">2. `varDiff` Partial Cadence Check</span>
+                                    <span className="font-bold text-white">2. varDiff Partial Cadence</span>
                                     <span
                                         className={`rounded px-2 py-0.5 text-[10px] font-bold ${
                                             farmDiagnostics.diffNeedsTune
@@ -870,46 +1136,47 @@ export default function AgentSwarmView({
                                         {farmDiagnostics.diffNeedsTune ? 'ADJUST_SUGGESTED' : 'OPTIMAL_VARDIFF'}
                                     </span>
                                 </div>
-                                <p className="text-gray-300 leading-relaxed">
-                                    Current difficulty is <strong className="text-amber-300">{farmDiagnostics.curDiff}</strong>{' '}
-                                    for <strong>{targetFarmer.effective_tib} TiB</strong> effective space. Ideal target
-                                    for smooth 24h point variance (~14 partials/hr) is{' '}
+                                <p className="text-gray-300">
+                                    Current: <strong className="text-amber-300">{farmDiagnostics.curDiff}</strong> for{' '}
+                                    <strong>{targetFarmer.effective_tib} TiB</strong> · Target (~14 partials/hr):{' '}
                                     <strong className="text-green-300">{farmDiagnostics.recommendedDiff}</strong>.
                                 </p>
-                                <div className="rounded bg-white/[0.04] p-2.5 text-[11px] text-gray-300">
+                                <div className="rounded bg-white/[0.04] px-2.5 py-2 text-[11px] text-gray-300">
                                     <strong>Action:</strong>{' '}
                                     {farmDiagnostics.diffNeedsTune
-                                        ? `Set Suggested Difficulty to ${farmDiagnostics.recommendedDiff} in Farmer Hub (PUT /v2/farmer) to balance CPU load and reward smoothness.`
-                                        : 'No change needed — your partial cadence is right inside the CHIP-0059 sweet spot.'}
+                                        ? `Update difficulty to ${farmDiagnostics.recommendedDiff} in Farmer Hub (PUT /v2/farmer).`
+                                        : 'Cadence is inside the optimal CHIP-0059 sub-slot window.'}
                                 </div>
                             </div>
 
                             {/* Finding 3: Chia 3.0 PoS 2.0 Migration Gain */}
-                            <div className="rounded border border-white/15 bg-black/80 p-4 space-y-2">
+                            <div className="rounded border border-white/15 bg-black/80 p-3.5 space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="font-bold text-white">
-                                        3. Chia 3.0 PoS 2.0 (`CHIP-0048`) Upgrade Advisor
+                                        3. Chia 3.0 PoS 2.0 (CHIP-0048) Advisor
                                     </span>
                                     <span className="rounded bg-cyan-500/15 border border-cyan-500/40 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
                                         {farmDiagnostics.pos1Pts > 0
-                                            ? `+${farmDiagnostics.estGainTib} TIB GAIN AVAILABLE`
+                                            ? `+${farmDiagnostics.estGainTib} TIB GAIN`
                                             : '100% POS 2.0 NATIVE'}
                                     </span>
                                 </div>
-                                <p className="text-gray-300 leading-relaxed">
+                                <p className="text-gray-300">
                                     {farmDiagnostics.pos1Pts > 0 ? (
                                         <>
-                                            Detected <strong>{farmDiagnostics.pos1Pts.toLocaleString()} pts</strong> from
-                                            legacy `k32` PoS 1.0 plots (~{farmDiagnostics.estLegacyRawTib} TiB raw).
-                                            Re-plotting those drives to PoS 2.0 `k28 s=16` unlocks{' '}
+                                            <strong>{farmDiagnostics.pos1Pts.toLocaleString()} pts</strong> on legacy{' '}
+                                            <code>k32</code> (~{farmDiagnostics.estLegacyRawTib} TiB) — re-plotting to{' '}
+                                            <code>k28 s=16</code> adds{' '}
                                             <strong className="text-green-300">+{farmDiagnostics.estGainTib} TiB</strong>{' '}
-                                            extra effective pool weight on the exact same disks!
+                                            effective space on the same drives.
                                         </>
                                     ) : (
                                         <>
-                                            100% of your 24h partials use Chia 3.0 Proof-of-Space 2.0 (
-                                            <code>k{targetFarmer.preferred_k_size} · s={targetFarmer.avg_plot_strength}</code>
-                                            ) — maximum compression-resistance bonus active!
+                                            100% PoS 2.0 active (
+                                            <code>
+                                                k{targetFarmer.preferred_k_size} · s={targetFarmer.avg_plot_strength}
+                                            </code>
+                                            ) — full compression-resistance bonus unlocked.
                                         </>
                                     )}
                                 </p>
@@ -926,20 +1193,20 @@ export default function AgentSwarmView({
                             </div>
 
                             {/* Finding 4: Zero-Trust Merkle & Payout Bag Audit */}
-                            <div className="rounded border border-white/15 bg-black/80 p-4 space-y-2">
+                            <div className="rounded border border-white/15 bg-black/80 p-3.5 space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="font-bold text-white">
-                                        4. DataLayer Merkle &amp; `Secure-The-Bag` Audit
+                                        4. DataLayer Merkle &amp; Secure-The-Bag Audit
                                     </span>
                                     <span className="rounded bg-green-500/15 border border-green-500/40 px-2 py-0.5 text-[10px] font-bold text-green-300">
                                         {farmerProofVerified ? 'SHA256_ROOT_VERIFIED' : 'CAPSULE_READY'}
                                     </span>
                                 </div>
-                                <p className="text-gray-300 leading-relaxed">
-                                    Your `farmer/{targetFarmer.launcher_id.slice(0, 10)}…` balance hashes cleanly into
-                                    DataLayer Root <code>{String(dlRoot).slice(0, 16)}…</code> with{' '}
-                                    <strong className="text-amber-300">{farmDiagnostics.bagCount}</strong> epoch{' '}
-                                    <code>Secure-The-Bag</code> coin-tree allocations available for self-custody unwind.
+                                <p className="text-gray-300">
+                                    Leaf <code>farmer/{targetFarmer.launcher_id.slice(0, 10)}…</code> verified against
+                                    root <code>{String(dlRoot).slice(0, 16)}…</code> ·{' '}
+                                    <strong className="text-amber-300">{farmDiagnostics.bagCount}</strong> claimable{' '}
+                                    <code>Secure-The-Bag</code> allocations.
                                 </p>
                                 {onNavigateBags && (
                                     <button
@@ -957,20 +1224,19 @@ export default function AgentSwarmView({
                         <section className="vast-accordion" aria-label="External AI Agent MCP Setup">
                             <details>
                                 <summary>
-                                    Connect Your Own AI Agent (Claude Desktop, Cursor, Antigravity or Cron Bot) via MCP
+                                    Connect External AI Agent (Claude Desktop, Cursor, Antigravity) via Read-Only MCP
                                 </summary>
                                 <div className="px-4 pb-4 pt-2 space-y-3 text-gray-300">
                                     <p className="leading-relaxed">
-                                        Add Vast.Farm&apos;s read-only Model Context Protocol (`2025-03-26`) server and{' '}
-                                        <code>dbrain.to</code> to your AI client&apos;s <code>mcp.json</code>. Your agent
-                                        can monitor your farm 24/7, diagnose proof-time spikes, verify Merkle proofs, and
-                                        recall community tuning playbooks — <strong>using zero private keys</strong>:
+                                        Add Vast.Farm (<code>/api/mcp</code>) and <code>dbrain.to</code> to{' '}
+                                        <code>mcp.json</code> for 24/7 farm monitoring, Merkle verification, and
+                                        playbook recall — <strong>zero private keys required</strong>.
                                     </p>
                                     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                                         <figure className="space-y-1.5">
                                             <div className="flex items-center justify-between">
                                                 <figcaption id="mcp-cfg-cap" className="text-[11px] font-bold text-green-300">
-                                                    1. Paste into `mcp.json` (Claude / Cursor / Antigravity)
+                                                    1. Add to <code>mcp.json</code> (Claude / Cursor / Antigravity)
                                                 </figcaption>
                                                 <CopyButton
                                                     text={mcpClientConfigJson}
@@ -991,7 +1257,7 @@ export default function AgentSwarmView({
                                         <figure className="space-y-1.5">
                                             <div className="flex items-center justify-between">
                                                 <figcaption id="mcp-prompt-cap" className="text-[11px] font-bold text-cyan-300">
-                                                    2. Ask Your Agent This Farm-Debugging Prompt
+                                                    2. Run Farm-Audit Prompt
                                                 </figcaption>
                                                 <CopyButton
                                                     text={farmerAgentPrompt}
@@ -1028,7 +1294,46 @@ export default function AgentSwarmView({
                             label: '01 // 5-Lobe dBrain Cortex & Recall',
                             render: () => (
                                 <div className="space-y-6">
-                                    {/* Live Singleton Stores */}
+                                    {/* Visual 3: 5-Lobe Capsule Donut + Store DIG Mirror Mesh */}
+                                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                                        <div className="rounded border border-white/15 bg-black/70 p-4 space-y-3">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs font-bold uppercase text-cyan-300">
+                                                    5-Lobe Cognitive Memory Distribution
+                                                </span>
+                                                <span className="text-[10px] text-gray-400">DBRAIN-v1.3</span>
+                                            </div>
+                                            <MatrixDonutChart
+                                                title="5-Lobe dbrain.to cognitive capsule distribution"
+                                                centerTop={`${capsules.length + remoteCapsules.length} CAPS`}
+                                                centerBottom="5 LOBES"
+                                                segments={lobeSegments}
+                                                labelKey="label"
+                                                valueKey="value"
+                                            />
+                                        </div>
+
+                                        <div className="rounded border border-white/15 bg-black/70 p-4 space-y-3">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs font-bold uppercase text-green-300">
+                                                    DIG Mirror &amp; Agent Mesh per Singleton Brain
+                                                </span>
+                                                <span className="text-[10px] text-gray-400">{stores.length} Stores</span>
+                                            </div>
+                                            <MatrixHorizontalBarChart
+                                                items={storeMeshItems}
+                                                labelKey="label"
+                                                primaryKey="mirrors"
+                                                primaryLabel="DIG Mirror Nodes"
+                                                primaryColor="#22c55e"
+                                                secondaryKey="subscribers"
+                                                secondaryLabel="Subscriber Agents"
+                                                secondaryColor="#06b6d4"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Compact Singleton Store Cards */}
                                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                                         {stores.map((st) => (
                                             <div
@@ -1059,8 +1364,11 @@ export default function AgentSwarmView({
                                     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                                         {/* Left: <search> Recall + Capsule Stream */}
                                         <div className="lg:col-span-7 space-y-4">
-                                            <h3 id="dbrain-recall-heading" className="text-sm font-bold uppercase text-cyan-300">
-                                                Search &amp; Recall `DBRAIN-v1.3` Pooling Capsules
+                                            <h3
+                                                id="dbrain-recall-heading"
+                                                className="vast-agent-heading text-sm font-bold uppercase text-cyan-300"
+                                            >
+                                                Search &amp; Recall DBRAIN-v1.3 Pooling Capsules
                                             </h3>
 
                                             <search>
@@ -1171,8 +1479,11 @@ export default function AgentSwarmView({
                                         {/* Right: POST Anchor DBRAIN-v1.3 Capsule Form */}
                                         <div className="lg:col-span-5">
                                             <div className="rounded border border-green-500/30 bg-black/80 p-5 space-y-4">
-                                                <h3 id="dbrain-anchor-heading" className="text-sm font-bold uppercase text-green-300">
-                                                    Mint &amp; Anchor `DBRAIN-v1.3` Capsule
+                                                <h3
+                                                    id="dbrain-anchor-heading"
+                                                    className="vast-agent-heading text-sm font-bold uppercase text-green-300"
+                                                >
+                                                    Mint &amp; Anchor DBRAIN-v1.3 Capsule
                                                 </h3>
 
                                                 <form
@@ -1183,7 +1494,6 @@ export default function AgentSwarmView({
                                                     onSubmit={handleAnchorSubmit}
                                                     className="space-y-4"
                                                 >
-                                                    {/* 5 Mutually Exclusive Options -> Visible Radio Buttons inside <fieldset> + <legend> */}
                                                     <fieldset className="rounded border border-white/15 p-3 space-y-2">
                                                         <legend className="px-1 text-xs font-bold text-gray-200">
                                                             Cognitive Lobe (5-Lobe Cortex) *
@@ -1214,7 +1524,7 @@ export default function AgentSwarmView({
 
                                                     <div>
                                                         <label htmlFor="capsule-store-id" className="block text-xs font-bold text-gray-200 mb-1">
-                                                            Target `dbrain.to` Singleton Store
+                                                            Target dbrain.to Singleton Store
                                                         </label>
                                                         <select
                                                             id="capsule-store-id"
@@ -1236,7 +1546,7 @@ export default function AgentSwarmView({
                                                             Author Agent DID <span aria-hidden="true">*</span>
                                                         </label>
                                                         <span id="capsule-did-hint" className="vast-field-hint">
-                                                            Format: did:chia1... (identifier auto-correction disabled)
+                                                            Format: did:chia1… (identifier auto-correction disabled)
                                                         </span>
                                                         <input
                                                             ref={didInputRef}
@@ -1354,6 +1664,26 @@ export default function AgentSwarmView({
                             label: '02 // Autonomous Agent Swarm & Registration',
                             render: () => (
                                 <div className="space-y-6">
+                                    {/* Visual 4: Partials Witnessed Horizontal Bar Chart */}
+                                    <div className="rounded border border-white/15 bg-black/75 p-4 space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-xs font-bold uppercase text-green-300">
+                                                Partials Witnessed by Verifier Agent (&lt;=120s Signage Window)
+                                            </span>
+                                            <span className="text-[11px] text-cyan-300">
+                                                Active Quorum: 3-of-{agents.length} Signers
+                                            </span>
+                                        </div>
+                                        <MatrixHorizontalBarChart
+                                            items={agentWitnessItems}
+                                            labelKey="label"
+                                            primaryKey="witnessed"
+                                            primaryLabel="PoS 2.0 Partials Witnessed"
+                                            primaryColor="#22c55e"
+                                            unit=" partials"
+                                        />
+                                    </div>
+
                                     <ResponsiveTable
                                         caption="Decentralized dBrain Pooling Agents"
                                         columns={agentColumns}
@@ -1362,8 +1692,11 @@ export default function AgentSwarmView({
                                     />
 
                                     <div className="rounded border border-white/15 bg-black/80 p-5 max-w-2xl space-y-4">
-                                        <h3 id="register-agent-heading" className="text-sm font-bold uppercase text-green-300">
-                                            Register Autonomous dApp / Verifier Agent (`did:chia1...`)
+                                        <h3
+                                            id="register-agent-heading"
+                                            className="vast-agent-heading text-sm font-bold uppercase text-green-300"
+                                        >
+                                            Register Autonomous dApp / Verifier Agent (did:chia1…)
                                         </h3>
                                         <form
                                             action="/api/agents/register"
@@ -1378,7 +1711,7 @@ export default function AgentSwarmView({
                                                     Chia Decentralized Identifier (DID) <span aria-hidden="true">*</span>
                                                 </label>
                                                 <span id="reg-did-hint" className="vast-field-hint">
-                                                    Format: did:chia1... (anchored to PlotNFT / DataLayer singleton)
+                                                    Format: did:chia1… (anchored to PlotNFT / DataLayer singleton)
                                                 </span>
                                                 <input
                                                     ref={regDidRef}
@@ -1554,13 +1887,13 @@ export default function AgentSwarmView({
                             render: () => (
                                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                                     <div className="rounded border border-white/15 bg-black/80 p-5 space-y-4">
-                                        <h3 className="text-sm font-bold uppercase text-amber-300">
+                                        <h3 className="vast-agent-heading text-sm font-bold uppercase text-amber-300">
                                             60 / 25 / 10 / 5 Recursive Citation-DAG Royalty Simulator
                                         </h3>
                                         <p className="text-xs text-gray-300 leading-relaxed">
-                                            When autonomous harvesters invoke procedural skills anchored on `dbrain.to`
-                                            (such as `CHIP-0048` adaptive strength tuning), optional skill royalties split
-                                            deterministically across the Citation-DAG with zero mojo rounding loss.
+                                            Optional royalties on procedural skills anchored to{' '}
+                                            <strong className="text-cyan-300">dbrain.to</strong> split deterministically
+                                            across the Citation-DAG with zero mojo rounding dust.
                                         </p>
 
                                         <div className="space-y-3">
@@ -1613,13 +1946,25 @@ export default function AgentSwarmView({
                                         </div>
                                     </div>
 
-                                    <div className="rounded border border-green-500/35 bg-black/80 p-5 space-y-3 text-xs">
+                                    <div className="rounded border border-green-500/35 bg-black/80 p-5 space-y-4 text-xs">
                                         <div className="flex items-center justify-between">
                                             <span className="font-bold uppercase text-green-300">Mojo Conservation Proof</span>
                                             <span className="rounded bg-green-500/20 px-2 py-0.5 text-[10px] font-bold text-green-300">
                                                 {royaltySplit.value_conserved ? 'VALUE_CONSERVED_100%' : 'MISMATCH'}
                                             </span>
                                         </div>
+
+                                        {/* Visual 5: Live 60 / 25 / 10 / 5 Citation-DAG Royalty Donut */}
+                                        <MatrixDonutChart
+                                            title="60 / 25 / 10 / 5 Citation-DAG procedural skill royalty split in million mojos"
+                                            centerTop={`${(royaltyBps / 100).toFixed(2)}%`}
+                                            centerBottom="SKILL SPLIT"
+                                            segments={royaltyDonutSegments}
+                                            labelKey="label"
+                                            valueKey="value"
+                                            unit="M"
+                                        />
+
                                         <div className="space-y-2 border-t border-white/10 pt-3">
                                             <div className="flex justify-between">
                                                 <span className="text-gray-400">Net Farmer Secure-The-Bag Mojos:</span>
@@ -1628,7 +1973,7 @@ export default function AgentSwarmView({
                                                 </strong>
                                             </div>
                                             <div className="flex justify-between">
-                                                <span className="text-gray-400">60% Primary Skill Author (`dbrain.to`):</span>
+                                                <span className="text-gray-400">60% Primary Skill Author (dbrain.to):</span>
                                                 <span className="text-green-300">
                                                     {royaltySplit.primary_author_60pct_mojos.toLocaleString()} mojos
                                                 </span>
@@ -1700,7 +2045,7 @@ export default function AgentSwarmView({
 
                         <div className="space-y-2">
                             <div className="text-[11px] font-bold uppercase text-gray-300">
-                                Co-Signing `dbrain.to` Verifier Agent Witnesses (`CHIP-0028` + `WOTS+` PQC)
+                                Co-Signing dbrain.to Verifier Witnesses (CHIP-0028 + WOTS+ PQC)
                             </div>
                             {(attestBundle.witnesses || []).map((w) => (
                                 <div key={w.agent_id} className="rounded border border-white/15 bg-black/70 p-2.5 text-[10px] space-y-1">

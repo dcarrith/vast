@@ -562,18 +562,35 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
         fireEvent.click(screen.getByRole('button', { name: /dBrain Agents/i }));
         expect(
             screen.getByRole('heading', {
-                name: /Decentralized Agentic Pooling & `dbrain\.to` Cortex Swarm/i,
+                name: /Decentralized Agentic Pooling & dbrain\.to Cortex Swarm/i,
+            })
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('img', {
+                name: /Vast\.Farm dual-loop agent architecture/i,
+            })
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('img', {
+                name: /24-hour harvester proof-time latency histogram/i,
+            })
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('img', {
+                name: /5-Lobe dbrain\.to cognitive capsule distribution/i,
             })
         ).toBeInTheDocument();
         expect(
             screen.getByText(/FARMER_AI_DIAGNOSTIC_COPILOT_AND_MCP_BRIDGE/i)
         ).toBeInTheDocument();
         expect(screen.getByText(/1\. Harvester Proof-Time & I\/O Latency/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
         fireEvent.click(screen.getByRole('button', { name: /Re-Run Farm Audit/i }));
 
         // Execute 3-of-4 Clear-Sign Quorum Attestation into native <dialog>
         fireEvent.click(screen.getByRole('button', { name: /Attest Clear-Sign Bag/i }));
         expect(await screen.findByText(/QUORUM_CLEAR_SIGN_CLIENT_VERIFIED/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         // Verify deferred validation (`validate-input-after-interaction`): untouched title has aria-invalid="false" and no error ID in aria-describedby
         const titleInput = screen.getByLabelText(/Capsule Title/i);
@@ -604,9 +621,19 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
         expect(
             screen.getByRole('region', { name: /Decentralized dBrain Pooling Agents/i })
         ).toBeInTheDocument();
+        expect(
+            screen.getByText(/Partials Witnessed by Verifier Agent/i)
+        ).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         fireEvent.click(screen.getByRole('tab', { name: /Citation-DAG Procedural Skill Royalties/i }));
         expect(screen.getByText(/VALUE_CONSERVED_100%/i)).toBeInTheDocument();
+        expect(
+            screen.getByRole('img', {
+                name: /60 \/ 25 \/ 10 \/ 5 Citation-DAG procedural skill royalty split/i,
+            })
+        ).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
     });
 
     it('renders Green Matrix visualizations, 5-tab Farmer Hub topology, motion pause toggle, and DID-gated /admin portal', async () => {

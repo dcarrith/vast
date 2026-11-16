@@ -419,3 +419,12 @@ textarea:user-valid,
     white-space: nowrap;
     width: 1px;
 }
+
+/* ─── Modern Web Guidance (`improve-text-layout-and-legibility`): Scoped Text Wrapping ─── */
+.vast-agent-heading {
+    text-wrap: balance;
+}
+
+.vast-pretty-copy p {
+    text-wrap: pretty;
+}

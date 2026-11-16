@@ -1,8 +1,8 @@
-# Backend Test Report — Vast.Farm v3.3.4 (Rust)
+# Backend Test Report — Vast.Farm v3.3.5 (Rust)
 
-**Generated**: 2026-11-15 22:37:33
-**Release**: `v3.3.4`
-**Toolchain**: `cargo test` (`vast-core` v3.3.4 + `vast-gateway` v3.3.4)
+**Generated**: 2026-11-15 23:32:41
+**Release**: `v3.3.5`
+**Toolchain**: `cargo test` (`vast-core` v3.3.5 + `vast-gateway` v3.3.5)
 **Status**: ✅ **ALL 24 TESTS PASSED (0 Failures)**
 
 ## Verified Suites
@@ -16,33 +16,33 @@
 
 ## Raw Test Output
 ```text
-Compiling vast-core v3.3.4 (/Users/dcarrith/Repositories/vast/rust/vast-core)
-   Compiling vast-gateway v3.3.4 (/Users/dcarrith/Repositories/vast/rust/vast-gateway)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.63s
-     Running unittests src/lib.rs (rust/target/debug/deps/vast_core-28a1335bd89d787b)
+Compiling vast-core v3.3.5 (/Users/dcarrith/Repositories/vast/rust/vast-core)
+   Compiling vast-gateway v3.3.5 (/Users/dcarrith/Repositories/vast/rust/vast-gateway)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.58s
+     Running unittests src/lib.rs (rust/target/debug/deps/vast_core-a247cfe2171520ce)
 
 running 17 tests
 test clvm::tests::test_clvm_int_encoding ... ok
-test bech32m::tests::test_bech32m_roundtrip_xch_and_txch ... ok
 test clvm::tests::test_nil_serialization ... ok
+test bech32m::tests::test_bech32m_roundtrip_xch_and_txch ... ok
 test consensus::tests::test_confirmation_depth_tiers ... ok
-test bech32m::tests::test_parse_payout_instructions_enforces_network_hrp ... ok
-test consensus::tests::test_validate_external_endpoint_ssrf_and_schemes ... ok
 test consensus::tests::test_sanitize_untrusted_text_strips_bidi_and_zero_width ... ok
+test bech32m::tests::test_parse_payout_instructions_enforces_network_hrp ... ok
 test merkle::tests::test_kv_diff ... ok
+test consensus::tests::test_validate_external_endpoint_ssrf_and_schemes ... ok
 test dbrain::tests::test_mint_dbrain_capsule_and_citation_royalty_conservation ... ok
 test pos2::tests::test_pos2_simulator_monotonic_strength_bonus ... ok
 test pos2::tests::test_pos2_validation_rules ... ok
 test bag::tests::test_zero_amount_targets_filtered_and_above_max_safe_integer_precision ... ok
-test bag::tests::test_secure_the_bag_matches_chia_vectors_bit_for_bit ... ok
 test bag::tests::test_duplicate_targets_are_aggregated_preserving_order ... ok
 test bag::tests::test_frontier_unwind_prunes_already_spent_ancestors ... ok
+test bag::tests::test_secure_the_bag_matches_chia_vectors_bit_for_bit ... ok
 test dbrain::tests::test_quorum_attestation_validates_bag_root_and_time_limit ... ok
 test merkle::tests::test_merkle_proof_generation_and_verification_across_odd_and_even_trees ... ok
 
 test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (rust/target/debug/deps/vast_gateway-02d53e19e885d581)
+     Running unittests src/lib.rs (rust/target/debug/deps/vast_gateway-5a10e3ca2c2b6f34)
 
 running 7 tests
 test tests::test_health_and_pooling_v1_v2_descriptors ... ok
@@ -55,7 +55,7 @@ test tests::test_dbrain_bridge_agent_registry_and_quorum_attestation ... ok
 
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
-     Running unittests src/main.rs (rust/target/debug/deps/vast_gateway-11fc3e2445c2d3f2)
+     Running unittests src/main.rs (rust/target/debug/deps/vast_gateway-924b4bf92dd21a6e)
 
 running 0 tests
 

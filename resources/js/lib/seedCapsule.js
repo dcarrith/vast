@@ -9,7 +9,7 @@ import {
     secureTheBagClient,
 } from './vastCore';
 
-export const VAST_APP_VERSION = '3.3.4';
+export const VAST_APP_VERSION = '3.3.5';
 
 export const HERO_LAUNCHER_ID =
     '0x1111111111111111111111111111111111111111111111111111111111111111';
@@ -457,6 +457,28 @@ export const SEED_DBRAIN_CAPSULES = [
         author_did: SEED_DBRAIN_STORES[2].agentDid,
         tags: ['chip-0043', 'chip-0028', 'secure-the-bag'],
         created_at_unix: 1762879700,
+        live_anchored: true,
+    }),
+    mintDbrainCapsuleClient({
+        store_id: SEED_DBRAIN_STORES[3].storeId,
+        lobe: 'semantic',
+        title: 'Decentralized Pool2 Architecture: L1 + DataLayer + dBrain',
+        content:
+            'Reference ontology mapping CHIP-0059 Store(Protocol), signature-free PlotNFT absorption, and permissionless Secure-The-Bag leaf unwinding on dig://.',
+        author_did: SEED_DBRAIN_STORES[3].agentDid,
+        tags: ['datalayer', 'dig-network', 'dapp'],
+        created_at_unix: 1762879850,
+        live_anchored: true,
+    }),
+    mintDbrainCapsuleClient({
+        store_id: SEED_DBRAIN_STORES[0].storeId,
+        lobe: 'episodic',
+        title: 'Epoch #102 Block #5,413,204 Quorum Settlement Trace',
+        content:
+            '3-of-4 WOTS+ + CHIP-0028 Clear-Sign attestation locking 0.875 XCH into bag-epoch-102 for cypher_harvester_01 and 7 peer harvesters.',
+        author_did: SEED_DBRAIN_STORES[0].agentDid,
+        tags: ['epoch-102', 'pqc', 'settlement'],
+        created_at_unix: 1762879950,
         live_anchored: true,
     }),
 ];
