@@ -92,6 +92,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
     const [payoutInput, setPayoutInput] = useState('');
     const [difficultyInput, setDifficultyInput] = useState(120);
     const [farmerDetail, setFarmerDetail] = useState(null);
+    const [leaderboardFarmers, setLeaderboardFarmers] = useState([]);
     const [partialSimStatus, setPartialSimStatus] = useState('');
 
     // Session-only Opt-In Chia L1 Public RPC (`Coinset` / Custom HTTPS Node) — never persisted to localStorage
@@ -129,10 +130,19 @@ function VastTerminalShell({ serverlessBanner = false }) {
 
     const refreshDashboard = useCallback(async () => {
         try {
-            const res = await fetch(`${apiBase}/api/dashboard`);
+            const [res, lbRes] = await Promise.all([
+                fetch(`${apiBase}/api/dashboard`),
+                fetch(`${apiBase}/api/leaderboard`).catch(() => null),
+            ]);
             if (!res.ok) throw new Error('non-200');
             const data = await res.json();
             setDashboard(data);
+            if (lbRes && lbRes.ok) {
+                const lbData = await lbRes.json().catch(() => null);
+                if (Array.isArray(lbData?.leaderboard)) {
+                    setLeaderboardFarmers(lbData.leaderboard);
+                }
+            }
             setConnectionMode('SYS.ONLINE // RUST_GATEWAY');
         } catch {
             setConnectionMode('SERVERLESS_DIG_CAPSULE');
@@ -184,9 +194,9 @@ function VastTerminalShell({ serverlessBanner = false }) {
         return () => ctrl.abort();
     }, [apiBase, refreshDashboard]);
 
-    // Load selected farmer detail when viewing Farmer Hub
+    // Load selected farmer detail when viewing Farmer Hub or AI Agent Copilot
     useEffect(() => {
-        if (activeView === 'farmer' && connectedFarmerId) {
+        if ((activeView === 'farmer' || activeView === 'agents') && connectedFarmerId) {
             fetch(`${apiBase}/api/farmers/${encodeURIComponent(connectedFarmerId)}`)
                 .then((r) => (r.ok ? r.json() : null))
                 .then((d) => {
@@ -320,14 +330,48 @@ function VastTerminalShell({ serverlessBanner = false }) {
         }
     };
 
+    const directoryFarmers = useMemo(() => {
+        const map = new Map();
+        for (const f of dashboard?.top_farmers || []) {
+            if (f?.launcher_id) map.set(f.launcher_id, f);
+        }
+        for (const f of leaderboardFarmers) {
+            if (f?.launcher_id) map.set(f.launcher_id, { ...(map.get(f.launcher_id) || {}), ...f });
+        }
+        if (farmerDetail?.farmer?.launcher_id) {
+            map.set(farmerDetail.farmer.launcher_id, {
+                ...(map.get(farmerDetail.farmer.launcher_id) || {}),
+                ...farmerDetail.farmer,
+            });
+        }
+        return Array.from(map.values());
+    }, [dashboard?.top_farmers, leaderboardFarmers, farmerDetail]);
+
     const activeFarmerRecord = useMemo(() => {
         if (farmerDetail?.farmer?.launcher_id === connectedFarmerId) return farmerDetail.farmer;
-        return (
-            dashboard?.top_farmers?.find((f) => f.launcher_id === connectedFarmerId) ||
-            dashboard?.top_farmers?.[0] ||
-            null
-        );
-    }, [farmerDetail, connectedFarmerId, dashboard]);
+        const found = directoryFarmers.find((f) => f.launcher_id === connectedFarmerId);
+        if (found) return found;
+        if (connectedFarmerId && /^0x[0-9a-f]{8,}$/i.test(connectedFarmerId)) {
+            return {
+                launcher_id: connectedFarmerId.toLowerCase(),
+                display_name: `plotnft_${connectedFarmerId.slice(2, 10).toLowerCase()}`,
+                payout_puzzle_hash: '0x4bc6435b409bcbabe53870dae0f03755f6aabb4594c5915ec983acf12a5d1fba',
+                payout_address_xch: '',
+                difficulty: 10,
+                points_24h: 0,
+                pos1_points: 0,
+                pos2_points: 0,
+                raw_tib: 0,
+                effective_tib: 0,
+                avg_plot_strength: 16,
+                preferred_k_size: 28,
+                blocks_won: 0,
+                total_paid_mojos: 0,
+                unregistered_preview: true,
+            };
+        }
+        return directoryFarmers[0] || null;
+    }, [farmerDetail, connectedFarmerId, directoryFarmers]);
 
     const farmerProofVerified = useMemo(() => {
         if (!farmerDetail?.merkle_proof) return false;
@@ -966,6 +1010,16 @@ function VastTerminalShell({ serverlessBanner = false }) {
                     <AgentSwarmView
                         dashboard={dashboard}
                         apiBase={apiBase}
+                        activeFarmer={activeFarmerRecord}
+                        farmerDetail={farmerDetail}
+                        farmerProofVerified={farmerProofVerified}
+                        allFarmers={directoryFarmers}
+                        onSelectFarmer={(lid) => {
+                            setConnectedFarmerId(lid);
+                            window.localStorage?.setItem('vast_farmer_id', lid);
+                        }}
+                        onNavigateFarmer={() => navigateView('farmer', '/farmer')}
+                        onNavigateBags={() => navigateView('bags', '/bags')}
                         currentTheme={currentTheme}
                         onRefreshDashboard={refreshDashboard}
                     />
@@ -1014,7 +1068,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                 {activeView === 'farmer' && activeFarmerRecord && (
                     <FarmerHubView
                         farmer={activeFarmerRecord}
-                        allFarmers={dashboard?.top_farmers || []}
+                        allFarmers={directoryFarmers}
                         farmerDetail={farmerDetail}
                         farmerProofVerified={farmerProofVerified}
                         walletBadge={walletBadge}
@@ -1029,7 +1083,9 @@ function VastTerminalShell({ serverlessBanner = false }) {
                             setConnectedFarmerId(lid);
                             window.localStorage?.setItem('vast_farmer_id', lid);
                         }}
+                        onOpenWalletModal={() => setWalletModalOpen(true)}
                         onNavigateBags={() => navigateView('bags', '/bags')}
+                        onNavigateAgents={() => navigateView('agents', '/agents')}
                         activeNetwork={activeNetwork}
                         announceFieldError={announceFieldError}
                         motionPaused={motionPaused}

@@ -5,6 +5,12 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.3] - 2026-11-15
+
+### Added
+- **Searchable `/farmer` Directory, Instant `<search>` Lookup & Pinned Farms (`FarmerHubView.jsx`, `V3App.jsx`)**: Replaced the legacy `<select>` dropdown on `/farmer` with an accessible `<search>` PlotNFT lookup bar (by farm handle, `0x…` Launcher ID including unindexed PlotNFT previews, or Bech32m payout address), `localStorage`-persisted `★ Pinned Farms` 1-click pills, a full searchable `ModalDialog` farm directory hydrated from `/api/leaderboard`, and a 1-click `Diagnose Farm with AI Agent →` bridge (`modern-web-guidance` `forms`).
+- **Farmer AI Diagnostic Copilot & External MCP Connector (`AgentSwarmView.jsx`)**: Added a plain-English 3-role guide (`Farmer Debugging Copilot`, `dbrain.to Shared Brain`, `Autonomous Pool Quorum`), a live 4-point Farm Health & PoS 2.0 Diagnostic Copilot (Harvester I/O Latency + `dbrain.to` playbook, `varDiff` cadence check, Chia 3.0 `create2` upgrade calculator, and DataLayer Merkle / `Secure-The-Bag` audit), and copyable `mcp.json` + debugging prompts for Claude Desktop, Cursor, and Antigravity.
+
 ## [3.3.2] - 2026-11-15
 
 ### Added

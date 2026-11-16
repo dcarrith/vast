@@ -497,10 +497,21 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
         ).toBeInTheDocument();
         expect(screen.getAllByText('cypher_harvester_01').length).toBeGreaterThanOrEqual(2);
 
-        // Navigate to Farmer Hub & Docs, test CopyButton + WalletConnect modal
+        // Navigate to Farmer Hub & Docs, test Farm Directory Modal + CopyButton + WalletConnect modal
         fireEvent.click(screen.getByRole('button', { name: /Farmer Hub/i }));
         expect(screen.getByText(/Submit Live PoS 2\.0 Partial/i)).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: /Copy farmer launcher ID/i }));
+
+        // Open new Browse Farms directory modal, filter & inspect another farm, then switch back
+        fireEvent.click(screen.getByRole('button', { name: /Browse Farms/i }));
+        expect(screen.getByText(/Browse, Search & Bookmark Pool Farms/i)).toBeInTheDocument();
+        const dirSearch = screen.getByLabelText(/Filter Active Farms/i);
+        fireEvent.change(dirSearch, { target: { value: 'nakamoto' } });
+        fireEvent.click(screen.getByRole('button', { name: /Inspect Farm/i }));
+        expect(screen.getByRole('heading', { name: 'nakamoto_silo_pos2' })).toBeInTheDocument();
+        // Switch back via Pinned Farms pill
+        fireEvent.click(screen.getByRole('button', { name: /cypher_harvester_01/i }));
+        expect(screen.getByRole('heading', { name: 'cypher_harvester_01' })).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: /Docs & Audit/i }));
         expect(screen.getByText(/1\. Ultra-Light Rust Gateway/i)).toBeInTheDocument();
@@ -554,6 +565,11 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
                 name: /Decentralized Agentic Pooling & `dbrain\.to` Cortex Swarm/i,
             })
         ).toBeInTheDocument();
+        expect(
+            screen.getByText(/FARMER_AI_DIAGNOSTIC_COPILOT_AND_MCP_BRIDGE/i)
+        ).toBeInTheDocument();
+        expect(screen.getByText(/1\. Harvester Proof-Time & I\/O Latency/i)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /Re-Run Farm Audit/i }));
 
         // Execute 3-of-4 Clear-Sign Quorum Attestation into native <dialog>
         fireEvent.click(screen.getByRole('button', { name: /Attest Clear-Sign Bag/i }));

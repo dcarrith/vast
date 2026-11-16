@@ -1,4 +1,4 @@
-# Vast.Farm — Complete Farmer, DIG Network & Developer Handbook (`v3.3.2`)
+# Vast.Farm — Complete Farmer, DIG Network & Developer Handbook (`v3.3.3`)
 
 This guide explains **how Vast.Farm works in plain English**, **what the decentralized DIG Network endpoints look like**, **how farmers register and manage their farms**, **where every piece of data is stored**, and **how developers & AI agents integrate with the protocol**.
 
@@ -191,7 +191,7 @@ Replicated across Chia DataLayer subscribers (`chia data subscribe -i 0x76617374
 
 | DataLayer Key | Stored JSON Value | Why It Is Stored Here |
 | :--- | :--- | :--- |
-| `pool/meta` | Pool version (`3.3.2`), `fee_basis_points` (`100`), `epoch`, active farmer/agent counts, total raw & effective PoS 2.0 TiB, total 24h points | Gives every DIG mirror & agent an authenticated pool header. |
+| `pool/meta` | Pool version (`3.3.3`), `fee_basis_points` (`100`), `epoch`, active farmer/agent counts, total raw & effective PoS 2.0 TiB, total 24h points | Gives every DIG mirror & agent an authenticated pool header. |
 | `farmer/0x<launcher_id>` | `display_name`, `payout_puzzle_hash`, `payout_address_xch`, `difficulty`, `points_24h`, `pos1_points`, `pos2_points`, `raw_tib`, `effective_tib`, `avg_plot_strength`, `preferred_k_size`, `blocks_won`, `total_paid_mojos` | Lets any farmer verify in <1 ms via `vast_core.wasm` that their exact points and payout share are included in the L1 Merkle root. |
 | `bag/<bag_id>` | `epoch`, `block_height`, `root_puzzle_hash`, `root_coin_id`, `total_amount_mojos`, `leaf_count`, `status` | Enables 100% offline/serverless `SpendBundle` construction in `/dApp/` to claim payouts without asking the pool server. |
 | `block/<height>` | `header_hash`, `farmer_launcher_id`, `proof_version`, `k_size`, `plot_strength`, `reward_mojos`, `bag_id`, `bag_root_hash` | Permanent, verifiable block-win attribution history. |

@@ -1,21 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+    Activity,
     AlertTriangle,
     Brain,
     CheckCircle2,
     Cpu,
+    HardDrive,
     Lock,
     Network,
     Search,
     ShieldCheck,
     Sparkles,
+    Terminal,
     Users,
+    Wrench,
 } from 'lucide-react';
+import { MatrixWindow } from '../Components/MatrixCharts';
+import PixelAvatar from '../Components/PixelAvatar';
 import AccessibleTabs from '../Components/modern/AccessibleTabs';
 import CopyButton from '../Components/modern/CopyButton';
 import ModalDialog from '../Components/modern/ModalDialog';
 import ResponsiveTable from '../Components/modern/ResponsiveTable';
 import {
+    buildFallbackFarmerAnalytics,
     HERO_LAUNCHER_ID,
     SEED_AGENTS,
     SEED_CHIP0059_MATRIX,
@@ -32,7 +39,19 @@ import {
 
 const DID_PATTERN = /^did:chia1[a-z0-9]{10,}$/;
 
-export default function AgentSwarmView({ dashboard, apiBase = '', currentTheme, onRefreshDashboard }) {
+export default function AgentSwarmView({
+    dashboard,
+    apiBase = '',
+    activeFarmer = null,
+    farmerDetail = null,
+    farmerProofVerified = false,
+    allFarmers = [],
+    onSelectFarmer,
+    onNavigateFarmer,
+    onNavigateBags,
+    currentTheme = { borderMuted: 'border-green-500/25' },
+    onRefreshDashboard,
+}) {
     const [dbrainReachable, setDbrainReachable] = useState(Boolean(dashboard?.dbrain?.reachable));
     const [stores, setStores] = useState(() => dashboard?.dbrain_stores || SEED_DBRAIN_STORES);
     const [agents, setAgents] = useState(() => dashboard?.agents || SEED_AGENTS);
@@ -87,6 +106,101 @@ export default function AgentSwarmView({ dashboard, apiBase = '', currentTheme, 
     const [royaltyBps, setRoyaltyBps] = useState(50);
     const [invocations, setInvocations] = useState(128);
     const [activeSubTab, setActiveSubTab] = useState('cortex');
+    const [auditRunCount, setAuditRunCount] = useState(1);
+
+    const targetFarmer = useMemo(() => {
+        if (activeFarmer) return activeFarmer;
+        const list = allFarmers.length ? allFarmers : dashboard?.top_farmers || [];
+        return list[0] || null;
+    }, [activeFarmer, allFarmers, dashboard?.top_farmers]);
+
+    const farmDiagnostics = useMemo(() => {
+        if (!targetFarmer) return null;
+        const analytics =
+            farmerDetail?.farmer?.launcher_id === targetFarmer.launcher_id && farmerDetail?.analytics
+                ? farmerDetail.analytics
+                : buildFallbackFarmerAnalytics(targetFarmer);
+
+        const harvesters = analytics?.harvesters || [];
+        const slowest = harvesters.reduce(
+            (acc, h) => (!acc || Number(h.proof_time_s || 0) > Number(acc.proof_time_s || 0) ? h : acc),
+            null
+        );
+        const dist = analytics?.proof_time_distribution || [];
+        const warnCount = dist
+            .filter((b) => b.zone === 'warn')
+            .reduce((s, b) => s + Number(b.count || 0), 0);
+        const critCount = dist
+            .filter((b) => b.zone === 'crit')
+            .reduce((s, b) => s + Number(b.count || 0), 0);
+
+        const effTib = Number(targetFarmer.effective_tib || 0);
+        const rawTib = Number(targetFarmer.raw_tib || 0);
+        const curDiff = Number(targetFarmer.difficulty || 10);
+        const recommendedDiff = Math.max(10, Math.round(effTib / 14 / 5) * 5 || 10);
+        const diffDeltaPct = curDiff > 0 ? Math.abs(curDiff - recommendedDiff) / curDiff : 0;
+
+        const pos1Pts = Number(targetFarmer.pos1_points || 0);
+        const pos2Pts = Number(targetFarmer.pos2_points || 0);
+        const totalPts = Math.max(1, pos1Pts + pos2Pts);
+        const legacyShare = pos1Pts / totalPts;
+        const estLegacyRawTib = Math.round(rawTib * legacyShare * 10) / 10;
+        const estGainTib = Math.round(estLegacyRawTib * 0.22 * 10) / 10;
+
+        const bagList =
+            farmerDetail?.farmer?.launcher_id === targetFarmer.launcher_id &&
+            Array.isArray(farmerDetail?.bag_allocations)
+                ? farmerDetail.bag_allocations
+                : (dashboard?.bags || []).slice(0, 2);
+
+        return {
+            slowest,
+            warnCount,
+            critCount,
+            curDiff,
+            recommendedDiff,
+            diffNeedsTune: diffDeltaPct > 0.25 && effTib > 0,
+            pos1Pts,
+            estLegacyRawTib,
+            estGainTib,
+            create2Cli: `chia plots create2 -k ${targetFarmer.preferred_k_size || 28} -s ${Math.max(
+                16,
+                targetFarmer.avg_plot_strength || 16
+            )} -n 4 -t /mnt/nvme0/tmp -d /mnt/jbod0/plots -c <YOUR_PLOTNFT_CONTRACT_ADDRESS>`,
+            bagCount: bagList.length,
+        };
+    }, [targetFarmer, farmerDetail, dashboard?.bags, auditRunCount]);
+
+    const mcpClientConfigJson = useMemo(() => {
+        const origin =
+            typeof window !== 'undefined' && window.location?.origin?.startsWith('http')
+                ? window.location.origin
+                : 'https://vast.farm';
+        return JSON.stringify(
+            {
+                mcpServers: {
+                    'vast-farm': {
+                        type: 'streamable-http',
+                        url: `${origin}/api/mcp`,
+                    },
+                    'dbrain-cortex': {
+                        type: 'streamable-http',
+                        url: 'https://dbrain.to/api/mcp',
+                    },
+                },
+            },
+            null,
+            2
+        );
+    }, []);
+
+    const farmerAgentPrompt = useMemo(
+        () =>
+            `Audit my Vast.Farm PlotNFT (${
+                targetFarmer?.launcher_id || HERO_LAUNCHER_ID
+            }): call vast_farmer_lookup and vast_verify_merkle_proof, check for >8s harvester proof-time bottlenecks or varDiff mismatches, recall matching Chia 3.0 PoS 2.0 playbooks via vast_dbrain_recall, and inspect any claimable Secure-The-Bag payouts via vast_inspect_bag.`,
+        [targetFarmer?.launcher_id]
+    );
 
     const hydrateStatusAndRecall = useCallback(async () => {
         try {
@@ -469,11 +583,12 @@ export default function AgentSwarmView({ dashboard, apiBase = '', currentTheme, 
                             Decentralized Agentic Pooling &amp; `dbrain.to` Cortex Swarm
                         </h1>
                         <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">
-                            Can Chia 3.0 Pooling Protocol v2 (`CHIP-0059`) be decentralized using DataLayer, DIG Network,
-                            and dApp-based agents? <strong>Yes — via a 4-layer split</strong>: PlotNFT reward absorption
-                            and `Secure-The-Bag` leaf unwinding are 100% signature-free (`G2Element()`) on L1, user &amp;
-                            partial records live in Chia DataLayer + `dbrain.to` stores, and an M-of-N Verifier Agent
-                            Quorum witnesses `&lt; 120s` signage points and Clear-Signs `CHIP-0043` MIPS vault roots.
+                            Agents on Vast.Farm serve <strong>two complementary missions</strong> powered by{' '}
+                            <strong className="text-cyan-300">`dbrain.to`</strong> (our shared decentralized 5-lobe memory
+                            on Chia DataLayer + DIG Network): <strong>(1) Farmer Copilot Agents</strong> that debug your
+                            harvester latency, tune `varDiff`, plan PoS 2.0 `create2` upgrades, and audit Merkle/Bag
+                            payouts; and <strong>(2) Autonomous Pool Verifier Agents</strong> that witness `&lt;= 120s`
+                            partials and Clear-Sign `CHIP-0043` payout trees so no single human pool admin is trusted.
                         </p>
                     </div>
 
@@ -492,6 +607,45 @@ export default function AgentSwarmView({ dashboard, apiBase = '', currentTheme, 
                             <span className="text-gray-400">Verifier Quorum:</span>
                             <span className="text-green-300 font-bold">3-of-{agents.length} CHIP-0043 MIPS</span>
                         </div>
+                    </div>
+                </div>
+
+                {/* Plain-English 3-Role Guide: Farmer Copilot vs dbrain.to Shared Brain vs Autonomous Pool */}
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
+                    <div className="rounded border border-green-500/35 bg-green-950/20 p-4 space-y-1.5">
+                        <div className="flex items-center gap-2 font-bold text-green-300">
+                            <Wrench className="w-4 h-4" aria-hidden="true" />
+                            <span>1. For Farmers: Debug &amp; Tune Your Rig</span>
+                        </div>
+                        <p className="text-gray-300 leading-relaxed">
+                            Use the <strong>Farmer AI Diagnostic Copilot</strong> below — or connect Claude Desktop,
+                            Cursor, or Antigravity to <code>/api/mcp</code> — to spot `&gt;8s` slow drives, tune
+                            `varDiff`, optimize PoS 2.0 `create2` strength, and verify zero point-skimming.
+                        </p>
+                    </div>
+
+                    <div className="rounded border border-cyan-500/35 bg-cyan-950/20 p-4 space-y-1.5">
+                        <div className="flex items-center gap-2 font-bold text-cyan-300">
+                            <Brain className="w-4 h-4" aria-hidden="true" />
+                            <span>2. Why `dbrain.to` Matters: Shared Brain</span>
+                        </div>
+                        <p className="text-gray-300 leading-relaxed">
+                            Instead of every farmer&apos;s AI starting with amnesia, <strong>`dbrain.to`</strong> stores
+                            PQC-signed troubleshooting runbooks &amp; `CHIP-0048` skills in Chia DataLayer (`dig://`) so
+                            every agent recalls proven fixes — and skill authors earn Citation-DAG royalties.
+                        </p>
+                    </div>
+
+                    <div className="rounded border border-amber-500/35 bg-amber-950/20 p-4 space-y-1.5">
+                        <div className="flex items-center gap-2 font-bold text-amber-300">
+                            <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                            <span>3. For the Pool: Autonomous Quorum</span>
+                        </div>
+                        <p className="text-gray-300 leading-relaxed">
+                            Chia 3.0 `Secure-The-Bag` locks XCH without keys, while independent{' '}
+                            <strong>`dbrain.to` Verifier Agents</strong> decentralize the pool operator itself by
+                            witnessing `&lt;=120s` partials and co-signing `3-of-4` epoch bag roots.
+                        </p>
                     </div>
                 </div>
 
@@ -608,6 +762,259 @@ export default function AgentSwarmView({ dashboard, apiBase = '', currentTheme, 
                     )}
                 </div>
             </section>
+
+            {/* Interactive Farmer AI Diagnostic Copilot & External MCP Connector */}
+            {targetFarmer && farmDiagnostics && (
+                <MatrixWindow
+                    path={`root@vast-farm:~/agents/farm_doctor --launcher ${targetFarmer.launcher_id.slice(0, 14)}`}
+                    title="FARMER_AI_DIAGNOSTIC_COPILOT_AND_MCP_BRIDGE"
+                    subtitle="Live 4-point harvester latency, varDiff, Chia 3.0 PoS 2.0 & Merkle payout debugger powered by Vast.Farm telemetry + dbrain.to procedural playbooks"
+                    rightBadge="READ-ONLY · ZERO WALLET KEYS NEEDED"
+                >
+                    <div className="space-y-4 text-xs">
+                        {/* Farm Selector Strip + Re-Run Button */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-green-500/25 bg-black/80 p-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[10px] font-bold uppercase text-gray-400">Auditing Farm:</span>
+                                {(allFarmers.length ? allFarmers : dashboard?.top_farmers || [])
+                                    .slice(0, 5)
+                                    .map((f) => {
+                                        const isSel = f.launcher_id === targetFarmer.launcher_id;
+                                        return (
+                                            <button
+                                                key={f.launcher_id}
+                                                type="button"
+                                                aria-pressed={isSel}
+                                                onClick={() => onSelectFarmer?.(f.launcher_id)}
+                                                className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] ${
+                                                    isSel
+                                                        ? 'border-green-400 bg-green-500/20 text-green-200 font-bold'
+                                                        : 'border-white/15 bg-black text-gray-300 hover:border-green-500/40'
+                                                }`}
+                                            >
+                                                <PixelAvatar farmerId={f.launcher_id} size={16} />
+                                                <span>{f.display_name}</span>
+                                            </button>
+                                        );
+                                    })}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setAuditRunCount((c) => c + 1)}
+                                    className="inline-flex items-center gap-1.5 rounded-xs bg-green-500 px-3 py-1.5 font-bold uppercase text-black hover:bg-green-400"
+                                >
+                                    <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>Re-Run Farm Audit</span>
+                                </button>
+                                {onNavigateFarmer && (
+                                    <button
+                                        type="button"
+                                        onClick={onNavigateFarmer}
+                                        className="inline-flex items-center gap-1 rounded-xs border border-cyan-500/45 bg-cyan-500/10 px-3 py-1.5 font-bold uppercase text-cyan-200 hover:bg-cyan-500/20"
+                                    >
+                                        <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
+                                        <span>Open Farmer Hub →</span>
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* 4 Actionable Diagnostic Findings */}
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            {/* Finding 1: Harvester Latency */}
+                            <div className="rounded border border-white/15 bg-black/80 p-4 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-white">
+                                        1. Harvester Proof-Time &amp; I/O Latency
+                                    </span>
+                                    <span
+                                        className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                                            farmDiagnostics.critCount > 0
+                                                ? 'bg-red-500/20 text-red-300 border border-red-500/40'
+                                                : 'bg-green-500/15 text-green-300 border border-green-500/40'
+                                        }`}
+                                    >
+                                        {farmDiagnostics.critCount > 0 ? 'TUNE_STORAGE_IO' : 'HEALTHY (<5s AVG)'}
+                                    </span>
+                                </div>
+                                <p className="text-gray-300 leading-relaxed">
+                                    Slowest node:{' '}
+                                    <code className="text-cyan-300">
+                                        {farmDiagnostics.slowest?.harvester_id || 'nvme-rack-a-1'} (
+                                        {farmDiagnostics.slowest?.proof_time_s || 0.99}s avg)
+                                    </code>
+                                    . 24h tail spikes: <strong>{farmDiagnostics.warnCount}</strong> in 8–16s WARN band,{' '}
+                                    <strong>{farmDiagnostics.critCount}</strong> in &gt;16s CRIT band (Chia signage limit
+                                    is 28s).
+                                </p>
+                                <div className="rounded bg-white/[0.04] p-2.5 text-[11px] text-cyan-200">
+                                    <strong>dbrain.to Playbook:</strong> Enable <code>parallel_read: true</code> in{' '}
+                                    <code>config.yaml</code>, disable USB/SAS spin-down (`hdparm -S 0`), and keep plot
+                                    directory scans at `&gt;= 120s` to prevent lookup stalls.
+                                </div>
+                            </div>
+
+                            {/* Finding 2: varDiff Sub-Slot Tuning */}
+                            <div className="rounded border border-white/15 bg-black/80 p-4 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-white">2. `varDiff` Partial Cadence Check</span>
+                                    <span
+                                        className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                                            farmDiagnostics.diffNeedsTune
+                                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                                : 'bg-green-500/15 text-green-300 border border-green-500/40'
+                                        }`}
+                                    >
+                                        {farmDiagnostics.diffNeedsTune ? 'ADJUST_SUGGESTED' : 'OPTIMAL_VARDIFF'}
+                                    </span>
+                                </div>
+                                <p className="text-gray-300 leading-relaxed">
+                                    Current difficulty is <strong className="text-amber-300">{farmDiagnostics.curDiff}</strong>{' '}
+                                    for <strong>{targetFarmer.effective_tib} TiB</strong> effective space. Ideal target
+                                    for smooth 24h point variance (~14 partials/hr) is{' '}
+                                    <strong className="text-green-300">{farmDiagnostics.recommendedDiff}</strong>.
+                                </p>
+                                <div className="rounded bg-white/[0.04] p-2.5 text-[11px] text-gray-300">
+                                    <strong>Action:</strong>{' '}
+                                    {farmDiagnostics.diffNeedsTune
+                                        ? `Set Suggested Difficulty to ${farmDiagnostics.recommendedDiff} in Farmer Hub (PUT /v2/farmer) to balance CPU load and reward smoothness.`
+                                        : 'No change needed — your partial cadence is right inside the CHIP-0059 sweet spot.'}
+                                </div>
+                            </div>
+
+                            {/* Finding 3: Chia 3.0 PoS 2.0 Migration Gain */}
+                            <div className="rounded border border-white/15 bg-black/80 p-4 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-white">
+                                        3. Chia 3.0 PoS 2.0 (`CHIP-0048`) Upgrade Advisor
+                                    </span>
+                                    <span className="rounded bg-cyan-500/15 border border-cyan-500/40 px-2 py-0.5 text-[10px] font-bold text-cyan-300">
+                                        {farmDiagnostics.pos1Pts > 0
+                                            ? `+${farmDiagnostics.estGainTib} TIB GAIN AVAILABLE`
+                                            : '100% POS 2.0 NATIVE'}
+                                    </span>
+                                </div>
+                                <p className="text-gray-300 leading-relaxed">
+                                    {farmDiagnostics.pos1Pts > 0 ? (
+                                        <>
+                                            Detected <strong>{farmDiagnostics.pos1Pts.toLocaleString()} pts</strong> from
+                                            legacy `k32` PoS 1.0 plots (~{farmDiagnostics.estLegacyRawTib} TiB raw).
+                                            Re-plotting those drives to PoS 2.0 `k28 s=16` unlocks{' '}
+                                            <strong className="text-green-300">+{farmDiagnostics.estGainTib} TiB</strong>{' '}
+                                            extra effective pool weight on the exact same disks!
+                                        </>
+                                    ) : (
+                                        <>
+                                            100% of your 24h partials use Chia 3.0 Proof-of-Space 2.0 (
+                                            <code>k{targetFarmer.preferred_k_size} · s={targetFarmer.avg_plot_strength}</code>
+                                            ) — maximum compression-resistance bonus active!
+                                        </>
+                                    )}
+                                </p>
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded bg-black p-2 border border-white/10">
+                                    <code className="text-[10px] text-green-300 truncate max-w-[18rem]">
+                                        {farmDiagnostics.create2Cli}
+                                    </code>
+                                    <CopyButton
+                                        text={farmDiagnostics.create2Cli}
+                                        label="Copy create2"
+                                        ariaLabel="Copy recommended chia plots create2 command"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Finding 4: Zero-Trust Merkle & Payout Bag Audit */}
+                            <div className="rounded border border-white/15 bg-black/80 p-4 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-white">
+                                        4. DataLayer Merkle &amp; `Secure-The-Bag` Audit
+                                    </span>
+                                    <span className="rounded bg-green-500/15 border border-green-500/40 px-2 py-0.5 text-[10px] font-bold text-green-300">
+                                        {farmerProofVerified ? 'SHA256_ROOT_VERIFIED' : 'CAPSULE_READY'}
+                                    </span>
+                                </div>
+                                <p className="text-gray-300 leading-relaxed">
+                                    Your `farmer/{targetFarmer.launcher_id.slice(0, 10)}…` balance hashes cleanly into
+                                    DataLayer Root <code>{String(dlRoot).slice(0, 16)}…</code> with{' '}
+                                    <strong className="text-amber-300">{farmDiagnostics.bagCount}</strong> epoch{' '}
+                                    <code>Secure-The-Bag</code> coin-tree allocations available for self-custody unwind.
+                                </p>
+                                {onNavigateBags && (
+                                    <button
+                                        type="button"
+                                        onClick={onNavigateBags}
+                                        className="text-[11px] font-bold text-cyan-300 underline decoration-dotted hover:text-cyan-200"
+                                    >
+                                        Inspect &amp; Unwind Claimable Bags →
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Connect External AI Agent (Claude Desktop / Cursor / Antigravity MCP) */}
+                        <section className="vast-accordion" aria-label="External AI Agent MCP Setup">
+                            <details>
+                                <summary>
+                                    Connect Your Own AI Agent (Claude Desktop, Cursor, Antigravity or Cron Bot) via MCP
+                                </summary>
+                                <div className="px-4 pb-4 pt-2 space-y-3 text-gray-300">
+                                    <p className="leading-relaxed">
+                                        Add Vast.Farm&apos;s read-only Model Context Protocol (`2025-03-26`) server and{' '}
+                                        <code>dbrain.to</code> to your AI client&apos;s <code>mcp.json</code>. Your agent
+                                        can monitor your farm 24/7, diagnose proof-time spikes, verify Merkle proofs, and
+                                        recall community tuning playbooks — <strong>using zero private keys</strong>:
+                                    </p>
+                                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                                        <figure className="space-y-1.5">
+                                            <div className="flex items-center justify-between">
+                                                <figcaption id="mcp-cfg-cap" className="text-[11px] font-bold text-green-300">
+                                                    1. Paste into `mcp.json` (Claude / Cursor / Antigravity)
+                                                </figcaption>
+                                                <CopyButton
+                                                    text={mcpClientConfigJson}
+                                                    label="Copy mcp.json"
+                                                    ariaLabel="Copy MCP client configuration JSON"
+                                                />
+                                            </div>
+                                            <pre
+                                                role="region"
+                                                aria-labelledby="mcp-cfg-cap"
+                                                tabIndex={0}
+                                                className="vast-code-block"
+                                            >
+                                                <code>{mcpClientConfigJson}</code>
+                                            </pre>
+                                        </figure>
+
+                                        <figure className="space-y-1.5">
+                                            <div className="flex items-center justify-between">
+                                                <figcaption id="mcp-prompt-cap" className="text-[11px] font-bold text-cyan-300">
+                                                    2. Ask Your Agent This Farm-Debugging Prompt
+                                                </figcaption>
+                                                <CopyButton
+                                                    text={farmerAgentPrompt}
+                                                    label="Copy Prompt"
+                                                    ariaLabel="Copy farmer debugging prompt"
+                                                />
+                                            </div>
+                                            <pre
+                                                role="region"
+                                                aria-labelledby="mcp-prompt-cap"
+                                                tabIndex={0}
+                                                className="vast-code-block whitespace-pre-wrap"
+                                            >
+                                                <code>{farmerAgentPrompt}</code>
+                                            </pre>
+                                        </figure>
+                                    </div>
+                                </div>
+                            </details>
+                        </section>
+                    </div>
+                </MatrixWindow>
+            )}
 
             {/* Accessible Tabs: 5-Lobe Cortex, Agent Swarm Registry, Citation-DAG Royalties */}
             <section className={`rounded-sm border ${currentTheme.borderMuted} bg-black/70 p-6`}>

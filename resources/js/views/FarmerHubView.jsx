@@ -1,12 +1,17 @@
 import { useMemo, useRef, useState } from 'react';
 import {
     AlertTriangle,
+    Brain,
     CheckCircle2,
     Cpu,
     GitBranch,
     HardDrive,
+    Search,
     ShieldAlert,
     Sparkles,
+    Star,
+    Users,
+    Wallet,
     Zap,
 } from 'lucide-react';
 import PixelAvatar from '../Components/PixelAvatar';
@@ -19,8 +24,9 @@ import {
 } from '../Components/MatrixCharts';
 import AccessibleTabs from '../Components/modern/AccessibleTabs';
 import CopyButton from '../Components/modern/CopyButton';
+import ModalDialog from '../Components/modern/ModalDialog';
 import ResponsiveTable from '../Components/modern/ResponsiveTable';
-import { buildFallbackFarmerAnalytics } from '../lib/seedCapsule';
+import { buildFallbackFarmerAnalytics, HERO_LAUNCHER_ID } from '../lib/seedCapsule';
 import {
     expectedHrpForNetworkClient,
     formatMojosToXch,
@@ -49,7 +55,9 @@ export default function FarmerHubView({
     onSubmitTestPartial,
     partialSimStatus,
     onSelectFarmer,
+    onOpenWalletModal,
     onNavigateBags,
+    onNavigateAgents,
     activeNetwork = 'testnet11',
     announceFieldError,
     motionPaused = false,
@@ -58,6 +66,109 @@ export default function FarmerHubView({
     const [activeTab, setActiveTab] = useState('overview');
     const [payoutTouched, setPayoutTouched] = useState(false);
     const announcedPayoutErrRef = useRef('');
+
+    // Farm Lookup, Pinned "My Farms" & Directory Modal State
+    const [pinnedIds, setPinnedIds] = useState(() => {
+        if (typeof window !== 'undefined') {
+            try {
+                const raw = window.localStorage?.getItem('vast_pinned_farms');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch {
+                // fallback default
+            }
+        }
+        return [HERO_LAUNCHER_ID];
+    });
+    const [lookupQuery, setLookupQuery] = useState('');
+    const [lookupStatus, setLookupStatus] = useState('');
+    const [directoryOpen, setDirectoryOpen] = useState(false);
+    const [directoryFilter, setDirectoryFilter] = useState('all');
+    const [directorySearch, setDirectorySearch] = useState('');
+
+    const togglePinFarm = (launcherId) => {
+        if (!launcherId) return;
+        setPinnedIds((prev) => {
+            const exists = prev.includes(launcherId);
+            const next = exists ? prev.filter((id) => id !== launcherId) : [launcherId, ...prev];
+            try {
+                window.localStorage?.setItem('vast_pinned_farms', JSON.stringify(next));
+            } catch {
+                // ignore storage quota errors
+            }
+            return next;
+        });
+    };
+
+    const matchesFarmQuery = (f, q) => {
+        if (!q) return true;
+        const needle = q.toLowerCase();
+        return (
+            String(f.display_name || '').toLowerCase().includes(needle) ||
+            String(f.launcher_id || '').toLowerCase().includes(needle) ||
+            String(f.payout_address_xch || '').toLowerCase().includes(needle) ||
+            String(f.payout_address_txch || '').toLowerCase().includes(needle) ||
+            String(f.payout_puzzle_hash || '').toLowerCase().includes(needle)
+        );
+    };
+
+    const inlineSearchMatches = useMemo(() => {
+        const q = lookupQuery.trim();
+        if (!q) return [];
+        return allFarmers.filter((f) => matchesFarmQuery(f, q)).slice(0, 5);
+    }, [allFarmers, lookupQuery]);
+
+    const directoryFilteredFarms = useMemo(() => {
+        const q = directorySearch.trim();
+        return allFarmers.filter((f) => {
+            if (directoryFilter === 'pinned' && !pinnedIds.includes(f.launcher_id)) return false;
+            if (directoryFilter === 'pos2' && Number(f.pos1_points || 0) > 0) return false;
+            return matchesFarmQuery(f, q);
+        });
+    }, [allFarmers, directoryFilter, directorySearch, pinnedIds]);
+
+    const pinnedFarms = useMemo(() => {
+        const out = [];
+        for (const id of pinnedIds) {
+            const found = allFarmers.find((f) => f.launcher_id === id);
+            if (found) {
+                out.push(found);
+            } else if (farmer?.launcher_id === id) {
+                out.push(farmer);
+            }
+        }
+        return out;
+    }, [allFarmers, pinnedIds, farmer]);
+
+    const handleLookupSubmit = (e) => {
+        e.preventDefault();
+        const trimmed = lookupQuery.trim();
+        if (!trimmed) {
+            setDirectoryOpen(true);
+            return;
+        }
+        // 1. Exact or fuzzy match in known farms
+        const hit = allFarmers.find((f) => matchesFarmQuery(f, trimmed));
+        if (hit) {
+            onSelectFarmer?.(hit.launcher_id);
+            setLookupQuery('');
+            setLookupStatus(`Switched active farm to ${hit.display_name} (${hit.effective_tib} TiB).`);
+            return;
+        }
+        // 2. Direct 0x... PlotNFT Launcher ID lookup (even if not in top leaderboard!)
+        const hexClean = trimmed.startsWith('0x') ? trimmed.toLowerCase() : `0x${trimmed.toLowerCase()}`;
+        if (/^0x[0-9a-f]{16,64}$/.test(hexClean)) {
+            onSelectFarmer?.(hexClean);
+            setLookupQuery('');
+            setLookupStatus(`Loaded PlotNFT Launcher ID ${hexClean.slice(0, 18)}…`);
+            return;
+        }
+        setLookupStatus(
+            `No farm matched "${trimmed}". Try a farm handle, 0x… PlotNFT Launcher ID, or browse the directory.`
+        );
+    };
 
     const expectedHrp = expectedHrpForNetworkClient(activeNetwork);
     const payoutValidation = useMemo(
@@ -489,6 +600,131 @@ export default function FarmerHubView({
                 path={`root@vast-farm:~/farmers/${farmer.display_name}`}
                 rightBadge={farmerProofVerified ? 'DATALAYER_MERKLE_VERIFIED' : 'PLOTNFT_ACTIVE'}
             >
+                {/* Improved Farm Switcher, Pinned "My Farms" Strip & Instant <search> Bar */}
+                <div className="rounded border border-green-500/25 bg-black/75 p-3.5 space-y-3 font-mono text-xs">
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                        <search className="flex-1 min-w-[16rem]">
+                            <form
+                                action="/farmer"
+                                method="GET"
+                                aria-labelledby="farmer-lookup-label"
+                                onSubmit={handleLookupSubmit}
+                                className="space-y-1"
+                            >
+                                <label
+                                    id="farmer-lookup-label"
+                                    htmlFor="farmer-lookup-input"
+                                    className="block text-[11px] font-bold uppercase text-green-300"
+                                >
+                                    Find or Switch Farm (Name, `0x…` PlotNFT Launcher ID, or `{expectedHrp}1…` Address)
+                                </label>
+                                <div className="flex flex-wrap gap-2">
+                                    <input
+                                        id="farmer-lookup-input"
+                                        name="launcher_id"
+                                        type="search"
+                                        value={lookupQuery}
+                                        onChange={(e) => {
+                                            setLookupQuery(e.target.value);
+                                            if (lookupStatus) setLookupStatus('');
+                                        }}
+                                        autoCorrect="off"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        enterKeyHint="search"
+                                        placeholder="e.g. cypher_harvester_01 or 0x2222…"
+                                        className="flex-1 min-w-[13rem] rounded-xs border border-green-500/40 bg-black px-3 py-1.5 text-xs text-white"
+                                    />
+                                    <button
+                                        type="submit"
+                                        className="inline-flex items-center gap-1.5 rounded-xs bg-green-500 px-3.5 py-1.5 font-bold uppercase text-black hover:bg-green-400"
+                                    >
+                                        <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                                        <span>Load Farm</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setDirectoryOpen(true)}
+                                        className="inline-flex items-center gap-1.5 rounded-xs border border-cyan-500/45 bg-cyan-500/15 px-3 py-1.5 font-bold uppercase text-cyan-200 hover:bg-cyan-500/25"
+                                    >
+                                        <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                                        <span>Browse Farms ({allFarmers.length})</span>
+                                    </button>
+                                    {onOpenWalletModal && (
+                                        <button
+                                            type="button"
+                                            onClick={onOpenWalletModal}
+                                            className="inline-flex items-center gap-1.5 rounded-xs border border-white/25 bg-white/5 px-3 py-1.5 font-bold uppercase text-gray-200 hover:bg-white/10"
+                                        >
+                                            <Wallet className="w-3.5 h-3.5 text-green-400" aria-hidden="true" />
+                                            <span>WalletConnect</span>
+                                        </button>
+                                    )}
+                                </div>
+                            </form>
+                        </search>
+                    </div>
+
+                    {/* Instant Live-Filtered Match Suggestions While Typing */}
+                    {inlineSearchMatches.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10">
+                            <span className="text-[10px] uppercase text-cyan-300 font-bold">Instant Matches:</span>
+                            {inlineSearchMatches.map((m) => (
+                                <button
+                                    key={m.launcher_id}
+                                    type="button"
+                                    onClick={() => {
+                                        onSelectFarmer?.(m.launcher_id);
+                                        setLookupQuery('');
+                                        setLookupStatus(`Switched active farm to ${m.display_name}.`);
+                                    }}
+                                    className="inline-flex items-center gap-2 rounded border border-cyan-500/40 bg-cyan-950/30 px-2.5 py-1 text-xs text-white hover:border-cyan-300"
+                                >
+                                    <PixelAvatar farmerId={m.launcher_id} size={18} />
+                                    <span className="font-bold text-cyan-200">{m.display_name}</span>
+                                    <span className="text-[10px] text-gray-400">{m.effective_tib} TiB</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    {lookupStatus && (
+                        <p role="status" className="text-[11px] text-amber-300">
+                            {lookupStatus}
+                        </p>
+                    )}
+
+                    {/* Pinned "My Farms" 1-Click Switcher Pills */}
+                    {pinnedFarms.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-green-500/15">
+                            <span className="text-[10px] uppercase text-gray-400 font-bold">
+                                ★ Pinned Farms:
+                            </span>
+                            {pinnedFarms.map((pf) => {
+                                const isCurrent = pf.launcher_id === farmer.launcher_id;
+                                return (
+                                    <button
+                                        key={pf.launcher_id}
+                                        type="button"
+                                        aria-pressed={isCurrent}
+                                        onClick={() => onSelectFarmer?.(pf.launcher_id)}
+                                        className={`inline-flex items-center gap-1.5 rounded-xs border px-2.5 py-1 text-[11px] transition-colors ${
+                                            isCurrent
+                                                ? 'border-green-400 bg-green-500/20 text-green-200 font-bold'
+                                                : 'border-white/15 bg-black/60 text-gray-300 hover:border-green-500/40 hover:text-white'
+                                        }`}
+                                    >
+                                        <PixelAvatar farmerId={pf.launcher_id} size={16} />
+                                        <span>{pf.display_name}</span>
+                                        <span className="text-[10px] text-cyan-300">{pf.effective_tib} TiB</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
+
+                {/* Active Farm Identity & Primary Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-green-500/20 pb-4">
                     <div className="flex items-center gap-3.5">
                         <PixelAvatar farmerId={farmer.launcher_id} size={52} />
@@ -496,7 +732,7 @@ export default function FarmerHubView({
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="text-xl sm:text-2xl font-black text-white">{farmer.display_name}</h2>
                                 <span className="rounded border border-green-500/40 bg-green-500/10 px-2 py-0.5 font-mono text-[10px] text-green-300">
-                                    {walletBadge}
+                                    {farmer.unregistered_preview ? 'New / Unindexed PlotNFT' : walletBadge}
                                 </span>
                                 {farmerProofVerified && (
                                     <span className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] text-cyan-300">
@@ -504,6 +740,19 @@ export default function FarmerHubView({
                                         <span>MERKLE_VERIFIED</span>
                                     </span>
                                 )}
+                                <button
+                                    type="button"
+                                    aria-pressed={pinnedIds.includes(farmer.launcher_id)}
+                                    onClick={() => togglePinFarm(farmer.launcher_id)}
+                                    className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] uppercase ${
+                                        pinnedIds.includes(farmer.launcher_id)
+                                            ? 'border-amber-400/50 bg-amber-500/15 text-amber-200 font-bold'
+                                            : 'border-white/20 bg-white/5 text-gray-300 hover:text-white'
+                                    }`}
+                                >
+                                    <Star className="w-3 h-3" aria-hidden="true" />
+                                    <span>{pinnedIds.includes(farmer.launcher_id) ? 'Pinned' : 'Pin Farm'}</span>
+                                </button>
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-xs text-gray-400">
                                 <span className="truncate max-w-xs sm:max-w-md">{farmer.launcher_id}</span>
@@ -517,24 +766,15 @@ export default function FarmerHubView({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        {allFarmers.length > 1 && (
-                            <div className="font-mono text-xs">
-                                <label htmlFor="farmer-switcher-select" className="sr-only">
-                                    Inspect Farmer Profile
-                                </label>
-                                <select
-                                    id="farmer-switcher-select"
-                                    value={farmer.launcher_id}
-                                    onChange={(e) => onSelectFarmer(e.target.value)}
-                                    className="rounded-xs border border-green-500/40 bg-black px-2.5 py-2 text-xs text-green-300"
-                                >
-                                    {allFarmers.map((f) => (
-                                        <option key={f.launcher_id} value={f.launcher_id}>
-                                            {f.display_name} ({f.effective_tib} TiB)
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+                        {onNavigateAgents && (
+                            <button
+                                type="button"
+                                onClick={onNavigateAgents}
+                                className="inline-flex items-center gap-1.5 rounded-xs border border-cyan-400/60 bg-cyan-500/15 px-3.5 py-2 font-mono text-xs font-bold uppercase text-cyan-200 hover:bg-cyan-500/25"
+                            >
+                                <Brain className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Diagnose Farm with AI Agent →</span>
+                            </button>
                         )}
 
                         <button
@@ -547,6 +787,14 @@ export default function FarmerHubView({
                         </button>
                     </div>
                 </div>
+
+                {farmer.unregistered_preview && (
+                    <div className="rounded border border-amber-500/40 bg-amber-950/30 p-3 font-mono text-xs text-amber-200">
+                        This PlotNFT Launcher ID has not submitted partials in the current epoch yet. Point your Chia
+                        farmer at <code>https://vast.farm</code> (or click <strong>Submit Live PoS 2.0 Partial</strong>{' '}
+                        above) to register it automatically on-chain and in DataLayer!
+                    </div>
+                )}
 
                 {partialSimStatus && (
                     <div
@@ -670,6 +918,129 @@ export default function FarmerHubView({
                     </div>
                 </form>
             </MatrixWindow>
+
+            {/* Accessible Farm Directory & Multi-PlotNFT Picker Modal */}
+            <ModalDialog
+                open={directoryOpen}
+                onClose={() => setDirectoryOpen(false)}
+                title="Browse, Search & Bookmark Pool Farms"
+                subtitle="Filter by farm handle, 0x… PlotNFT Launcher ID, or xch1/txch1 payout address — or pin multiple PlotNFTs to your toolbar"
+            >
+                <div className="space-y-4 font-mono text-xs">
+                    <div className="space-y-2">
+                        <label htmlFor="farm-dir-search" className="block text-[11px] font-bold uppercase text-green-300">
+                            Filter Active Farms ({directoryFilteredFarms.length} of {allFarmers.length})
+                        </label>
+                        <input
+                            id="farm-dir-search"
+                            type="search"
+                            value={directorySearch}
+                            onChange={(e) => setDirectorySearch(e.target.value)}
+                            autoCorrect="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            placeholder="Type farm name, 0x launcher ID, or payout address…"
+                            className="w-full rounded border border-green-500/40 bg-black px-3 py-2 text-xs text-white"
+                        />
+
+                        <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Farm directory category filter">
+                            {[
+                                { id: 'all', label: `All Farms (${allFarmers.length})` },
+                                { id: 'pinned', label: `★ Pinned (${pinnedIds.length})` },
+                                { id: 'pos2', label: '100% Chia 3.0 PoS 2.0' },
+                            ].map((flt) => (
+                                <button
+                                    key={flt.id}
+                                    type="button"
+                                    aria-pressed={directoryFilter === flt.id}
+                                    onClick={() => setDirectoryFilter(flt.id)}
+                                    className={`rounded px-2.5 py-1 text-[11px] uppercase ${
+                                        directoryFilter === flt.id
+                                            ? 'bg-green-500/25 border border-green-400 text-green-200 font-bold'
+                                            : 'bg-white/5 border border-white/15 text-gray-300 hover:text-white'
+                                    }`}
+                                >
+                                    {flt.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="space-y-2 max-h-[22rem] overflow-y-auto pr-1">
+                        {directoryFilteredFarms.map((item) => {
+                            const selected = item.launcher_id === farmer.launcher_id;
+                            const pinned = pinnedIds.includes(item.launcher_id);
+                            return (
+                                <div
+                                    key={item.launcher_id}
+                                    className={`flex flex-wrap items-center justify-between gap-3 rounded border p-3 transition-colors ${
+                                        selected
+                                            ? 'border-green-400 bg-green-950/35'
+                                            : 'border-white/15 bg-black/75 hover:border-green-500/45'
+                                    }`}
+                                >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <PixelAvatar farmerId={item.launcher_id} size={36} />
+                                        <div className="min-w-0 space-y-0.5">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-bold text-white">{item.display_name}</span>
+                                                <span className="rounded border border-green-500/35 bg-green-500/10 px-1.5 py-0.5 text-[10px] text-green-300">
+                                                    k{item.preferred_k_size || 28} · s={item.avg_plot_strength || 16}
+                                                </span>
+                                                {selected && (
+                                                    <span className="rounded bg-green-500 px-1.5 py-0.5 text-[10px] font-black text-black">
+                                                        ACTIVE
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="text-[11px] text-gray-400 truncate max-w-[19rem]">
+                                                {item.launcher_id}
+                                            </div>
+                                            <div className="text-[11px] text-cyan-300">
+                                                <strong>{item.effective_tib} TiB</strong> effective ·{' '}
+                                                {Number(item.points_24h || 0).toLocaleString()} pts (24h)
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            aria-pressed={pinned}
+                                            aria-label={`${pinned ? 'Unpin' : 'Pin'} ${item.display_name}`}
+                                            onClick={() => togglePinFarm(item.launcher_id)}
+                                            className={`rounded border px-2.5 py-1.5 text-[11px] ${
+                                                pinned
+                                                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-200 font-bold'
+                                                    : 'border-white/20 bg-white/5 text-gray-300 hover:text-white'
+                                            }`}
+                                        >
+                                            {pinned ? '★ Pinned' : '☆ Pin'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                onSelectFarmer?.(item.launcher_id);
+                                                setDirectoryOpen(false);
+                                            }}
+                                            className="rounded-xs bg-green-500 px-3 py-1.5 text-[11px] font-bold uppercase text-black hover:bg-green-400"
+                                        >
+                                            {selected ? 'Selected' : 'Inspect Farm'}
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+
+                        {directoryFilteredFarms.length === 0 && (
+                            <div className="rounded border border-white/15 bg-black/60 p-4 text-center text-gray-400">
+                                No farms matched your filter. Paste any <code>0x…</code> Launcher ID in the lookup box
+                                on Farmer Hub to inspect a brand-new PlotNFT directly.
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </ModalDialog>
         </div>
     );
 }
