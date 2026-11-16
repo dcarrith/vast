@@ -1256,7 +1256,16 @@
 <a name='L1191'></a><a href='#L1191'>1191</a>
 <a name='L1192'></a><a href='#L1192'>1192</a>
 <a name='L1193'></a><a href='#L1193'>1193</a>
-<a name='L1194'></a><a href='#L1194'>1194</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L1194'></a><a href='#L1194'>1194</a>
+<a name='L1195'></a><a href='#L1195'>1195</a>
+<a name='L1196'></a><a href='#L1196'>1196</a>
+<a name='L1197'></a><a href='#L1197'>1197</a>
+<a name='L1198'></a><a href='#L1198'>1198</a>
+<a name='L1199'></a><a href='#L1199'>1199</a>
+<a name='L1200'></a><a href='#L1200'>1200</a>
+<a name='L1201'></a><a href='#L1201'>1201</a>
+<a name='L1202'></a><a href='#L1202'>1202</a>
+<a name='L1203'></a><a href='#L1203'>1203</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1911,10 +1920,28 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -1945,15 +1972,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -2489,7 +2507,7 @@ import CopyButton from './Components/modern/CopyButton';
 import ModalDialog from './Components/modern/ModalDialog';
 import ResponsiveTable from './Components/modern/ResponsiveTable';
 import { ThemeProvider, useTheme } from './Contexts/ThemeContext';
-import { buildEmbeddedFallbackDashboard, HERO_LAUNCHER_ID } from './lib/seedCapsule';
+import { buildEmbeddedFallbackDashboard, HERO_LAUNCHER_ID, VAST_APP_VERSION } from './lib/seedCapsule';
 import {
     buildWalletConnectChip0002Uri,
     connectChiaWalletProvider,
@@ -3101,27 +3119,45 @@ function VastTerminalShell({ serverlessBanner = false }) {
             &lt;header
                 className={`relative z-20 border-b ${currentTheme.borderMuted} bg-black/85 backdrop-blur-md sticky top-0`}
             &gt;
-                &lt;div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8"&gt;
-                    &lt;button
-                        type="button"
-                        onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >n</span>avigateView('console', '/')}</span>
-                        className="flex items-center gap-2.5 text-left"
-                    &gt;
-                        &lt;Cpu className={`h-6 w-6 ${currentTheme.text}`} aria-hidden="true" /&gt;
-                        &lt;div&gt;
-                            &lt;div className="font-mono text-lg font-black tracking-widest text-white matrix-phosphor-text"&gt;
-                                VAST&lt;span className={currentTheme.text}&gt;.FARM&lt;/span&gt;
-                                &lt;span className="ml-2 rounded-xs bg-green-500/20 px-1.5 py-0.5 text-[10px] font-bold text-green-300 border border-green-500/45"&gt;
-                                    v3.3 MATRIX + PoS2 + dBRAIN
-                                &lt;/span&gt;
+                &lt;div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6 lg:px-8 space-y-2"&gt;
+                    {/* Top Row: Brand Identity (Left) + Inline Active PlotNFT / WalletConnect Trigger (Right) */}
+                    &lt;div className="flex flex-wrap items-center justify-between gap-3"&gt;
+                        &lt;button
+                            type="button"
+                            onClick={<span class="fstat-no" title="function not covered" >() =&gt; <span class="cstat-no" title="statement not covered" >n</span>avigateView('console', '/')}</span>
+                            className="flex items-center gap-2.5 text-left"
+                        &gt;
+                            &lt;Cpu className={`h-6 w-6 shrink-0 ${currentTheme.text}`} aria-hidden="true" /&gt;
+                            &lt;div&gt;
+                                &lt;div className="font-mono text-base sm:text-lg font-black tracking-widest text-white matrix-phosphor-text"&gt;
+                                    VAST&lt;span className={currentTheme.text}&gt;.FARM&lt;/span&gt;
+                                    &lt;span className="ml-2 rounded-xs bg-green-500/20 px-1.5 py-0.5 text-[10px] font-bold text-green-300 border border-green-500/45"&gt;
+                                        v{VAST_APP_VERSION} MATRIX + PoS2 + dBRAIN
+                                    &lt;/span&gt;
+                                &lt;/div&gt;
+                                &lt;div className="font-mono text-[10px] uppercase tracking-widest text-green-500/80"&gt;
+                                    Chia 3.0 CHIP-0048 · DataLayer · DIG · DID-Gated Vault
+                                &lt;/div&gt;
                             &lt;/div&gt;
-                            &lt;div className="font-mono text-[10px] uppercase tracking-widest text-green-500/80"&gt;
-                                Chia 3.0 CHIP-0048 · DataLayer · DIG · DID-Gated Vault
-                            &lt;/div&gt;
-                        &lt;/div&gt;
-                    &lt;/button&gt;
+                        &lt;/button&gt;
 &nbsp;
-                    &lt;nav aria-label="Primary sections" className="flex flex-wrap items-center gap-1"&gt;
+                        &lt;button
+                            type="button"
+                            onClick={() =&gt; setWalletModalOpen(true)}
+                            className="inline-flex shrink-0 items-center gap-2 rounded-xs border border-green-500/55 bg-green-500/15 px-3 py-1.5 font-mono text-xs font-bold uppercase text-green-300 hover:bg-green-500/30"
+                        &gt;
+                            &lt;PixelAvatar farmerId={connectedFarmerId} size={16} /&gt;
+                            &lt;Wallet className="h-3.5 w-3.5" aria-hidden="true" /&gt;
+                            &lt;span className="hidden sm:inline text-[10px] text-gray-300 font-normal"&gt;PlotNFT:&lt;/span&gt;
+                            &lt;span&gt;{connectedFarmerId.slice(0, 8)}…&lt;/span&gt;
+                        &lt;/button&gt;
+                    &lt;/div&gt;
+&nbsp;
+                    {/* Bottom Row: Single-Line Primary Navigation Bar (Zero Orphaned Wrapping) */}
+                    &lt;nav
+                        aria-label="Primary sections"
+                        className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-t border-green-500/15 pt-2"
+                    &gt;
                         {navItems.map((item) =&gt; {
                             const Icon = item.icon;
                             const active = activeView === item.id;
@@ -3131,10 +3167,10 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                     type="button"
                                     onClick={() =&gt; navigateView(item.id, item.slug)}
                                     aria-current={active ? 'page' : undefined}
-                                    className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider transition ${
+                                    className={`vast-nav-item shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-xs px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider transition ${
                                         active
                                             ? 'border border-green-400/70 bg-green-500/15 text-green-300 font-bold shadow-[0_0_10px_rgba(34,197,94,0.22)]'
-                                            : 'text-gray-300 hover:text-green-300 hover:bg-green-500/5'
+                                            : 'border border-transparent text-gray-300 hover:text-green-300 hover:bg-green-500/5'
                                     }`}
                                 &gt;
                                     &lt;Icon className="h-3.5 w-3.5" aria-hidden="true" /&gt;
@@ -3143,15 +3179,6 @@ function VastTerminalShell({ serverlessBanner = false }) {
                             );
                         })}
                     &lt;/nav&gt;
-&nbsp;
-                    &lt;button
-                        type="button"
-                        onClick={() =&gt; setWalletModalOpen(true)}
-                        className="inline-flex items-center gap-2 rounded-xs border border-green-500/55 bg-green-500/15 px-3.5 py-1.5 font-mono text-xs font-bold uppercase text-green-300 hover:bg-green-500/30"
-                    &gt;
-                        &lt;Wallet className="h-3.5 w-3.5" aria-hidden="true" /&gt;
-                        &lt;span&gt;{connectedFarmerId.slice(0, 8)}…&lt;/span&gt;
-                    &lt;/button&gt;
                 &lt;/div&gt;
             &lt;/header&gt;
 &nbsp;
@@ -3649,7 +3676,7 @@ export default function V3App({ serverlessBanner = false }) {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-11-16T03:11:56.054Z
+                at 2026-11-16T03:38:25.775Z
             </div>
         <script src="../prettify.js"></script>
         <script>

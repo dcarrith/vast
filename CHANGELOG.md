@@ -5,6 +5,11 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.4] - 2026-11-15
+
+### Fixed
+- **Header & Primary Navigation Layout (`V3App.jsx`, `app.css`)**: Placed the active `PlotNFT: 0x…` WalletConnect (`CHIP-0002`) button inline opposite the `VAST.FARM` brand row (with `PixelAvatar` and explicit `PlotNFT:` label), kept `<nav aria-label="Primary sections">` on a single non-wrapping horizontal row (`shrink-0 whitespace-nowrap`) eliminating the orphaned third row, and added `.vast-nav-item[aria-current="page"]` Forced-Colors styling (`modern-web-guidance` `navbar`).
+
 ## [3.3.3] - 2026-11-15
 
 ### Added

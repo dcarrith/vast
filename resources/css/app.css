@@ -280,6 +280,11 @@ dialog.vast-dialog::backdrop {
     dialog.vast-dialog {
         border: 1px solid CanvasText;
     }
+
+    .vast-nav-item[aria-current="page"] {
+        border: 2px solid Highlight;
+        color: Highlight;
+    }
 }
 
 /* ─── Modern Web Guidance (`accordion` & `html`): Native `<details>` Accordion & Scrollable Code Blocks ─── */

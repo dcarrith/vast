@@ -38,7 +38,7 @@ import CopyButton from './Components/modern/CopyButton';
 import ModalDialog from './Components/modern/ModalDialog';
 import ResponsiveTable from './Components/modern/ResponsiveTable';
 import { ThemeProvider, useTheme } from './Contexts/ThemeContext';
-import { buildEmbeddedFallbackDashboard, HERO_LAUNCHER_ID } from './lib/seedCapsule';
+import { buildEmbeddedFallbackDashboard, HERO_LAUNCHER_ID, VAST_APP_VERSION } from './lib/seedCapsule';
 import {
     buildWalletConnectChip0002Uri,
     connectChiaWalletProvider,
@@ -650,27 +650,45 @@ function VastTerminalShell({ serverlessBanner = false }) {
             <header
                 className={`relative z-20 border-b ${currentTheme.borderMuted} bg-black/85 backdrop-blur-md sticky top-0`}
             >
-                <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
-                    <button
-                        type="button"
-                        onClick={() => navigateView('console', '/')}
-                        className="flex items-center gap-2.5 text-left"
-                    >
-                        <Cpu className={`h-6 w-6 ${currentTheme.text}`} aria-hidden="true" />
-                        <div>
-                            <div className="font-mono text-lg font-black tracking-widest text-white matrix-phosphor-text">
-                                VAST<span className={currentTheme.text}>.FARM</span>
-                                <span className="ml-2 rounded-xs bg-green-500/20 px-1.5 py-0.5 text-[10px] font-bold text-green-300 border border-green-500/45">
-                                    v3.3 MATRIX + PoS2 + dBRAIN
-                                </span>
+                <div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6 lg:px-8 space-y-2">
+                    {/* Top Row: Brand Identity (Left) + Inline Active PlotNFT / WalletConnect Trigger (Right) */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <button
+                            type="button"
+                            onClick={() => navigateView('console', '/')}
+                            className="flex items-center gap-2.5 text-left"
+                        >
+                            <Cpu className={`h-6 w-6 shrink-0 ${currentTheme.text}`} aria-hidden="true" />
+                            <div>
+                                <div className="font-mono text-base sm:text-lg font-black tracking-widest text-white matrix-phosphor-text">
+                                    VAST<span className={currentTheme.text}>.FARM</span>
+                                    <span className="ml-2 rounded-xs bg-green-500/20 px-1.5 py-0.5 text-[10px] font-bold text-green-300 border border-green-500/45">
+                                        v{VAST_APP_VERSION} MATRIX + PoS2 + dBRAIN
+                                    </span>
+                                </div>
+                                <div className="font-mono text-[10px] uppercase tracking-widest text-green-500/80">
+                                    Chia 3.0 CHIP-0048 · DataLayer · DIG · DID-Gated Vault
+                                </div>
                             </div>
-                            <div className="font-mono text-[10px] uppercase tracking-widest text-green-500/80">
-                                Chia 3.0 CHIP-0048 · DataLayer · DIG · DID-Gated Vault
-                            </div>
-                        </div>
-                    </button>
+                        </button>
 
-                    <nav aria-label="Primary sections" className="flex flex-wrap items-center gap-1">
+                        <button
+                            type="button"
+                            onClick={() => setWalletModalOpen(true)}
+                            className="inline-flex shrink-0 items-center gap-2 rounded-xs border border-green-500/55 bg-green-500/15 px-3 py-1.5 font-mono text-xs font-bold uppercase text-green-300 hover:bg-green-500/30"
+                        >
+                            <PixelAvatar farmerId={connectedFarmerId} size={16} />
+                            <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="hidden sm:inline text-[10px] text-gray-300 font-normal">PlotNFT:</span>
+                            <span>{connectedFarmerId.slice(0, 8)}…</span>
+                        </button>
+                    </div>
+
+                    {/* Bottom Row: Single-Line Primary Navigation Bar (Zero Orphaned Wrapping) */}
+                    <nav
+                        aria-label="Primary sections"
+                        className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-t border-green-500/15 pt-2"
+                    >
                         {navItems.map((item) => {
                             const Icon = item.icon;
                             const active = activeView === item.id;
@@ -680,10 +698,10 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                     type="button"
                                     onClick={() => navigateView(item.id, item.slug)}
                                     aria-current={active ? 'page' : undefined}
-                                    className={`inline-flex items-center gap-1.5 rounded-xs px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider transition ${
+                                    className={`vast-nav-item shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-xs px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider transition ${
                                         active
                                             ? 'border border-green-400/70 bg-green-500/15 text-green-300 font-bold shadow-[0_0_10px_rgba(34,197,94,0.22)]'
-                                            : 'text-gray-300 hover:text-green-300 hover:bg-green-500/5'
+                                            : 'border border-transparent text-gray-300 hover:text-green-300 hover:bg-green-500/5'
                                     }`}
                                 >
                                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -692,15 +710,6 @@ function VastTerminalShell({ serverlessBanner = false }) {
                             );
                         })}
                     </nav>
-
-                    <button
-                        type="button"
-                        onClick={() => setWalletModalOpen(true)}
-                        className="inline-flex items-center gap-2 rounded-xs border border-green-500/55 bg-green-500/15 px-3.5 py-1.5 font-mono text-xs font-bold uppercase text-green-300 hover:bg-green-500/30"
-                    >
-                        <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{connectedFarmerId.slice(0, 8)}…</span>
-                    </button>
                 </div>
             </header>
 

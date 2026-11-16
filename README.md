@@ -2,7 +2,7 @@
 
 > **Zero-Custody Chia Pooling (`CHIP-0048` / `CHIP-0059`) · Rust + WebAssembly Gateway (`~7.2 MiB` RSS) · Chia DataLayer Merkle Ledger · Serverless DIG Network Capsule (`/dApp/`) · `Secure-The-Bag` CLVM Coin-Tree Payouts · `dbrain.to` Verifier Swarm**
 
-[![SemVer](https://img.shields.io/badge/version-v3.3.3-22c55e?style=flat-square)](./VERSION)
+[![SemVer](https://img.shields.io/badge/version-v3.3.4-22c55e?style=flat-square)](./VERSION)
 [![Chia 3.0 PoS 2.0](https://img.shields.io/badge/Chia_3.0-CHIP--0048_%26_CHIP--0059-06b6d4?style=flat-square)](./docs/FARMER_AND_DEVELOPER_GUIDE.md)
 [![DIG Network](https://img.shields.io/badge/DIG_Network-Serverless_dApp-eab308?style=flat-square)](./scripts/build-dapp.mjs)
 [![Container Security](https://img.shields.io/badge/Trivy_CVEs-0_Found-22c55e?style=flat-square)](./.agent/skills/vast-deployer/SKILL.md)

@@ -5,10 +5,10 @@ metadata:
   namespace: vast
   labels:
     app: vast
-    app.kubernetes.io/version: "3.3.3"
+    app.kubernetes.io/version: "3.3.4"
 data:
   APP_NAME: "Vast.Farm"
-  VAST_APP_VERSION: "3.3.3"
+  VAST_APP_VERSION: "3.3.4"
   APP_URL: "https://vast.farm"
   POOL_NAME: "Vast.Farm"
   POOL_FEE: "0.01"
