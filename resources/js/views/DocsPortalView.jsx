@@ -1,14 +1,9 @@
 import { useState } from 'react';
 import {
-    BookOpen,
-    CheckCircle2,
     Cpu,
-    Database,
     Globe,
     HardDrive,
-    Layers,
     Lock,
-    Shield,
     Terminal,
     Zap,
 } from 'lucide-react';
@@ -33,40 +28,40 @@ const SCALE_ECONOMICS_SERIES = [
 
 const FOOTPRINT_COMPARISON_ITEMS = [
     { metric: 'Core Server RAM Footprint (MiB)', vast_val: 7.2, legacy_val: 1536 },
-    { metric: 'Origin Egress Bandwidth @ 25k Farmers (GB/mo)', vast_val: 14, legacy_val: 1840 },
-    { metric: 'Unpaid XCH Exposed in Hot Wallet (%)', vast_val: 0, legacy_val: 100 },
+    { metric: 'Origin Egress @ 25k Farmers (GB/mo)', vast_val: 14, legacy_val: 1840 },
+    { metric: 'Unpaid XCH in Hot Wallet (%)', vast_val: 0, legacy_val: 100 },
 ];
 
 const SURVIVAL_MATRIX_ROWS = [
     {
-        event: '100 Gbps Cloud DDoS / CDN Outage',
-        legacyOutcome: '504 Gateway Timeout — dashboard, stats & payout claims offline',
-        vastOutcome: '100% online via DIG P2P peers (`*.dig.net` & `localhost:4161`)',
-        capability: 'DIG Network BitTorrent-style P2P capsule seeding',
+        event: 'Cloud DDoS / CDN Outage',
+        legacyOutcome: '504 timeout — stats & payouts offline',
+        vastOutcome: '100% online via DIG P2P peers (*.dig.net & localhost:4161)',
+        capability: 'DIG BitTorrent-style P2P capsule seeding',
     },
     {
-        event: 'Domain Seizure / Expired SSL / DNS Hijack',
-        legacyOutcome: 'Pool website & API unreachable; farmers completely blind',
-        vastOutcome: 'Addressed permanently on-chain via `dig://766173...3031/dApp/`',
-        capability: '32-byte Chia DataLayer Singleton URI (DNS-independent)',
+        event: 'Domain Seizure / Expired TLS',
+        legacyOutcome: 'Pool website & API unreachable',
+        vastOutcome: 'Permanent on-chain URI (dig://766173…3031/dApp/)',
+        capability: '32-byte Chia DataLayer Singleton (DNS-free)',
     },
     {
-        event: 'Server Breach / Insider Key Theft',
-        legacyOutcome: 'Custodial hot wallet drained; 100% of unpaid farmer XCH lost',
-        vastOutcome: '0 XCH stealable — rewards locked in keyless CLVM `Secure-The-Bag` trees',
-        capability: 'Curried `(1 . conditions)` CLVM coins + DataLayer bag blueprints',
+        event: 'Server Breach / Key Theft',
+        legacyOutcome: 'Hot wallet drained; unpaid XCH lost',
+        vastOutcome: '0 XCH stealable — keyless CLVM Secure-The-Bag trees',
+        capability: 'Curried (1 . conditions) CLVM coins',
     },
     {
-        event: 'Silent Point Skimming / Rogue DB Edit',
-        legacyOutcome: 'Undetectable — farmers cannot audit private SQL tables',
-        vastOutcome: 'Instant `TAMPER_DETECTED_HASH_MISMATCH` in `<1 ms` inside browser',
-        capability: 'On-chain Chia DataLayer SHA-256 Merkle inclusion proofs (`vast_core.wasm`)',
+        event: 'Silent Point Skimming',
+        legacyOutcome: 'Undetectable inside private SQL DB',
+        vastOutcome: 'Instant TAMPER_DETECTED_HASH_MISMATCH (<1 ms)',
+        capability: 'DataLayer SHA-256 Merkle proofs (vast_core.wasm)',
     },
     {
-        event: 'Primary Database Disk Corruption',
-        legacyOutcome: 'Hours or days of unpaid farmer shares permanently wiped',
-        vastOutcome: 'Zero-loss rehydration from global DataLayer & DIG archive subscribers',
-        capability: 'Immutable Chia L1 notarized epochs + `get_kv_diff` P2P replication',
+        event: 'Primary DB Disk Loss',
+        legacyOutcome: 'Unpaid farmer shares wiped',
+        vastOutcome: 'Zero-loss rehydration from DataLayer + DIG peers',
+        capability: 'L1 notarized epochs + get_kv_diff sync',
     },
 ];
 
@@ -81,77 +76,77 @@ const MIRROR_CAPSULE_URL = 'https://vast.farm/dApp/index.html';
 const ENDPOINT_ROWS = [
     {
         id: 'dig-native',
-        plane: 'Serverless UI & Payout Claiming (DIG Protocol)',
+        plane: 'Serverless UI & Payouts (DIG)',
         endpoint: DIG_NATIVE_URI,
-        whoUsesIt: 'DIG-aware browsers, wallets, & AI agents',
-        trustModel: 'Zero-trust: verified against Chia L1 DataLayer Merkle root',
+        whoUsesIt: 'DIG browsers, wallets & AI agents',
+        trustModel: 'Verified against L1 DataLayer Merkle root',
     },
     {
         id: 'dig-local',
-        plane: 'Sovereign Local DIG Node (P2P)',
+        plane: 'Local DIG Node (P2P)',
         endpoint: DIG_LOCAL_NODE_URL,
-        whoUsesIt: 'Farmers running a local DIG node (`dig-node`)',
-        trustModel: 'Zero DNS / zero cloud reliance; served from local P2P replica',
+        whoUsesIt: 'Local dig-node operators',
+        trustModel: 'Zero DNS or cloud reliance',
     },
     {
         id: 'dig-gateway',
-        plane: 'Public DIG Propagator / Peer Mesh',
+        plane: 'Public DIG Peer Mesh',
         endpoint: DIG_SUBDOMAIN_URL,
-        whoUsesIt: 'Any standard web browser (zero install)',
-        trustModel: 'Any peer gateway works; WASM verifies SHA-256 Merkle proofs in-browser',
+        whoUsesIt: 'Any web browser (zero install)',
+        trustModel: 'In-browser WASM SHA-256 Merkle check',
     },
     {
         id: 'https-mirror',
-        plane: 'HTTPS Mirror Capsule & Offline `file://`',
+        plane: 'HTTPS Mirror & Offline File',
         endpoint: MIRROR_CAPSULE_URL,
-        whoUsesIt: 'Standard browsers or downloaded air-gapped `.html` file',
-        trustModel: 'Defaults to `OFFLINE_CAPSULE`; opt-in Coinset L1 RPC verification',
+        whoUsesIt: 'Browsers or saved air-gapped .html',
+        trustModel: 'OFFLINE_CAPSULE default; opt-in Coinset L1 RPC',
     },
     {
         id: 'pool-intake',
-        plane: 'Real-Time PlotNFT Partial Intake (`pool_url`)',
+        plane: 'Live Partial Intake (pool_url)',
         endpoint: POOL_URL_CANONICAL,
-        whoUsesIt: 'Chia Farmer daemon (`chia plotnft create -u ...`)',
-        trustModel: 'Active PoS 1.0 & 2.0 (`<= 28s`) partial verifier + federated dBrain quorum',
+        whoUsesIt: 'Chia Farmer daemon',
+        trustModel: 'PoS 1.0 & 2.0 (<=28s) + 3-of-4 dBrain quorum',
     },
 ];
 
 const STORAGE_SCHEMA_ROWS = [
     {
-        keyPattern: 'PlotNFT Singleton (Chia L1 Coin)',
-        tier: 'Tier 1: Chia Layer-1 Blockchain',
-        contents: '32-byte `launcher_id`, owner public key, current `pool_url` & target puzzle hash',
-        custody: '100% Farmer-owned on-chain coin (switch pools anytime)',
+        keyPattern: 'PlotNFT Singleton (Chia L1)',
+        tier: 'Tier 1: Chia L1',
+        contents: '32-byte launcher_id, owner key, pool_url & target puzzle hash',
+        custody: '100% farmer-owned coin (switch pools anytime)',
     },
     {
-        keyPattern: 'Secure-The-Bag Coin Tree (Chia L1)',
-        tier: 'Tier 1: Chia Layer-1 Blockchain',
-        contents: 'Curried `(1 . conditions)` CLVM tree locking 0.875 XCH block rewards per farmer leaf',
-        custody: 'Math-locked escrow — zero admin private key; only unwinds to farmer wallets',
+        keyPattern: 'Secure-The-Bag Tree (Chia L1)',
+        tier: 'Tier 1: Chia L1',
+        contents: 'Curried (1 . conditions) CLVM coin tree locking block rewards',
+        custody: 'Keyless escrow — unwinds only to farmer wallets',
     },
     {
         keyPattern: 'farmer/0x<launcher_id>',
-        tier: 'Tier 2: Chia DataLayer + DIG P2P',
-        contents: 'Display name, `xch1`/`txch1` payout puzzle hash, difficulty, 24h PoS1/PoS2 points, TiB, paid mojos',
-        custody: 'SHA-256 Merkle-committed on L1 & replicated across DIG archive nodes',
+        tier: 'Tier 2: DataLayer + DIG',
+        contents: 'Handle, xch1/txch1 payout hash, varDiff, 24h points & paid mojos',
+        custody: 'Merkle-committed on L1 & mirrored across DIG peers',
     },
     {
-        keyPattern: 'bag/<bag_id> & block/<height>',
-        tier: 'Tier 2: Chia DataLayer + DIG P2P',
-        contents: 'Bag root puzzle hash, genesis parent coin, leaf targets, winning block height & PoS strength',
-        custody: 'Publicly auditable receipt book enabling 1-click offline `SpendBundle` unwinding',
+        keyPattern: 'bag/<id> & block/<height>',
+        tier: 'Tier 2: DataLayer + DIG',
+        contents: 'Bag root hash, genesis parent coin, leaf targets & block height',
+        custody: 'Public blueprint for 1-click offline SpendBundle unwind',
     },
     {
         keyPattern: 'agent/<id> & dbrain/<id>',
-        tier: 'Tier 2: Chia DataLayer + DIG P2P',
-        contents: '`DBRAIN-v1.3` Verifier Swarm DIDs, witnessed partials, and WOTS+ PQC cognitive capsules',
-        custody: 'Signed M-of-N (`CHIP-0043`) Clear-Sign attestations & 5-lobe memory capsules',
+        tier: 'Tier 2: DataLayer + DIG',
+        contents: 'DBRAIN-v1.3 swarm DIDs, witnessed partials & WOTS+ PQC capsules',
+        custody: '3-of-4 CHIP-0043 Clear-Sign attestations & 5-lobe memory',
     },
     {
-        keyPattern: 'vast.sqlite (WAL) + Browser Storage',
-        tier: 'Tier 3: Rust Edge Intake & Client',
-        contents: 'Sub-second partial replay cache, 24h latency buckets, and browser theme / selected `launcher_id`',
-        custody: 'Disposable performance index (~7.2 MiB RSS); private keys never leave farmer wallet',
+        keyPattern: 'vast.sqlite (WAL) + Browser',
+        tier: 'Tier 3: Edge & Client',
+        contents: 'Partial replay cache, 24h latency buckets & UI theme/farm ID',
+        custody: 'Disposable 7.2 MiB index; zero keys stored',
     },
 ];
 
@@ -177,7 +172,6 @@ export default function DocsPortalView({
     currentTheme = { borderMuted: 'border-green-500/25', accentHex: '#22c55e' },
 }) {
     const [activeTab, setActiveTab] = useState('layman');
-    const dl = dashboard?.datalayer || {};
     const pool = dashboard?.pool || {};
     const targetPh =
         pool.target_puzzle_hash ||
@@ -206,7 +200,7 @@ export default function DocsPortalView({
         },
         {
             key: 'trustModel',
-            header: 'Security & Trust Model',
+            header: 'Trust Model',
             render: (r) => <span className="text-gray-300">{r.trustModel}</span>,
         },
     ];
@@ -219,17 +213,17 @@ export default function DocsPortalView({
         },
         {
             key: 'tier',
-            header: 'Storage Layer',
+            header: 'Layer',
             render: (r) => <span className="text-green-300">{r.tier}</span>,
         },
         {
             key: 'contents',
-            header: 'What Is Stored Here',
+            header: 'Stored Data',
             render: (r) => <span className="text-gray-300">{r.contents}</span>,
         },
         {
             key: 'custody',
-            header: 'Plain-English Guarantee',
+            header: 'Custody Guarantee',
             render: (r) => <span className="text-cyan-200">{r.custody}</span>,
         },
     ];
@@ -237,12 +231,12 @@ export default function DocsPortalView({
     const survivalColumns = [
         {
             key: 'event',
-            header: 'Threat / Outage Scenario',
+            header: 'Scenario',
             render: (r) => <span className="font-bold text-amber-300">{r.event}</span>,
         },
         {
             key: 'legacyOutcome',
-            header: 'Traditional Centralized Pool',
+            header: 'Centralized Pool',
             render: (r) => <span className="text-red-300">{r.legacyOutcome}</span>,
         },
         {
@@ -252,7 +246,7 @@ export default function DocsPortalView({
         },
         {
             key: 'capability',
-            header: 'Enabling Chia / DIG Capability',
+            header: 'Mechanism',
             render: (r) => <span className="text-cyan-200">{r.capability}</span>,
         },
     ];
@@ -262,62 +256,50 @@ export default function DocsPortalView({
             id: 'layman',
             label: '01 // Plain-English & Visual Guide',
             render: () => (
-                <div className="space-y-6">
-                    {/* Analogy Banner */}
+                <div className="vast-pretty-copy space-y-6">
+                    {/* Concise 3-Bullet Summary */}
                     <div className="rounded border border-green-500/35 bg-green-500/10 p-4 space-y-2">
                         <div className="flex items-center gap-2 text-sm font-bold text-green-300">
                             <Globe className="w-4 h-4" aria-hidden="true" />
-                            <span>In Plain English: How Vast.Farm Works Without Trusting a Middleman</span>
+                            <span>How Vast.Farm Eliminates Pool Trust</span>
                         </div>
-                        <p className="text-gray-200 leading-relaxed">
-                            Traditional crypto pools work like a private company bank account: you point your drives at
-                            their server, hope their SQL database does not lose your points, and wait for their hot
-                            wallet to pay you. <strong>Vast.Farm flips all three pieces upside down</strong>:
-                        </p>
-                        <ul className="list-disc pl-5 space-y-1 text-gray-300">
+                        <ul className="list-disc pl-5 space-y-1 text-gray-200">
                             <li>
-                                <strong>BitTorrent-Style Website (DIG Network)</strong>: The dashboard and payout
-                                claimer (`dApp/index.html` + WebAssembly) are published into Chia DataLayer and mirrored
-                                peer-to-peer on the <strong>DIG Network</strong>. Even if `vast.farm` went dark, any DIG
-                                peer or saved `.html` file still runs the entire app.
+                                <strong>P2P App (DIG Network)</strong>: <code>/dApp/index.html</code> + WASM replicate
+                                across Chia DataLayer peers — works even if <code>vast.farm</code> is offline.
                             </li>
                             <li>
-                                <strong>Your Blockchain PlotNFT Is Your Login</strong>: No email, no password, no KYC.
-                                Creating or pointing a Chia PlotNFT on-chain automatically registers your farm.
+                                <strong>PlotNFT Login</strong>: Zero accounts, passwords, or seed phrases; pointing a
+                                PlotNFT registers your farm on its first partial.
                             </li>
                             <li>
-                                <strong>Glass Vault Payouts (`Secure-The-Bag`)</strong>: Pool block rewards lock into a
-                                keyless Chia smart coin tree where every farmer&apos;s exact payout address and amount
-                                are baked into the math. Nobody can steal it, and you can claim your XCH yourself at any
-                                time.
+                                <strong>Keyless Payouts (Secure-The-Bag)</strong>: Block rewards lock into math-only
+                                CLVM coin trees that anyone can unwind directly to farmer wallets.
                             </li>
                         </ul>
                     </div>
 
-                    {/* Core 3 Architecture Pillars (Preserves existing suite heading text) */}
+                    {/* Core 3 Architecture Pillars */}
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                        <div className="rounded border border-green-500/25 bg-black/70 p-4 space-y-2">
+                        <div className="rounded border border-green-500/25 bg-black/70 p-4 space-y-1.5">
                             <div className="font-bold text-green-400">1. Ultra-Light Rust Gateway</div>
-                            <p className="text-gray-300 leading-relaxed">
-                                Replaced 6 heavy PHP/Nginx/MariaDB/Redis/Reverb/Worker pods (~1.5 GB RAM) with a
-                                compiled non-root Rust `axum` + `rusqlite` WAL + `vast-core` binary (~7.2 MiB RSS,
-                                `alpine:3.21`, 0 Trivy CVEs).
+                            <p className="text-gray-300">
+                                Single non-root Rust <code>axum</code> + <code>rusqlite</code> WAL binary (~7.2 MiB RSS,
+                                Alpine 3.21, 0 CVEs) replacing 6 legacy PHP/SQL/Redis pods.
                             </p>
                         </div>
-                        <div className="rounded border border-green-500/25 bg-black/70 p-4 space-y-2">
+                        <div className="rounded border border-green-500/25 bg-black/70 p-4 space-y-1.5">
                             <div className="font-bold text-cyan-400">2. Chia 3.0 CHIP-0048 &amp; CHIP-0059</div>
-                            <p className="text-gray-300 leading-relaxed">
-                                Full dual-stack support for Pooling v1 and Chia 3.0 Pooling v2 (`/v2/*`), `chia plots
-                                create2` even k-sizes (`18..28`), `plot_strength` (`2..32`), and `PR #21479` `PUT
-                                /farmer` `signature: null` compatibility.
+                            <p className="text-gray-300">
+                                Dual Pooling v1 + v2 (<code>/v2/*</code>), <code>create2</code> even k-sizes (18..28),
+                                plot strength (2..32), and PR #21479 <code>PUT /farmer</code> compatibility.
                             </p>
                         </div>
-                        <div className="rounded border border-green-500/25 bg-black/70 p-4 space-y-2">
+                        <div className="rounded border border-green-500/25 bg-black/70 p-4 space-y-1.5">
                             <div className="font-bold text-amber-300">3. DataLayer + DIG + Secure-The-Bag</div>
-                            <p className="text-gray-300 leading-relaxed">
-                                Every farmer balance is Merkle-committed in Chia DataLayer and every payout batch is
-                                locked in a signature-free CLVM coin-tree unwindable directly from `/dApp/` on DIG
-                                Network.
+                            <p className="text-gray-300">
+                                SHA-256 Merkle balances in Chia DataLayer paired with signature-free CLVM payout trees
+                                unwindable from <code>/dApp/</code>.
                             </p>
                         </div>
                     </div>
@@ -325,7 +307,7 @@ export default function DocsPortalView({
                     {/* Visual SVG Diagram: End-to-End Lifecycle */}
                     <figure className="rounded border border-green-500/30 bg-black/85 p-4 space-y-3">
                         <figcaption className="text-xs font-bold uppercase tracking-wider text-green-400">
-                            Visual Map 1 // End-to-End Farm Registration, Partial Proof, DataLayer Sync &amp; Self-Custody Payout Flow
+                            Visual Map 1 // End-to-End Registration, Proof Intake, DataLayer Sync &amp; Payout Flow
                         </figcaption>
                         <div className="overflow-x-auto">
                             <svg
@@ -371,7 +353,6 @@ export default function DocsPortalView({
                                     </marker>
                                 </defs>
 
-                                {/* Box 1: Farmer Rig */}
                                 <rect x="16" y="32" width="195" height="186" rx="4" fill="#05130a" stroke="#22c55e" strokeWidth="1.5" />
                                 <text x="28" y="56" fill="#4ade80" fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     STAGE 1: YOUR FARM
@@ -380,7 +361,7 @@ export default function DocsPortalView({
                                     Chia Harvester + PlotNFT
                                 </text>
                                 <text x="28" y="102" fill="#9ca3af" fontSize="10" fontFamily="monospace">
-                                    • PlotNFT Launcher ID (0x...)
+                                    • PlotNFT Launcher ID (0x…)
                                 </text>
                                 <text x="28" y="120" fill="#9ca3af" fontSize="10" fontFamily="monospace">
                                     • PoS 2.0 k18..k28 / PoS 1 k32
@@ -389,19 +370,17 @@ export default function DocsPortalView({
                                     • Auto-registers on 1st proof
                                 </text>
                                 <text x="28" y="162" fill="#86efac" fontSize="10" fontFamily="monospace">
-                                    Keys stay in YOUR wallet!
+                                    Keys stay in YOUR wallet
                                 </text>
                                 <text x="28" y="196" fill="#06b6d4" fontSize="9.5" fontFamily="monospace">
                                     pool_url: https://vast.farm
                                 </text>
 
-                                {/* Arrow 1 -> 2 */}
                                 <line x1="211" y1="115" x2="245" y2="115" stroke="#22c55e" strokeWidth="2" markerEnd="url(#vast-arrow-green)" />
                                 <text x="214" y="105" fill="#4ade80" fontSize="8.5" fontFamily="monospace">
                                     /v2/partial
                                 </text>
 
-                                {/* Box 2: Verifier Intake */}
                                 <rect x="248" y="32" width="200" height="186" rx="4" fill="#051014" stroke="#06b6d4" strokeWidth="1.5" />
                                 <text x="260" y="56" fill="#22d3ee" fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     STAGE 2: PROOF INTAKE
@@ -425,13 +404,11 @@ export default function DocsPortalView({
                                     7.2 MiB RSS • 0 CVEs
                                 </text>
 
-                                {/* Arrow 2 -> 3 */}
                                 <line x1="448" y1="115" x2="482" y2="115" stroke="#06b6d4" strokeWidth="2" markerEnd="url(#vast-arrow-cyan)" />
                                 <text x="451" y="105" fill="#67e8f9" fontSize="8.5" fontFamily="monospace">
                                     KV Diff
                                 </text>
 
-                                {/* Box 3: DataLayer + DIG */}
                                 <rect x="485" y="32" width="200" height="186" rx="4" fill="#0d1106" stroke="#eab308" strokeWidth="1.5" />
                                 <text x="497" y="56" fill="#fde047" fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     STAGE 3: PUBLIC RECEIPTS
@@ -440,7 +417,7 @@ export default function DocsPortalView({
                                     DataLayer + DIG Network
                                 </text>
                                 <text x="497" y="102" fill="#9ca3af" fontSize="10" fontFamily="monospace">
-                                    • Store: 0x76617374...3031
+                                    • Store: 0x76617374…3031
                                 </text>
                                 <text x="497" y="120" fill="#9ca3af" fontSize="10" fontFamily="monospace">
                                     • Mirrors /dApp/index.html
@@ -452,16 +429,14 @@ export default function DocsPortalView({
                                     Censorship-proof P2P mesh
                                 </text>
                                 <text x="497" y="196" fill="#22d3ee" fontSize="9.5" fontFamily="monospace">
-                                    dig://766173...31/dApp/
+                                    dig://766173…31/dApp/
                                 </text>
 
-                                {/* Arrow 3 -> 4 */}
                                 <line x1="685" y1="115" x2="719" y2="115" stroke="#22c55e" strokeWidth="2" markerEnd="url(#vast-arrow-green)" />
                                 <text x="688" y="105" fill="#4ade80" fontSize="8.5" fontFamily="monospace">
                                     push_tx
                                 </text>
 
-                                {/* Box 4: Chia L1 Payouts */}
                                 <rect x="722" y="32" width="182" height="186" rx="4" fill="#06150b" stroke="#22c55e" strokeWidth="1.5" />
                                 <text x="734" y="56" fill="#4ade80" fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     STAGE 4: GLASS VAULT
@@ -479,7 +454,7 @@ export default function DocsPortalView({
                                     • Unwind from ANY DIG peer
                                 </text>
                                 <text x="734" y="162" fill="#86efac" fontSize="10" fontFamily="monospace">
-                                    Lands in xch1 / txch1!
+                                    Lands in xch1 / txch1
                                 </text>
                                 <text x="734" y="196" fill="#fde047" fontSize="9.5" fontFamily="monospace">
                                     100% Self-Custody
@@ -488,62 +463,51 @@ export default function DocsPortalView({
                         </div>
                     </figure>
 
-                    {/* Plain-English FAQ Accordion (`modern-web-guidance` `accordion`: non-exclusive `<details>`, no headings inside `<summary>`) */}
+                    {/* Closed-by-default FAQ Accordion (`content-first-noise-reduction`) */}
                     <section className="vast-accordion" aria-labelledby="vast-docs-faq-heading">
                         <h3 id="vast-docs-faq-heading" className="text-sm font-sans font-bold uppercase tracking-wider text-green-300">
-                            Frequently Asked Questions (Plain English)
+                            Frequently Asked Questions
                         </h3>
 
-                        <details open>
-                            <summary>What happens if https://vast.farm goes offline or disappears?</summary>
-                            <div className="px-4 pb-4 pt-1 text-gray-300 leading-relaxed space-y-2">
+                        <details>
+                            <summary>What happens if https://vast.farm goes offline?</summary>
+                            <div className="px-4 pb-4 pt-1 text-gray-300">
                                 <p>
-                                    Two things protect you completely: (1) Your plots belong to your on-chain{' '}
-                                    <strong>PlotNFT</strong>, so you can run one command (`chia plotnft change_pool`) to
-                                    switch to solo farming or another pool without re-plotting a single drive. (2) Any
-                                    unpaid XCH rewards already anchored into a <strong>Secure-The-Bag</strong> coin tree
-                                    sit on the Chia blockchain itself — you can open the Vast.Farm dApp from any{' '}
-                                    <strong>DIG Network</strong> peer (`dig://...`), click{' '}
-                                    <strong>Unwind SpendBundle</strong>, and withdraw your exact XCH directly to your
-                                    wallet.
+                                    Switch pools anytime via <code>chia plotnft change_pool</code> (zero re-plotting),
+                                    and claim any anchored <code>Secure-The-Bag</code> XCH from any DIG Network peer (
+                                    <code>dig://…</code>).
                                 </p>
                             </div>
                         </details>
 
                         <details>
-                            <summary>Why are there two URLs — a DIG Network endpoint and https://vast.farm?</summary>
-                            <div className="px-4 pb-4 pt-1 text-gray-300 leading-relaxed space-y-2">
+                            <summary>Why both a DIG Network URI and https://vast.farm?</summary>
+                            <div className="px-4 pb-4 pt-1 text-gray-300">
                                 <p>
-                                    Think of <strong>DIG Network (`dig://...`)</strong> as the unstoppable decentralized
-                                    website and public accounting ledger, and <strong>`https://vast.farm`</strong> as
-                                    the live high-speed radio tower that catches your harvester&apos;s 28-second Chia
-                                    proof-of-space partials. Static P2P file networks mirror files and Merkle state
-                                    globally, while your Chia Farmer daemon needs a low-latency HTTPS endpoint (`POST
-                                    /v2/partial`) to validate real-time signage points.
+                                    <code>dig://…</code> mirrors the serverless UI and Merkle ledger peer-to-peer,
+                                    while <code>https://vast.farm</code> validates live 28-second harvester partials (
+                                    <code>POST /v2/partial</code>).
                                 </p>
                             </div>
                         </details>
 
                         <details>
-                            <summary>Do I need to create an account, password, or hand over my wallet keys?</summary>
-                            <div className="px-4 pb-4 pt-1 text-gray-300 leading-relaxed space-y-2">
+                            <summary>Do I ever share wallet keys or create a password?</summary>
+                            <div className="px-4 pb-4 pt-1 text-gray-300">
                                 <p>
-                                    <strong>Never.</strong> You never type a seed phrase, private key, email, or
-                                    password into Vast.Farm. Your Chia farmer authenticates partial submissions
-                                    automatically using the PlotNFT&apos;s dedicated BLS authentication key, and payouts
-                                    go straight to your `xch1...` (mainnet) or `txch1...` (testnet11) wallet address.
+                                    <strong>Never.</strong> Partials use your PlotNFT&apos;s BLS auth key automatically,
+                                    and payouts go straight to your <code>xch1…</code> or <code>txch1…</code> address.
                                 </p>
                             </div>
                         </details>
 
                         <details>
-                            <summary>Can I farm both classic k32 plots and new Chia 3.0 PoS 2.0 plots at the same time?</summary>
-                            <div className="px-4 pb-4 pt-1 text-gray-300 leading-relaxed space-y-2">
+                            <summary>Can classic k32 and Chia 3.0 PoS 2.0 plots farm together?</summary>
+                            <div className="px-4 pb-4 pt-1 text-gray-300">
                                 <p>
-                                    <strong>Yes!</strong> Vast.Farm runs a dual-stack engine (`vast-engine` v1 +{' '}
-                                    `vast-engine-v2` `CHIP-0048`/`CHIP-0059`). Your existing `k32` PoS 1.0 harvesters
-                                    and new `chia plots create2` even k-size (`k18..k28`, strength `2..32`) harvesters
-                                    can farm side-by-side into the exact same PlotNFT Launcher ID.
+                                    <strong>Yes.</strong> Classic <code>k32</code> PoS 1.0 plots and{' '}
+                                    <code>chia plots create2</code> even k-sizes (<code>k18..k28</code>, strength 2..32)
+                                    farm side-by-side under one PlotNFT.
                                 </p>
                             </div>
                         </details>
@@ -555,33 +519,27 @@ export default function DocsPortalView({
             id: 'why-decentralize',
             label: '02 // Why DataLayer & DIG? (Charts)',
             render: () => (
-                <div className="space-y-6">
-                    {/* Executive Value Summary */}
+                <div className="vast-pretty-copy space-y-6">
+                    {/* Concise Value Summary */}
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div className="rounded border border-green-500/30 bg-green-500/10 p-4 space-y-2">
+                        <div className="rounded border border-green-500/30 bg-green-500/10 p-4 space-y-1.5">
                             <div className="font-bold text-green-300 text-sm">
-                                Why Pool Operators Win (99.5% Lower Scaling Cost &amp; Zero Custody Liability)
+                                Why Pool Operators Win (99.5% Lower Cost &amp; Zero Custody Risk)
                             </div>
-                            <p className="text-gray-200 leading-relaxed">
-                                On a centralized pool, 50,000 farmers refreshing dashboards every 10 seconds crush your
-                                SQL database and rack up thousands of dollars in CDN egress. With{' '}
-                                <strong>Chia DataLayer + DIG Network</strong>, every subscriber mirrors `/dApp/` and
-                                epoch `get_kv_diff` updates peer-to-peer — turning traffic growth into{' '}
-                                <strong>more P2P seeds instead of bigger cloud bills</strong>, while{' '}
-                                <code>Secure-The-Bag</code> eliminates hot-wallet hack liability completely.
+                            <p className="text-gray-200">
+                                DIG subscribers mirror <code>/dApp/</code> and epoch diffs peer-to-peer so traffic
+                                growth adds seeds instead of cloud bills, while <code>Secure-The-Bag</code> removes
+                                hot-wallet liability.
                             </p>
                         </div>
 
-                        <div className="rounded border border-cyan-500/30 bg-cyan-500/10 p-4 space-y-2">
+                        <div className="rounded border border-cyan-500/30 bg-cyan-500/10 p-4 space-y-1.5">
                             <div className="font-bold text-cyan-300 text-sm">
-                                Why Farmers Win (Mathematical Proof, 100% Uptime &amp; Sovereign Exit)
+                                Why Farmers Win (Math Proofs, P2P Uptime &amp; Sovereign Exit)
                             </div>
-                            <p className="text-gray-200 leading-relaxed">
-                                Farmers never have to take a pool operator&apos;s word on points or solvency. Every
-                                farmer&apos;s balance is notarized in an on-chain 32-byte{' '}
-                                <strong>SHA-256 DataLayer Merkle Root</strong> verified locally via WebAssembly in{' '}
-                                <code>&lt; 1 ms</code>, and unpaid XCH sits on Chia L1 inside keyless CLVM coins
-                                claimable from any DIG peer even if `vast.farm` disappears forever.
+                            <p className="text-gray-200">
+                                Balances verify locally in <code>&lt;1 ms</code> against an on-chain SHA-256 DataLayer
+                                root, and unpaid XCH sits in keyless L1 CLVM coins claimable from any DIG peer.
                             </p>
                         </div>
                     </div>
@@ -590,11 +548,11 @@ export default function DocsPortalView({
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                         <div className="lg:col-span-7 rounded border border-green-500/25 bg-black/80 p-4 space-y-3">
                             <div className="text-xs font-bold uppercase tracking-wider text-green-400">
-                                Chart 1 // Monthly Infra, DB &amp; CDN Bandwidth Cost (`1k` → `100k` Farmers)
+                                Chart 1 // Monthly Infra &amp; CDN Cost (1k → 100k Farmers)
                             </div>
                             <p className="text-gray-300">
-                                Centralized cloud/SQL/CDN costs climb linearly (`$185` → `$14,800/mo`), whereas
-                                Vast.Farm&apos;s Rust + DataLayer + DIG P2P swarm stays nearly flat (`$18` → `$64/mo`).
+                                Centralized cloud/SQL/CDN scales linearly ($185 → $14,800/mo); Vast.Farm + DIG P2P
+                                stays nearly flat ($18 → $64/mo).
                             </p>
                             <MatrixDualAreaChart
                                 title="Monthly infrastructure and CDN cost in USD from 1,000 to 100,000 farmers comparing Vast.Farm DIG P2P against legacy centralized pools"
@@ -627,28 +585,13 @@ export default function DocsPortalView({
                                 <desc id="vast-radar-svg-desc">
                                     Vast.Farm scores 98 to 100 across Uptime, Auditability, Self-Custody, Cost
                                     Efficiency, DDoS Immunity, and Zero-Loss Recovery, while a legacy centralized pool
-                                    scores 85 on normal uptime and between 8 and 45 on auditability, custody safety,
-                                    cost efficiency, DDoS defense, and disaster recovery.
+                                    scores 85 on normal uptime and between 8 and 45 on the remaining axes.
                                 </desc>
 
-                                {/* Radar Web Rings (center 180, 124; radius 82) */}
-                                <polygon
-                                    points="180,96 204,110 204,138 180,152 156,138 156,110"
-                                    fill="none"
-                                    stroke="rgba(34,197,94,0.18)"
-                                />
-                                <polygon
-                                    points="180,69 228,96 228,152 180,179 132,152 132,96"
-                                    fill="none"
-                                    stroke="rgba(34,197,94,0.22)"
-                                />
-                                <polygon
-                                    points="180,42 251,83 251,165 180,206 109,165 109,83"
-                                    fill="none"
-                                    stroke="rgba(34,197,94,0.32)"
-                                />
+                                <polygon points="180,96 204,110 204,138 180,152 156,138 156,110" fill="none" stroke="rgba(34,197,94,0.18)" />
+                                <polygon points="180,69 228,96 228,152 180,179 132,152 132,96" fill="none" stroke="rgba(34,197,94,0.22)" />
+                                <polygon points="180,42 251,83 251,165 180,206 109,165 109,83" fill="none" stroke="rgba(34,197,94,0.32)" />
 
-                                {/* Spokes */}
                                 <line x1="180" y1="124" x2="180" y2="42" stroke="rgba(34,197,94,0.2)" />
                                 <line x1="180" y1="124" x2="251" y2="83" stroke="rgba(34,197,94,0.2)" />
                                 <line x1="180" y1="124" x2="251" y2="165" stroke="rgba(34,197,94,0.2)" />
@@ -656,7 +599,6 @@ export default function DocsPortalView({
                                 <line x1="180" y1="124" x2="109" y2="165" stroke="rgba(34,197,94,0.2)" />
                                 <line x1="180" y1="124" x2="109" y2="83" stroke="rgba(34,197,94,0.2)" />
 
-                                {/* Legacy Centralized Polygon */}
                                 <polygon
                                     points="180,55 189,119 186,128 180,147 155,138 148,105"
                                     fill="rgba(239,68,68,0.24)"
@@ -664,7 +606,6 @@ export default function DocsPortalView({
                                     strokeWidth="1.8"
                                 />
 
-                                {/* Vast.Farm DataLayer + DIG Polygon */}
                                 <polygon
                                     points="180,42 251,83 251,165 180,205 110,164 109,83"
                                     fill="rgba(34,197,94,0.24)"
@@ -672,7 +613,6 @@ export default function DocsPortalView({
                                     strokeWidth="2.2"
                                 />
 
-                                {/* Axis Labels */}
                                 <text x="180" y="30" textAnchor="middle" fill="#86efac" fontSize="9.5" fontFamily="monospace">
                                     100% Uptime (DIG)
                                 </text>
@@ -702,7 +642,7 @@ export default function DocsPortalView({
                     {/* Chart 3: Resource Footprint & Exposure Reduction */}
                     <div className="rounded border border-green-500/25 bg-black/80 p-4 space-y-3">
                         <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                            Chart 3 // Origin Memory (`213x` Lighter), Egress Bandwidth &amp; Hot-Wallet Risk Elimination
+                            Chart 3 // Origin Memory (213x Lighter), Egress &amp; Hot-Wallet Exposure
                         </div>
                         <MatrixHorizontalBarChart
                             items={FOOTPRINT_COMPARISON_ITEMS}
@@ -716,10 +656,9 @@ export default function DocsPortalView({
                         />
                     </div>
 
-                    {/* Semantic Accessible Table Alternative (`modern-web-guidance` `accessibility`) */}
                     <div className="space-y-2">
                         <h3 className="text-sm font-sans font-bold uppercase tracking-wider text-green-300">
-                            Real-World Disaster, Hack &amp; Censorship Survival Matrix
+                            Disaster, Hack &amp; Censorship Survival Matrix
                         </h3>
                         <ResponsiveTable
                             caption="Comparison of Vast.Farm DataLayer and DIG Network resilience against traditional centralized pools across five failure scenarios"
@@ -735,11 +674,11 @@ export default function DocsPortalView({
             id: 'dig-storage',
             label: '03 // DIG Endpoints & Data Storage',
             render: () => (
-                <div className="space-y-6">
-                    <div className="rounded border border-cyan-500/35 bg-cyan-500/10 p-4 space-y-2">
+                <div className="vast-pretty-copy space-y-6">
+                    <div className="rounded border border-cyan-500/35 bg-cyan-500/10 p-4 space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-bold text-cyan-300">
-                                Canonical Chia DataLayer Singleton Store ID (`vastfarmdatalayersingletonv30001`)
+                                Canonical Chia DataLayer Singleton Store ID
                             </span>
                             <CopyButton
                                 text={STORE_ID}
@@ -748,17 +687,15 @@ export default function DocsPortalView({
                             />
                         </div>
                         <code className="block break-all text-xs text-white">{STORE_ID}</code>
-                        <p className="text-gray-300 leading-relaxed">
-                            Once deployed to the DIG Network, the dApp capsule (`/dApp/index.html`, `/dApp/vast_core.wasm`,
-                            `/dApp/dig.json`, `/dApp/llms-full.txt`) and live pool Merkle KV tree are addressed by this
-                            permanent 32-byte Chia DataLayer Singleton ID — nobody can hijack the domain or alter the UI
-                            code without breaking the on-chain SHA-256 Merkle root (`{String(dl.root_hash || '').slice(0, 22)}…`).
+                        <p className="text-gray-300">
+                            Addresses <code>/dApp/index.html</code>, <code>vast_core.wasm</code>, and the live Merkle KV
+                            tree on-chain — immune to DNS hijacking or tampered code.
                         </p>
                     </div>
 
                     <div className="space-y-2">
                         <h3 className="text-sm font-sans font-bold uppercase tracking-wider text-green-300">
-                            Decentralized DIG Network &amp; Pooling Endpoint Matrix
+                            Decentralized DIG Network &amp; Pooling Endpoints
                         </h3>
                         <ResponsiveTable
                             caption="Decentralized DIG Network and Chia Pooling endpoints for Vast.Farm"
@@ -771,7 +708,7 @@ export default function DocsPortalView({
                     {/* Visual SVG Diagram: 3-Tier Storage Architecture */}
                     <figure className="rounded border border-green-500/30 bg-black/85 p-4 space-y-3">
                         <figcaption className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                            Visual Map 2 // Where Farmer Data Lives — The 3-Tier Verifiable Storage Model
+                            Visual Map 2 // 3-Tier Verifiable Data Storage Model
                         </figcaption>
                         <div className="overflow-x-auto">
                             <svg
@@ -791,7 +728,6 @@ export default function DocsPortalView({
                                     for sub-second partial deduplication plus local browser theme preferences.
                                 </desc>
 
-                                {/* Tier 1 */}
                                 <rect x="16" y="18" width="280" height="190" rx="4" fill="#06150b" stroke="#22c55e" strokeWidth="1.5" />
                                 <text x="28" y="42" fill="#4ade80" fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     TIER 1 // CHIA L1 BLOCKCHAIN
@@ -809,13 +745,12 @@ export default function DocsPortalView({
                                     • DataLayer Singleton Root Coin
                                 </text>
                                 <text x="28" y="154" fill="#86efac" fontSize="10" fontFamily="monospace">
-                                    Permanence: Immutable L1 Consensus
+                                    Immutable L1 Consensus
                                 </text>
                                 <text x="28" y="188" fill="#4ade80" fontSize="9.5" fontFamily="monospace">
                                     Inspect via Coinset / Full Node
                                 </text>
 
-                                {/* Tier 2 */}
                                 <rect x="320" y="18" width="280" height="190" rx="4" fill="#0d1106" stroke="#eab308" strokeWidth="1.5" />
                                 <text x="332" y="42" fill="#fde047" fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     TIER 2 // DATALAYER + DIG P2P
@@ -833,13 +768,12 @@ export default function DocsPortalView({
                                     • /dApp/index.html + vast_core.wasm
                                 </text>
                                 <text x="332" y="154" fill="#fde047" fontSize="10" fontFamily="monospace">
-                                    Permanence: Replicated across DIG Peers
+                                    Mirrored across DIG Peers
                                 </text>
                                 <text x="332" y="188" fill="#22d3ee" fontSize="9.5" fontFamily="monospace">
                                     Verified in &lt;1ms via SHA-256 Proof
                                 </text>
 
-                                {/* Tier 3 */}
                                 <rect x="624" y="18" width="280" height="190" rx="4" fill="#051014" stroke="#06b6d4" strokeWidth="1.5" />
                                 <text x="636" y="42" fill="#22d3ee" fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     TIER 3 // EDGE INTAKE &amp; CLIENT
@@ -854,10 +788,10 @@ export default function DocsPortalView({
                                     • 24h Harvester Latency Histograms
                                 </text>
                                 <text x="636" y="128" fill="#d1d5db" fontSize="10" fontFamily="monospace">
-                                    • Browser localStorage (theme/ID only)
+                                    • Browser localStorage (theme/ID)
                                 </text>
                                 <text x="636" y="154" fill="#67e8f9" fontSize="10" fontFamily="monospace">
-                                    Footprint: ~7.2 MiB RSS (Non-Custodial)
+                                    ~7.2 MiB RSS (Non-Custodial)
                                 </text>
                                 <text x="636" y="188" fill="#4ade80" fontSize="9.5" fontFamily="monospace">
                                     Zero seed phrases or private keys
@@ -868,7 +802,7 @@ export default function DocsPortalView({
 
                     <div className="space-y-2">
                         <h3 className="text-sm font-sans font-bold uppercase tracking-wider text-amber-300">
-                            Exact Farmer &amp; Pool Key-Value Storage Breakdown
+                            Farmer &amp; Pool Key-Value Schema
                         </h3>
                         <ResponsiveTable
                             caption="Where every piece of farmer and pool data is stored across Chia L1, DataLayer, DIG, and Edge WAL"
@@ -884,28 +818,24 @@ export default function DocsPortalView({
             id: 'farmer-guide',
             label: '04 // Farmer Onboarding (PoS 1.0 & 2.0)',
             render: () => (
-                <div className="space-y-6">
+                <div className="vast-pretty-copy space-y-6">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div className="rounded border border-green-500/25 bg-black/75 p-4 space-y-2">
                             <div className="flex items-center gap-2 font-bold text-green-400">
                                 <HardDrive className="w-4 h-4" aria-hidden="true" />
-                                <span>Option A: Chia Desktop GUI / Sage Wallet (3 Clicks)</span>
+                                <span>Option A: Chia GUI / Sage Wallet</span>
                             </div>
-                            <ol className="list-decimal pl-5 space-y-1.5 text-gray-300 leading-relaxed">
+                            <ol className="list-decimal pl-5 space-y-1 text-gray-300">
                                 <li>
-                                    Open the <strong>Pool</strong> tab in Chia GUI (or PlotNFT section in{' '}
-                                    <strong>Sage Wallet</strong>) and click <strong>Add a Plot NFT</strong>.
+                                    Open <strong>Pool → Add a Plot NFT</strong> in Chia GUI or Sage Wallet.
                                 </li>
                                 <li>
-                                    Select <strong>Connect to pool</strong> and enter{' '}
-                                    <code className="text-cyan-300">https://vast.farm</code>. Verify the target puzzle
-                                    hash matches <code className="text-green-300">{targetPh.slice(0, 18)}…</code> and
-                                    fee is <code className="text-green-300">1%</code>.
+                                    Enter <code className="text-cyan-300">https://vast.farm</code> and confirm target{' '}
+                                    <code className="text-green-300">{targetPh.slice(0, 18)}…</code> (1% fee).
                                 </li>
                                 <li>
-                                    Wait ~1–2 minutes for L1 confirmation, create PoS 2.0 or k32 plots bound to that
-                                    PlotNFT, and copy your <strong>Launcher ID (`0x...`)</strong> into{' '}
-                                    <strong>Farmer Hub</strong> or any DIG `/dApp/` mirror to monitor live stats!
+                                    Paste your <strong>0x… Launcher ID</strong> in <strong>Farmer Hub</strong> to track
+                                    partials and payouts.
                                 </li>
                             </ol>
                         </div>
@@ -913,12 +843,11 @@ export default function DocsPortalView({
                         <div className="rounded border border-cyan-500/25 bg-black/75 p-4 space-y-2">
                             <div className="flex items-center gap-2 font-bold text-cyan-400">
                                 <Terminal className="w-4 h-4" aria-hidden="true" />
-                                <span>Option B: Headless Server CLI (New or Existing Farm)</span>
+                                <span>Option B: Headless CLI / Pool Switch</span>
                             </div>
-                            <p className="text-gray-300 leading-relaxed">
-                                Already farming with another pool? You do <strong>not</strong> need to re-plot! Point
-                                your existing PlotNFT at `https://vast.farm` and yourfarm automatically registers on its
-                                very next partial proof.
+                            <p className="text-gray-300">
+                                Switching from another pool requires <strong>zero re-plotting</strong> — point your
+                                PlotNFT at <code>https://vast.farm</code> and auto-register on the next proof.
                             </p>
                             <div className="flex flex-wrap gap-2 pt-1">
                                 <button
@@ -926,14 +855,14 @@ export default function DocsPortalView({
                                     onClick={() => onNavigateView?.('pos2', '/pos2')}
                                     className="rounded-xs border border-green-500/40 bg-green-500/15 px-3 py-1.5 text-[11px] font-bold uppercase text-green-300 hover:bg-green-500/25"
                                 >
-                                    Open PoS 2.0 Simulator →
+                                    PoS 2.0 Simulator →
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => onNavigateView?.('bags', '/bags')}
                                     className="rounded-xs border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-[11px] font-bold uppercase text-cyan-300 hover:bg-cyan-500/25"
                                 >
-                                    Open Secure-The-Bag Claimer →
+                                    Secure-The-Bag Claimer →
                                 </button>
                             </div>
                         </div>
@@ -941,37 +870,32 @@ export default function DocsPortalView({
 
                     <CodeSnippet
                         id="code-farmer-cli-onboard"
-                        caption="Step 1 — Create or Switch Your PlotNFT to Vast.Farm (Chia CLI)"
+                        caption="Step 1 — Create or Switch PlotNFT to Vast.Farm (Chia CLI)"
                         copyLabel="Copy CLI"
-                        code={`# Inspect pool descriptor first (verify 1% fee & target puzzle hash)
+                        code={`# Inspect pool descriptor (1% fee & target puzzle hash)
 chia plotnft inspect_pool -u https://vast.farm
 
-# Create a brand-new PlotNFT joined to Vast.Farm:
+# Create a new PlotNFT joined to Vast.Farm:
 chia plotnft create -s pool -u https://vast.farm -m 0.00001
 
-# OR switch an existing PlotNFT from another pool (zero re-plotting!):
-chia plotnft show
+# OR switch an existing PlotNFT (zero re-plotting):
 chia plotnft change_pool -i <PLOTNFT_WALLET_ID> -s pool -u https://vast.farm -m 0.00001`}
                     />
 
                     <CodeSnippet
                         id="code-farmer-pos2-plot"
-                        caption="Step 2 — Plot Chia 3.0 Proof-of-Space 2.0 (`CHIP-0048` Even k-Sizes k18..k28)"
+                        caption="Step 2 — Plot Chia 3.0 PoS 2.0 (CHIP-0048 Even k-Sizes k18..k28)"
                         copyLabel="Copy create2"
-                        code={`# Create high-density Chia 3.0 PoS 2.0 plots bound to your PlotNFT contract address (-c xch1.../txch1...)
-# Allowed even k-sizes: 18, 20, 22, 24, 26, 28 | Plot strength (-s): 2..32
+                        code={`# Even k-sizes: 18..28 | Plot strength (-s): 2..32
 chia plots create2 -k 28 -s 16 -n 4 -t /mnt/nvme0/tmp -d /mnt/jbod0/plots -c <YOUR_PLOTNFT_CONTRACT_ADDRESS>`}
                     />
 
                     <CodeSnippet
                         id="code-farmer-local-dig"
-                        caption="Step 3 — Optional: Subscribe Your Own Local DIG Node for Sovereign Offline Access"
+                        caption="Step 3 — Optional: Subscribe Local DataLayer / DIG Mirror"
                         copyLabel="Copy DIG Sync"
-                        code={`# Subscribe Chia DataLayer to Vast.Farm's Singleton Store (mirrors farmer/* & /dApp/ locally)
-chia data subscribe -i ${STORE_ID}
-
-# Or open via a local DIG Network daemon (zero external DNS / cloud needed):
-# ${DIG_LOCAL_NODE_URL}`}
+                        code={`chia data subscribe -i ${STORE_ID}
+# Local DIG endpoint: ${DIG_LOCAL_NODE_URL}`}
                     />
                 </div>
             ),
@@ -980,31 +904,29 @@ chia data subscribe -i ${STORE_ID}
             id: 'dev-sdk',
             label: '05 // Developer, Protocol & MCP SDK',
             render: () => (
-                <div className="space-y-6">
+                <div className="vast-pretty-copy space-y-6">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div className="rounded border border-green-500/25 bg-black/75 p-4 space-y-2">
                             <div className="flex items-center gap-2 font-bold text-green-400">
                                 <Cpu className="w-4 h-4" aria-hidden="true" />
                                 <span>Dual-Protocol Wire Surface (Pooling v1 + Chia 3.0 v2)</span>
                             </div>
-                            <ul className="list-disc pl-5 space-y-1 text-gray-300 leading-relaxed">
+                            <ul className="list-disc pl-5 space-y-1 text-gray-300">
                                 <li>
-                                    <code>GET /pool_info</code> &amp; <code>GET /v2/pool_info</code> — Pool parameters,
-                                    `target_puzzle_hash`, `relative_lock_height`, and `CHIP-0048`/`CHIP-0059` capabilities.
+                                    <code>GET /pool_info</code> &amp; <code>GET /v2/pool_info</code> — Pool parameters
+                                    and CHIP-0048 / CHIP-0059 capabilities.
                                 </li>
                                 <li>
-                                    <code>POST|PUT|GET /farmer</code> &amp; <code>/v2/farmer</code> — Full support for
-                                    `chia-blockchain#21479` (`PutFarmerPayloadBackCompat` with `signature: null`) and
-                                    Bech32m network HRP validation (`txch1` on `testnet11`, `xch1` on `mainnet`).
+                                    <code>POST|PUT|GET /farmer</code> &amp; <code>/v2/farmer</code> — PR #21479{' '}
+                                    <code>signature: null</code> back-compat + Bech32m HRP checks.
                                 </li>
                                 <li>
-                                    <code>POST /partial</code> &amp; <code>POST /v2/partial</code> — Sub-millisecond
-                                    PoS 1.0 (`k32`) and PoS 2.0 (`k18..k28` even, `plot_strength=2..32`) intake.
+                                    <code>POST /partial</code> &amp; <code>POST /v2/partial</code> — PoS 1.0 (k32) and
+                                    PoS 2.0 (k18..k28, s=2..32) intake.
                                 </li>
                                 <li>
-                                    <code>GET /api/dl/proof/farmer/0x...</code> &amp; <code>POST /api/bags/unwind</code>{' '}
-                                    — Stateless SHA-256 DataLayer Merkle inclusion proofs and frontier-pruned CLVM
-                                    `SpendBundle` generation.
+                                    <code>GET /api/dl/proof/farmer/0x…</code> &amp; <code>POST /api/bags/unwind</code> —
+                                    Merkle proofs and frontier-pruned CLVM <code>SpendBundle</code> builder.
                                 </li>
                             </ul>
                         </div>
@@ -1012,27 +934,31 @@ chia data subscribe -i ${STORE_ID}
                         <div className="rounded border border-amber-500/25 bg-black/75 p-4 space-y-2">
                             <div className="flex items-center gap-2 font-bold text-amber-300">
                                 <Zap className="w-4 h-4" aria-hidden="true" />
-                                <span>AI Agent &amp; MCP (`2025-03-26`) Integration</span>
+                                <span>AI Agent &amp; MCP (2025-03-26) Integration</span>
                             </div>
-                            <ul className="list-disc pl-5 space-y-1 text-gray-300 leading-relaxed">
+                            <ul className="list-disc pl-5 space-y-1 text-gray-300">
                                 <li>
-                                    <strong>Machine-Readable Docs</strong>: <a href="/llms.txt" className="text-cyan-300 underline">/llms.txt</a>,{' '}
-                                    <a href="/llms-full.txt" className="text-cyan-300 underline">/llms-full.txt</a>, and{' '}
-                                    <a href="/api/consensus/constants" className="text-cyan-300 underline">/api/consensus/constants</a>.
+                                    <strong>Corpus</strong>:{' '}
+                                    <a href="/llms.txt" className="text-cyan-300 underline">
+                                        /llms.txt
+                                    </a>
+                                    ,{' '}
+                                    <a href="/llms-full.txt" className="text-cyan-300 underline">
+                                        /llms-full.txt
+                                    </a>
+                                    , and{' '}
+                                    <a href="/api/consensus/constants" className="text-cyan-300 underline">
+                                        /api/consensus/constants
+                                    </a>
+                                    .
                                 </li>
                                 <li>
-                                    <strong>Streamable HTTP MCP</strong>: <code>POST /api/mcp</code> exposes 10 tools
-                                    (<code>vast_pool_status</code>, <code>vast_farmer_lookup</code>,{' '}
-                                    <code>vast_verify_merkle_proof</code>, <code>vast_pos2_simulator</code>,{' '}
-                                    <code>vast_inspect_bag</code>, <code>vast_dl_diff</code>,{' '}
-                                    <code>vast_dbrain_status</code>, <code>vast_dbrain_recall</code>,{' '}
-                                    <code>vast_dbrain_remember</code>, <code>vast_quorum_attest</code>) and 4{' '}
-                                    <code>vast://*</code> resources.
+                                    <strong>MCP Endpoint</strong>: <code>POST /api/mcp</code> exposes 10 read-only &amp;
+                                    quorum tools plus 4 <code>vast://*</code> resources.
                                 </li>
                                 <li>
-                                    <strong>64-Bit Mojo Precision</strong>: Always consume <code>*_mojos_str</code>{' '}
-                                    fields with <code>BigInt</code> / <code>u64</code> above{' '}
-                                    <code>Number.MAX_SAFE_INTEGER</code> (`9,007,199,254,740,991` mojos).
+                                    <strong>64-Bit Mojos</strong>: Parse <code>*_mojos_str</code> with{' '}
+                                    <code>BigInt</code> / <code>u64</code> above <code>Number.MAX_SAFE_INTEGER</code>.
                                 </li>
                             </ul>
                         </div>
@@ -1040,12 +966,12 @@ chia data subscribe -i ${STORE_ID}
 
                     <CodeSnippet
                         id="code-dev-merkle-bag"
-                        caption="Verify Farmer Merkle Proof & Generate Signature-Free Secure-The-Bag SpendBundle (curl)"
+                        caption="Verify Merkle Proof & Build Signature-Free SpendBundle (curl)"
                         copyLabel="Copy curl"
-                        code={`# 1. Fetch a farmer's SHA-256 DataLayer Merkle inclusion proof
+                        code={`# 1. Fetch farmer SHA-256 DataLayer Merkle inclusion proof
 curl -sS https://vast.farm/api/dl/proof/farmer/0x1111111111111111111111111111111111111111111111111111111111111111 | jq .
 
-# 2. Build a frontier-pruned, signature-free CLVM SpendBundle (aggregated_signature = G2 infinity 0xc000...00)
+# 2. Build frontier-pruned, signature-free CLVM SpendBundle
 curl -sS -X POST https://vast.farm/api/bags/unwind \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -1057,7 +983,7 @@ curl -sS -X POST https://vast.farm/api/bags/unwind \\
 
                     <CodeSnippet
                         id="code-dev-mcp-rpc"
-                        caption="Query Vast.Farm Model Context Protocol (`2025-03-26`) Server via JSON-RPC 2.0"
+                        caption="Query Vast.Farm MCP Server (2025-03-26) via JSON-RPC 2.0"
                         copyLabel="Copy MCP Call"
                         code={`curl -sS -X POST https://vast.farm/api/mcp \\
   -H "Content-Type: application/json" \\
@@ -1081,20 +1007,19 @@ curl -sS -X POST https://vast.farm/api/bags/unwind \\
     return (
         <div className="space-y-6">
             <MatrixWindow
-                path="root@vast-farm:~/docs/farmer_and_developer_handbook.md"
+                path="root@vast-farm:~/docs/handbook.md"
                 title="DECENTRALIZED_DIG_ARCHITECTURE_FARMER_AND_DEVELOPER_DOCS"
-                subtitle="Plain-English visual guide, DIG Network endpoints, 3-tier DataLayer storage, PlotNFT onboarding & Developer SDK"
+                subtitle="Visual architecture, DIG endpoints, 3-tier DataLayer storage & SDK reference"
                 rightBadge="CHIA 3.0 + DATALAYER + DIG"
             >
                 <div className="space-y-6 font-mono text-xs">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div>
-                            <h2 className="text-2xl font-sans font-black text-white">
-                                Vast.Farm v{VAST_APP_VERSION} — Decentralized DIG dApp, Farmer Guide &amp; Developer Reference
+                            <h2 className="vast-balanced-heading text-2xl font-sans font-black text-white">
+                                Vast.Farm v{VAST_APP_VERSION} — Farmer &amp; Developer Reference
                             </h2>
                             <p className="mt-1 text-gray-300">
-                                Serverless UI &amp; Proofs:{' '}
-                                <code className="text-cyan-300">{DIG_NATIVE_URI}</code> · Live Partial Intake:{' '}
+                                Serverless UI: <code className="text-cyan-300">{DIG_NATIVE_URI}</code> · Partial Intake:{' '}
                                 <code className="text-green-400">{POOL_URL_CANONICAL}</code>
                             </p>
                         </div>
@@ -1113,17 +1038,16 @@ curl -sS -X POST https://vast.farm/api/bags/unwind \\
                         accentColor={currentTheme.accentHex || '#22c55e'}
                     />
 
-                    {/* DID-Gated Security & Treasury Audit Callout */}
-                    <div className="flex flex-wrap items-center justify-between gap-4 rounded border border-green-500/35 bg-green-500/10 p-4">
-                        <div className="space-y-1">
+                    {/* Compact DID-Gated Audit Callout */}
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded border border-green-500/35 bg-green-500/10 p-3.5">
+                        <div className="space-y-0.5">
                             <div className="inline-flex items-center gap-2 font-bold text-green-300">
                                 <Lock className="w-4 h-4" aria-hidden="true" />
-                                <span>SECURITY SCANS, MONETARY LEDGERS &amp; PAYOUT AUDITS ARE DID-GATED</span>
+                                <span>SECURITY &amp; TREASURY REPORTS ARE DID-GATED</span>
                             </div>
                             <p className="text-gray-300">
-                                Public `/reports/*` access is disabled (`HTTP 403 Forbidden`). Authenticate with the
-                                Founder Chia DID inside `/admin` to inspect Trivy CVE scans, treasury ledgers, and
-                                CI/CD reports.
+                                Public <code>/reports/*</code> returns HTTP 403; unlock Trivy &amp; treasury audits via{' '}
+                                <code>/admin</code>.
                             </p>
                         </div>
                         <button

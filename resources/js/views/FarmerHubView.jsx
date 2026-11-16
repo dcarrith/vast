@@ -369,7 +369,7 @@ export default function FarmerHubView({
                     <MatrixWindow
                         path="root@vast-farm:~/farmer/network_topology.svg"
                         title="HARVESTER_TO_POOL_SIGNAL_TOPOLOGY"
-                        subtitle="Live proof-of-space partial pipeline from edge harvesters through your PlotNFT Farmer Node into Vast.Farm CHIP-0059 consensus"
+                        subtitle="Edge harvesters → PlotNFT Farmer Node → Vast.Farm CHIP-0059 intake"
                         rightBadge={`${(analytics.harvesters || []).length} HARVESTERS ONLINE`}
                     >
                         <FarmerTopologyMap
@@ -389,7 +389,7 @@ export default function FarmerHubView({
                     <MatrixWindow
                         path="root@vast-farm:~/farmer/partials_24h.log"
                         title="PARTIALS_PER_HOUR_24H"
-                        subtitle="Hourly valid Chia 3.0 PoS 2.0 (green) and legacy PoS 1.0 (cyan) partial proofs accepted"
+                        subtitle="24h valid PoS 2.0 (green) & PoS 1.0 (cyan) partials"
                         rightBadge={`DIFF=${farmer.difficulty}`}
                     >
                         <MatrixBarChart
@@ -428,7 +428,7 @@ export default function FarmerHubView({
                     <MatrixWindow
                         path="root@vast-farm:~/farmer/proof_time_dist.log"
                         title="PROOF_TIME_DISTRIBUTION"
-                        subtitle="Harvester disk lookup latency histogram against Chia 8s Warning and 16s Critical signage-point thresholds"
+                        subtitle="Lookup latency vs 8s WARN & 16s CRIT signage limits"
                         rightBadge="TARGET < 5.0S"
                     >
                         <MatrixBarChart
@@ -561,7 +561,7 @@ export default function FarmerHubView({
                     <MatrixWindow
                         path="root@vast-farm:~/farmer/monthly_earnings.log"
                         title="MONTHLY_XCH_EARNINGS_6M"
-                        subtitle="Settled XCH rewards unlocked across Chia Secure-The-Bag coin-trees"
+                        subtitle="Settled XCH across Secure-The-Bag coin-trees"
                         rightBadge="0% CUSTODY RISK"
                     >
                         <MatrixBarChart
@@ -578,14 +578,14 @@ export default function FarmerHubView({
                     <MatrixWindow
                         path="root@vast-farm:~/farmer/bag_leaves.clvm"
                         title="SECURE_THE_BAG_COIN_TREE_ALLOCATIONS"
-                        subtitle="Signature-free CLVM payout leaves verifiable & unwindable from /dApp/"
+                        subtitle="Keyless CLVM payout leaves unwindable from /dApp/"
                     >
                         <ResponsiveTable
                             caption="Farmer Secure-The-Bag payout allocations"
                             columns={bagColumns}
                             rows={bagAllocations}
                             getRowKey={(b) => `${b.bag_id}-${b.epoch}`}
-                            emptyMessage="No pending bag leaves for this puzzle hash; switch to cypher_harvester_01 or nakamoto_silo_pos2 to inspect live vector leaves."
+                            emptyMessage="No pending bag leaves for this puzzle hash."
                         />
                     </MatrixWindow>
                 </div>
@@ -616,7 +616,7 @@ export default function FarmerHubView({
                                     htmlFor="farmer-lookup-input"
                                     className="block text-[11px] font-bold uppercase text-green-300"
                                 >
-                                    Find or Switch Farm (Name, `0x…` PlotNFT Launcher ID, or `{expectedHrp}1…` Address)
+                                    Find or Switch Farm (Name, 0x… Launcher ID, or {expectedHrp}1… Address)
                                 </label>
                                 <div className="flex flex-wrap gap-2">
                                     <input
@@ -790,9 +790,8 @@ export default function FarmerHubView({
 
                 {farmer.unregistered_preview && (
                     <div className="rounded border border-amber-500/40 bg-amber-950/30 p-3 font-mono text-xs text-amber-200">
-                        This PlotNFT Launcher ID has not submitted partials in the current epoch yet. Point your Chia
-                        farmer at <code>https://vast.farm</code> (or click <strong>Submit Live PoS 2.0 Partial</strong>{' '}
-                        above) to register it automatically on-chain and in DataLayer!
+                        No partials recorded this epoch yet. Point your farmer at <code>https://vast.farm</code> or
+                        click <strong>Submit Live PoS 2.0 Partial</strong> above.
                     </div>
                 )}
 
@@ -863,10 +862,10 @@ export default function FarmerHubView({
                 >
                     <div className="md:col-span-7">
                         <label htmlFor="farmer-payout-addr" className="block text-[11px] uppercase text-gray-300">
-                            Payout Address (`{expectedHrp}1` Bech32m for `{activeNetwork}` or `0x` Puzzle Hash)
+                            Payout Address ({expectedHrp}1 Bech32m on {activeNetwork} or 0x Puzzle Hash)
                         </label>
                         <span id="farmer-payout-hint" className="vast-field-hint">
-                            Format: {expectedHrp}1… Bech32m coin address ({activeNetwork}) or 0x-prefixed 64-hex puzzle hash. Single-address leaf target (HD wallets scan derived indices separately).
+                            {expectedHrp}1… coin address ({activeNetwork}) or 64-hex puzzle hash.
                         </span>
                         <input
                             id="farmer-payout-addr"
@@ -924,7 +923,7 @@ export default function FarmerHubView({
                 open={directoryOpen}
                 onClose={() => setDirectoryOpen(false)}
                 title="Browse, Search & Bookmark Pool Farms"
-                subtitle="Filter by farm handle, 0x… PlotNFT Launcher ID, or xch1/txch1 payout address — or pin multiple PlotNFTs to your toolbar"
+                subtitle="Filter by handle, 0x… Launcher ID, or payout address — or pin farms to your toolbar."
             >
                 <div className="space-y-4 font-mono text-xs">
                     <div className="space-y-2">

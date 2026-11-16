@@ -1,6 +1,6 @@
 [package]
 name = "vast-gateway"
-version = "3.3.5"
+version = "3.3.6"
 edition = "2021"
 description = "Ultra-lightweight Rust Pool Protocol v1/v2, Chia DataLayer, Secure-The-Bag, and MCP Gateway for Vast.Farm"
 license = "Apache-2.0"

@@ -5,6 +5,11 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.6] - 2026-11-16
+
+### Fixed
+- **Site-Wide JSX Backtick Elimination & Copy Noise Reduction (`V3App.jsx`, `Pos2LabView.jsx`, `BagExplorerView.jsx`, `DataLayerHubView.jsx`, `FarmerHubView.jsx`, `DocsPortalView.jsx`, `AdminPortalView.jsx`, `AgentSwarmView.jsx`, `app.css`)**: Stripped 100% of literal Markdown backtick characters (`\``) from rendered JSX text and table rows across all 8 views (enforced via Vitest `expect(document.body.textContent).not.toContain('\`')` regression guards), condensed hero copy, chart subtitles, form hints, modals, and `/docs` handbook prose by ~50% (reducing compiled SPA & `/dApp/index.html` size by `7.4 KB`), collapsed `/docs` FAQ `<details>` items by default (`modern-web-guidance` `content-first-noise-reduction`), and added `.vast-balanced-heading` (`text-wrap: balance`) across view headings (`modern-web-guidance` `improve-text-layout-and-legibility`).
+
 ## [3.3.5] - 2026-11-15
 
 ### Added

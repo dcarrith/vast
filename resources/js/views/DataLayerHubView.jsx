@@ -405,7 +405,7 @@ export default function DataLayerHubView({
                     <div className="rounded-sm border border-cyan-500/30 bg-cyan-500/5 p-4 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-bold uppercase text-cyan-300">
-                                Serverless DIG Network URI (`dig://`)
+                                Serverless DIG Network URI (dig://)
                             </span>
                             <div className="flex items-center gap-2">
                                 <CopyButton
@@ -424,8 +424,8 @@ export default function DataLayerHubView({
                         </div>
                         <p className="break-all text-gray-300">{digUri}</p>
                         <p className="text-[11px] text-gray-400">
-                            The `/dApp/` bundle is a zero-server static capsule replicated over Chia DataLayer &amp; DIG Network nodes (`data.higgs.global`).
-                            Export a `.dig-capsule.json` snapshot below to audit farmer points and unwind Secure-The-Bag payouts completely air-gapped.
+                            Mirrored peer-to-peer on Chia DataLayer + DIG Network. Export a{' '}
+                            <code>.dig-capsule.json</code> snapshot for air-gapped Merkle &amp; payout verification.
                         </p>
                     </div>
 
@@ -436,7 +436,7 @@ export default function DataLayerHubView({
                             className="inline-flex items-center gap-2 rounded-sm border border-green-500/40 bg-green-500/15 px-4 py-2 font-bold uppercase text-green-300 hover:bg-green-500/30"
                         >
                             <Download className="w-4 h-4" aria-hidden="true" />
-                            <span>Export `.dig-capsule.json`</span>
+                            <span>Export .dig-capsule.json</span>
                         </button>
 
                         <label className="inline-flex cursor-pointer items-center gap-2 rounded-sm border border-white/20 bg-white/[0.04] px-4 py-2 uppercase text-gray-200 hover:border-white/50">
@@ -448,10 +448,10 @@ export default function DataLayerHubView({
 
                     <div className="pt-3 border-t border-white/10">
                         <label htmlFor="dig-gateway-url" className="block text-[11px] uppercase text-gray-300">
-                            Custom DIG / DataLayer Peer Gateway Endpoint
+                            Custom DIG / DataLayer Peer Endpoint
                         </label>
                         <span id="dig-gateway-url-hint" className="vast-field-hint">
-                            Format: https://peer.example.com or dig://store-host (leave blank for same-origin; private/loopback IPs blocked)
+                            https://peer.example.com or dig://store-host (blank = same-origin)
                         </span>
                         <div className="mt-1 flex gap-2">
                             <input
@@ -497,7 +497,7 @@ export default function DataLayerHubView({
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-green-500/25 bg-green-500/[0.05] px-3 py-2">
                         <span className="inline-flex items-center gap-1.5 text-green-300">
                             <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>AI Agent Corpus (`chia-for-agents` compatible):</span>
+                            <span>AI Agent Corpus (chia-for-agents):</span>
                         </span>
                         <div className="flex flex-wrap gap-3 text-[11px]">
                             <a href="/llms.txt" className="text-cyan-300 underline hover:text-cyan-200">
@@ -514,7 +514,7 @@ export default function DataLayerHubView({
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-gray-300">
-                            Streamable HTTP JSON-RPC 2.0 Endpoint: <code className="text-green-400">POST /api/mcp</code>
+                            Streamable HTTP JSON-RPC 2.0: <code className="text-green-400">POST /api/mcp</code>
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                             {MCP_PRESETS.map((preset) => (
@@ -539,7 +539,7 @@ export default function DataLayerHubView({
 
                     <div>
                         <label htmlFor="mcp-args-box" className="block text-[10px] uppercase text-gray-400 mb-1">
-                            JSON-RPC Params (`{activePreset.method}` · `{activePreset.label}`)
+                            JSON-RPC Params ({activePreset.method} · {activePreset.label})
                         </label>
                         <textarea
                             id="mcp-args-box"

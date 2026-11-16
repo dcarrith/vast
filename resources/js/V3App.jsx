@@ -731,17 +731,16 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                         <span>•</span>
                                         <span>DATALAYER + DIG SERVERLESS</span>
                                     </div>
-                                    <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+                                    <h1 className="vast-balanced-heading text-3xl sm:text-4xl font-black tracking-tight text-white">
                                         Zero-Trust Chia 3.0 Pooling.{' '}
                                         <span className={`${currentTheme.text} matrix-phosphor-text blinking-cursor`}>
                                             Powered by Rust, CLVM &amp; DataLayer.
                                         </span>
                                     </h1>
                                     <p className="max-w-2xl font-mono text-xs sm:text-sm text-gray-300 leading-relaxed">
-                                        Vast.Farm v3.3 unites our signature phosphor Green Matrix terminal with a 7.2 MiB
-                                        non-root Rust gateway, Chia DataLayer Merkle accounting, signature-free CLVM
-                                        Secure-The-Bag payouts with live L1 frontier pruning, `dbrain.to` autonomous
-                                        verifier agents, and a standalone `/dApp/` DIG Network capsule.
+                                        7.2 MiB Rust gateway with DataLayer Merkle accounting, keyless{' '}
+                                        <code>Secure-The-Bag</code> payouts, <strong>dbrain.to</strong> verifier
+                                        quorum, and a serverless <code>/dApp/</code> DIG capsule.
                                     </p>
                                     <div className="flex flex-wrap gap-3 pt-2">
                                         <button
@@ -786,7 +785,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                         <span>1.0% FEE</span>
                                     </div>
                                     <div className="space-y-1">
-                                        <div className="text-[10px] text-gray-400">Chia 3.0 Pooling v2 (`CHIP-0059`):</div>
+                                        <div className="text-[10px] text-gray-400">Chia 3.0 Pooling v2 (CHIP-0059):</div>
                                         <div className="flex items-center justify-between gap-2 rounded bg-green-500/[0.06] border border-green-500/20 px-2.5 py-1.5">
                                             <code className="truncate text-green-300">https://vast.farm/v2</code>
                                             <CopyButton
@@ -852,7 +851,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                             deferred
                             path="root@vast-farm:~/metrics/poolspace_pos2.log"
                             title="30D_POS2_EFFECTIVE_VS_RAW_POOLSPACE"
-                            subtitle="Effective Chia 3.0 PoS 2.0 consensus weight (phosphor green) vs raw physical TiB capacity (dashed cyan)"
+                            subtitle="Effective PoS 2.0 weight (green) vs raw physical TiB (cyan)"
                             rightBadge={`PEAK: ${maxEffTib.toLocaleString()} TIB`}
                         >
                             <MatrixDualAreaChart
@@ -889,7 +888,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                 deferred
                                 path="root@vast-farm:~/blockchain/difficulty.log"
                                 title="BLOCKCHAIN_SUB_SLOT_DIFFICULTY_30D"
-                                subtitle="30-day Chia network sub-slot difficulty trajectory"
+                                subtitle="30d network sub-slot difficulty"
                                 rightBadge="CONSENSUS_SYNCED"
                             >
                                 <MatrixStepAreaChart
@@ -906,7 +905,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                 deferred
                                 path="root@vast-farm:~/pool/etw_estimate.log"
                                 title="ESTIMATED_TIME_TO_WIN_HOURS_30D"
-                                subtitle="Expected hours between Vast.Farm PlotNFT block wins as PoS 2.0 space scales"
+                                subtitle="Expected hours between PlotNFT block wins"
                                 rightBadge={`ETW ${stats.etw_hours || 19.4}H`}
                             >
                                 <MatrixStepAreaChart
@@ -927,7 +926,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                 deferred
                                 path="root@vast-farm:~/consensus/pos2_ksize.log"
                                 title="POS2_EVEN_KSIZE_FLEET_DISTRIBUTION"
-                                subtitle="Effective vs raw TiB across Chia 3.0 even k-sizes (k18..k28) and legacy k32"
+                                subtitle="Effective TiB across even k-sizes (k18..k28) & legacy k32"
                                 className="lg:col-span-7"
                             >
                                 <MatrixBarChart
@@ -945,7 +944,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                 deferred
                                 path="root@vast-farm:~/consensus/pos2_strength.log"
                                 title="PLOT_STRENGTH_COMPRESSION_TIERS"
-                                subtitle="CHIP-0048 strength parameter share across active harvesters"
+                                subtitle="CHIP-0048 strength share across active harvesters"
                                 className="lg:col-span-5"
                             >
                                 <MatrixDonutChart

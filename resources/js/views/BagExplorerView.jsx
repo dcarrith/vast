@@ -340,12 +340,12 @@ export default function BagExplorerView({
                             <GitBranch className="w-4 h-4" aria-hidden="true" />
                             <span>CLVM_SECURE_THE_BAG // ZERO_TRUST_PAYOUT_UNWINDER</span>
                         </div>
-                        <h2 className="mt-1 text-2xl font-black text-white">
+                        <h2 className="vast-balanced-heading mt-1 text-2xl font-black text-white">
                             Permissionless CLVM Coin-Tree Payout Explorer
                         </h2>
-                        <p className="mt-1 max-w-3xl font-mono text-xs text-gray-400">
-                            Every Vast.Farm payout epoch commits to an immutable n-ary CLVM `(1 . conditions)` Merkle coin-tree on Chia.
-                            Generate a signature-free (`G2_INFINITY`) `SpendBundle` offline, or opt in to live Chia L1 RPC (`Coinset`) to prune already-spent ancestor hops and broadcast directly.
+                        <p className="mt-1 max-w-2xl font-mono text-xs text-gray-400">
+                            Build a signature-free <code>SpendBundle</code> offline, or opt in to live Chia L1 RPC to
+                            prune spent ancestor hops and broadcast directly.
                         </p>
                     </div>
 
@@ -376,7 +376,7 @@ export default function BagExplorerView({
                         <div className="flex items-center gap-2">
                             <Radio className="w-4 h-4 text-cyan-300" aria-hidden="true" />
                             <span className="font-bold uppercase text-cyan-300">
-                                Chia Layer-1 RPC Mode (Opt-In Per Session):
+                                Chia L1 RPC Mode (Opt-In):
                             </span>
                             <span className="rounded border border-white/15 bg-black/60 px-2 py-0.5 text-[10px] text-gray-300">
                                 {rpcConfig.enabled ? `LIVE: ${rpcConfig.rpcUrl}` : 'AIR-GAPPED DEFAULT'}
@@ -411,10 +411,10 @@ export default function BagExplorerView({
                     {session.mode === 'CUSTOM_HTTPS_NODE' && (
                         <div>
                             <label htmlFor="bag-custom-rpc-url" className="block text-[11px] uppercase text-gray-300">
-                                Custom HTTPS Chia Full-Node RPC Endpoint
+                                Custom HTTPS Full-Node Endpoint
                             </label>
                             <span id="bag-custom-rpc-hint" className="vast-field-hint">
-                                Format: https://your-chia-node.example.com (public HTTPS only; private/loopback IPs blocked)
+                                Public HTTPS URL only (private/loopback IPs blocked)
                             </span>
                             <div className="flex flex-wrap gap-2">
                                 <input
@@ -547,10 +547,10 @@ export default function BagExplorerView({
                             <span>Air-Gapped Capsule Privacy Boundary</span>
                         </div>
                         <p className="text-gray-200 leading-relaxed">
-                            By default, the `/dApp/` capsule makes zero external network requests. Enabling{' '}
-                            <strong className="text-cyan-300">{pendingOptInMode}</strong> allows your browser to query
-                            Chia coin records, confirmation depths, and `push_tx` directly over HTTPS, which shares your
-                            IP address and queried puzzle hashes with that RPC host for this browser tab session only.
+                            By default, <code>/dApp/</code> makes zero external requests. Enabling{' '}
+                            <strong className="text-cyan-300">{pendingOptInMode}</strong> queries coin records and{' '}
+                            <code>push_tx</code> over HTTPS for this tab session only (sharing IP &amp; queried puzzle
+                            hashes with that RPC host).
                         </p>
                     </div>
 
@@ -655,7 +655,7 @@ export default function BagExplorerView({
                             <div className="rounded border border-green-500/35 bg-green-500/[0.07] p-3.5 space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <span className="font-bold uppercase text-green-300">
-                                        Human-Confirmed Live L1 Broadcast (`push_tx`)
+                                        Human-Confirmed Live L1 Broadcast (push_tx)
                                     </span>
                                     <span className="text-[10px] text-gray-400">
                                         Anchor ID: {String(activeUnwind.announcement_anchor_id || '').slice(0, 18)}…
@@ -669,7 +669,7 @@ export default function BagExplorerView({
                                             checked={attachFeeEnabled}
                                             onChange={(e) => setAttachFeeEnabled(e.target.checked)}
                                         />
-                                        <span>Attach WalletConnect (`CHIP-0002`) companion congestion fee</span>
+                                        <span>Attach WalletConnect (CHIP-0002) congestion fee</span>
                                     </label>
                                     {attachFeeEnabled && (
                                         <div className="flex items-center gap-2">

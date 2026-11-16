@@ -462,6 +462,7 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
         await waitFor(() => {
             expect(screen.getByText(/Zero-Trust Chia 3.0 Pooling/i)).toBeInTheDocument();
         });
+        expect(document.body.textContent).not.toContain('`');
 
         // Navigate to PoS 2.0 Lab
         fireEvent.click(screen.getByRole('button', { name: /PoS 2\.0 Lab/i }));
@@ -469,25 +470,32 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
             screen.getByText(/Proof-of-Space 2\.0 Plotter & Compression-Resistance Simulator/i)
         ).toBeInTheDocument();
         expect(screen.getByText(/chia plots create2 -k 28 -s 16/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         // Navigate to Secure-The-Bag Explorer and unwind a farmer payout into native <dialog>
         fireEvent.click(screen.getByRole('button', { name: /Secure-The-Bag/i }));
         expect(screen.getByText(/Permissionless CLVM Coin-Tree Payout Explorer/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         const unwindButtons = screen.getAllByRole('button', { name: /Unwind SpendBundle/i });
         fireEvent.click(unwindButtons[0]);
         expect(screen.getByText(/Permissionless Self-Unwind Chia SpendBundle/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         // Navigate to DataLayer & DIG Hub (`AccessibleTabs` + Tamper detection)
         fireEvent.click(screen.getByRole('button', { name: /DataLayer & DIG/i }));
         expect(await screen.findByText(/CLIENT_SHA256_MERKLE_VERIFIED/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         fireEvent.click(screen.getByRole('button', { name: /Simulate Forged Balance/i }));
         expect(await screen.findByText(/TAMPER_DETECTED_HASH_MISMATCH/i)).toBeInTheDocument();
 
         // Switch accessible tabs (`02 // DIG Network & Serverless Capsule`)
         fireEvent.click(screen.getByRole('tab', { name: /DIG Network & Serverless Capsule/i }));
-        expect(screen.getByText(/Export `\.dig-capsule\.json`/i)).toBeInTheDocument();
+        expect(screen.getByText(/Export \.dig-capsule\.json/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
+        fireEvent.click(screen.getByRole('tab', { name: /Agentic MCP/i }));
+        expect(document.body.textContent).not.toContain('`');
 
         // Navigate to Leaderboard (`ResponsiveTable`)
         fireEvent.click(screen.getByRole('button', { name: /Leaderboard/i }));
@@ -496,15 +504,18 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
             screen.getByRole('region', { name: /Vast\.Farm Harvester Leaderboard/i })
         ).toBeInTheDocument();
         expect(screen.getAllByText('cypher_harvester_01').length).toBeGreaterThanOrEqual(2);
+        expect(document.body.textContent).not.toContain('`');
 
         // Navigate to Farmer Hub & Docs, test Farm Directory Modal + CopyButton + WalletConnect modal
         fireEvent.click(screen.getByRole('button', { name: /Farmer Hub/i }));
         expect(screen.getByText(/Submit Live PoS 2\.0 Partial/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
         fireEvent.click(screen.getByRole('button', { name: /Copy farmer launcher ID/i }));
 
         // Open new Browse Farms directory modal, filter & inspect another farm, then switch back
         fireEvent.click(screen.getByRole('button', { name: /Browse Farms/i }));
         expect(screen.getByText(/Browse, Search & Bookmark Pool Farms/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
         const dirSearch = screen.getByLabelText(/Filter Active Farms/i);
         fireEvent.change(dirSearch, { target: { value: 'nakamoto' } });
         fireEvent.click(screen.getByRole('button', { name: /Inspect Farm/i }));
@@ -520,6 +531,7 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
                 name: /Vast\.Farm four-stage decentralized pooling lifecycle diagram/i,
             })
         ).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         fireEvent.click(screen.getByRole('tab', { name: /Why DataLayer & DIG\? \(Charts\)/i }));
         expect(
@@ -528,6 +540,7 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
             })
         ).toBeInTheDocument();
         expect(screen.getByText(/Why Pool Operators Win/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         fireEvent.click(screen.getByRole('tab', { name: /DIG Endpoints & Data Storage/i }));
         expect(
@@ -536,20 +549,24 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
             })
         ).toBeInTheDocument();
         expect(screen.getAllByText(/http:\/\/localhost:4161\//i).length).toBeGreaterThanOrEqual(1);
+        expect(document.body.textContent).not.toContain('`');
 
         fireEvent.click(screen.getByRole('tab', { name: /Farmer Onboarding/i }));
         expect(
             screen.getAllByText(/chia plotnft create -s pool -u https:\/\/vast\.farm/i).length
         ).toBeGreaterThanOrEqual(1);
+        expect(document.body.textContent).not.toContain('`');
 
         fireEvent.click(screen.getByRole('tab', { name: /Developer, Protocol & MCP SDK/i }));
         expect(screen.getByText(/Dual-Protocol Wire Surface/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         // Open WalletConnect CHIP-0002 native modal
         fireEvent.click(screen.getByRole('button', { name: /0x111111/i }));
         expect(
             screen.getByText(/Connect Chia Wallet \(CHIP-0002 \/ CHIP-0059\)/i)
         ).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
     });
 
     it('renders dBrain Agents hub, deferred form validation, Clear-Sign Quorum attestation, and 5-lobe anchoring', async () => {
@@ -666,10 +683,12 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
 
         fireEvent.click(screen.getByRole('tab', { name: /PAYOUTS & SETTINGS/i }));
         expect(screen.getByText(/MONTHLY_XCH_EARNINGS_6M/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         // Navigate to DID-gated /admin portal — verify unauthorized DID is rejected with 403 alert
         fireEvent.click(screen.getByRole('button', { name: /^Admin$/i }));
         expect(screen.getByText(/FOUNDER_DID_CRYPTOGRAPHIC_GATE/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         const didInput = screen.getByLabelText(/Founder Chia DID/i);
         fireEvent.change(didInput, {
@@ -688,18 +707,22 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
             await screen.findByText(/FOUNDER GOVERNANCE, MONETARY & SECURITY VAULT/i)
         ).toBeInTheDocument();
         expect(screen.getByText(/30D_POOL_MINED_VS_PAYOUT_VOLUME_XCH/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         fireEvent.click(screen.getByRole('tab', { name: /MONETARY & COSTS/i }));
         expect(screen.getByText(/INFRASTRUCTURE_COST_BY_CATEGORY/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         fireEvent.click(screen.getByRole('tab', { name: /PAYOUTS/i }));
         expect(screen.getByText(/90D_PAYOUT_VOLUME_AND_FEE_REVENUE/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
 
         fireEvent.click(screen.getByRole('tab', { name: /SECURITY & AUDITS/i }));
         expect(screen.getByText(/CRYPTOGRAPHIC_NETWORK_AND_CONTAINER_POSTURE/i)).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('tab', { name: /RUNTIME & QUEUE/i }));
         expect(screen.getByText(/TOKIO_WORK_STEALING_PIPELINE_WORKERS/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
     });
 
     it('enforces opt-in Coinset L1 privacy modal, live SpendBundle broadcast confirmation, and cross-network Bech32m validation', async () => {

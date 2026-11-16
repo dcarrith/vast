@@ -126,7 +126,7 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
         setAuthError('');
         const trimmed = String(candidateDid || '').trim();
         if (!trimmed) {
-            setAuthError('Enter your Founder Chia DID (`did:chia:...`) or connect Sage/Goby CHIP-0002 wallet.');
+            setAuthError('Enter your Founder Chia DID (did:chia:…) or connect Sage/Goby CHIP-0002 wallet.');
             return;
         }
         setVerifying(true);
@@ -236,7 +236,7 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                 <MatrixWindow
                     path="root@vast-farm:~/admin/did_gate.lock"
                     title="VASTADMIN // FOUNDER_DID_CRYPTOGRAPHIC_GATE"
-                    subtitle="Security vulnerability reports (/reports/*), pool treasury accounting, Secure-The-Bag payout ledgers, and Tokio/SQLite runtime telemetry are strictly restricted to the Vast.Farm Founder DID."
+                    subtitle="Audit reports (/reports/*), treasury ledgers, and runtime telemetry require Founder DID verification."
                     rightBadge="HTTP 403 LOCKDOWN ACTIVE"
                 >
                     <div className="space-y-5 font-mono text-xs">
@@ -282,10 +282,10 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                                     htmlFor="admin-did-input"
                                     className="block text-[11px] font-bold uppercase text-gray-200"
                                 >
-                                    Founder Chia DID (`did:chia:...` or `txch1...`)
+                                    Founder Chia DID (did:chia:… or txch1…)
                                 </label>
                                 <span id="admin-did-hint" className="vast-field-hint">
-                                    Verified against `VAST_ADMIN_DIDS` in `vast-gateway`; issues a 24h HMAC-SHA256 Bearer token.
+                                    Checked against VAST_ADMIN_DIDS; issues a 24h HMAC-SHA256 Bearer token.
                                 </span>
                                 <input
                                     id="admin-did-input"
@@ -304,7 +304,7 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                                     htmlFor="admin-sig-input"
                                     className="block text-[11px] uppercase text-gray-300"
                                 >
-                                    CHIP-0002 `signMessage` Hex Signature (Optional in Dev / Auto-filled by Wallet)
+                                    CHIP-0002 signMessage Hex Signature (Optional in Dev / Auto-filled by Wallet)
                                 </label>
                                 <input
                                     id="admin-sig-input"
@@ -635,7 +635,7 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                     <MatrixWindow
                         path="root@vast-farm:~/admin/monetary_ledger.xch"
                         title="POOL_MONETARY_FLOW_AND_FEE_ACCOUNTING"
-                        subtitle="Deterministic conservation of farmed XCH across Farmer Secure-The-Bag leaves, Founder Treasury, and dbrain.to Citation-DAG agent royalties"
+                        subtitle="30d XCH split across Farmer Bags (99%), Treasury (0.95%) & Citation-DAG royalties (0.05%)"
                         rightBadge={`XCH = $${ov.xch_price_usd}`}
                     >
                         <ResponsiveTable
@@ -650,7 +650,7 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                         <MatrixWindow
                             path="root@vast-farm:~/admin/cloud_cost_donut.log"
                             title="INFRASTRUCTURE_COST_BY_CATEGORY"
-                            subtitle="Rust + SQLite WAL + Serverless DIG ($24.40/mo) vs Legacy 6-Pod PHP/EKS ($412.80/mo — 94.1% savings)"
+                            subtitle="Rust + DIG ($24.40/mo) vs Legacy PHP/EKS ($412.80/mo)"
                             rightBadge="SAVES $4,660.80/YR"
                         >
                             <MatrixDonutChart
@@ -667,7 +667,7 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                         <MatrixWindow
                             path="root@vast-farm:~/admin/scaling_scenarios.log"
                             title="SCALING_COST_PROJECTIONS_RUST_VS_LEGACY"
-                            subtitle="Monthly infrastructure spend from 100 to 50,000 harvesters with DIG peer offload"
+                            subtitle="Monthly spend from 100 to 50,000 harvesters"
                         >
                             <MatrixHorizontalBarChart
                                 items={cost.scaling_scenarios || []}

@@ -729,7 +729,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
                             &lt;Sparkles className="w-4 h-4" /&gt;
                             &lt;span&gt;CHIA_3.0 // CHIP-0048 + CHIP-0059 + PR_21430_CREATE2_LAB&lt;/span&gt;
                         &lt;/div&gt;
-                        &lt;h2 className="mt-1 text-2xl font-black tracking-tight text-white"&gt;
+                        &lt;h2 className="vast-balanced-heading mt-1 text-2xl font-black tracking-tight text-white"&gt;
                             Proof-of-Space 2.0 Plotter &amp;amp; Compression-Resistance Simulator
                         &lt;/h2&gt;
                     &lt;/div&gt;
@@ -762,7 +762,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
 &nbsp;
                         &lt;div&gt;
                             &lt;span className="block font-mono text-xs uppercase tracking-wider text-gray-400"&gt;
-                                Even k-Size (`chia plots create2`, PR #21430)
+                                Even k-Size (&lt;code&gt;chia plots create2&lt;/code&gt;)
                             &lt;/span&gt;
                             &lt;div className="mt-2 grid grid-cols-6 gap-2" role="group" aria-label="PoS 2.0 even k-size selector"&gt;
                                 {POS2_ALLOWED_K_SIZES.map((k) =&gt; {
@@ -785,14 +785,14 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
                                 })}
                             &lt;/div&gt;
                             &lt;p className="mt-1.5 font-mono text-[11px] text-gray-500"&gt;
-                                k18–k24: fast CI/devnet verification · k26–k28: mainnet/testnet11 production plots
+                                k18–k24: dev/CI · k26–k28: production
                             &lt;/p&gt;
                         &lt;/div&gt;
 &nbsp;
                         &lt;div&gt;
                             &lt;div className="flex justify-between font-mono text-xs"&gt;
                                 &lt;label htmlFor="pos2-strength" className="uppercase tracking-wider text-gray-400"&gt;
-                                    Plot Strength (`-s`, range 2..32)
+                                    Plot Strength (-s, 2..32)
                                 &lt;/label&gt;
                                 &lt;span className="font-bold text-green-400"&gt;s = {strength}&lt;/span&gt;
                             &lt;/div&gt;
@@ -807,15 +807,15 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
                                 className="mt-2 w-full accent-green-500"
                             /&gt;
                             &lt;div className="flex justify-between font-mono text-[10px] text-gray-500"&gt;
-                                &lt;span&gt;s=2 (Testnet Min)&lt;/span&gt;
+                                &lt;span&gt;s=2 (Min)&lt;/span&gt;
                                 &lt;span&gt;s=16 (Recommended)&lt;/span&gt;
-                                &lt;span&gt;s=32 (Max Fortress)&lt;/span&gt;
+                                &lt;span&gt;s=32 (Max)&lt;/span&gt;
                             &lt;/div&gt;
                         &lt;/div&gt;
 &nbsp;
                         &lt;div&gt;
                             &lt;label htmlFor="pos2-contract" className="block font-mono text-xs uppercase tracking-wider text-gray-400"&gt;
-                                Plot NFT Singleton Contract (`-c`)
+                                Plot NFT Contract (-c)
                             &lt;/label&gt;
                             &lt;input
                                 id="pos2-contract"
@@ -896,7 +896,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
                             &lt;div className="flex items-center justify-between gap-2"&gt;
                                 &lt;span className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-green-400"&gt;
                                     &lt;Terminal className="w-3.5 h-3.5" /&gt;
-                                    Chia 3.0 `plots create2` Command
+                                    Chia 3.0 plots create2 Command
                                 &lt;/span&gt;
                                 &lt;CopyButton
                                     targetId="pos2-cli-cmd"
@@ -914,7 +914,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
 &nbsp;
                             &lt;div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10"&gt;
                                 &lt;span className="font-mono text-[11px] text-gray-400"&gt;
-                                    Join Vast.Farm Pooling v2 (`CHIP-0059` + `PR #21479` compatible):
+                                    Join Vast.Farm Pooling v2 (CHIP-0059):
                                 &lt;/span&gt;
                                 &lt;CopyButton
                                     targetId="pos2-join-cmd"
@@ -938,7 +938,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
             &lt;div className={`border ${currentTheme.borderMuted} bg-black/50 p-6 rounded-sm`}&gt;
                 &lt;h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-widest text-gray-300 mb-4"&gt;
                     &lt;Sliders className="w-4 h-4 text-green-400" /&gt;
-                    Plot Strength Spectrum (`s=2` → `s=32`) for {rawTib} TiB @ k{kSize}
+                    Plot Strength Spectrum (s=2 → s=32) · {rawTib} TiB @ k{kSize}
                 &lt;/h3&gt;
                 &lt;div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6"&gt;
                     {strengthComparison.map((row) =&gt; {
@@ -982,7 +982,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-11-16T04:32:56.318Z
+                at 2026-11-16T05:34:20.139Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

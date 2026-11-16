@@ -56,7 +56,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
                             <Sparkles className="w-4 h-4" />
                             <span>CHIA_3.0 // CHIP-0048 + CHIP-0059 + PR_21430_CREATE2_LAB</span>
                         </div>
-                        <h2 className="mt-1 text-2xl font-black tracking-tight text-white">
+                        <h2 className="vast-balanced-heading mt-1 text-2xl font-black tracking-tight text-white">
                             Proof-of-Space 2.0 Plotter &amp; Compression-Resistance Simulator
                         </h2>
                     </div>
@@ -89,7 +89,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
 
                         <div>
                             <span className="block font-mono text-xs uppercase tracking-wider text-gray-400">
-                                Even k-Size (`chia plots create2`, PR #21430)
+                                Even k-Size (<code>chia plots create2</code>)
                             </span>
                             <div className="mt-2 grid grid-cols-6 gap-2" role="group" aria-label="PoS 2.0 even k-size selector">
                                 {POS2_ALLOWED_K_SIZES.map((k) => {
@@ -112,14 +112,14 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
                                 })}
                             </div>
                             <p className="mt-1.5 font-mono text-[11px] text-gray-500">
-                                k18–k24: fast CI/devnet verification · k26–k28: mainnet/testnet11 production plots
+                                k18–k24: dev/CI · k26–k28: production
                             </p>
                         </div>
 
                         <div>
                             <div className="flex justify-between font-mono text-xs">
                                 <label htmlFor="pos2-strength" className="uppercase tracking-wider text-gray-400">
-                                    Plot Strength (`-s`, range 2..32)
+                                    Plot Strength (-s, 2..32)
                                 </label>
                                 <span className="font-bold text-green-400">s = {strength}</span>
                             </div>
@@ -134,15 +134,15 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
                                 className="mt-2 w-full accent-green-500"
                             />
                             <div className="flex justify-between font-mono text-[10px] text-gray-500">
-                                <span>s=2 (Testnet Min)</span>
+                                <span>s=2 (Min)</span>
                                 <span>s=16 (Recommended)</span>
-                                <span>s=32 (Max Fortress)</span>
+                                <span>s=32 (Max)</span>
                             </div>
                         </div>
 
                         <div>
                             <label htmlFor="pos2-contract" className="block font-mono text-xs uppercase tracking-wider text-gray-400">
-                                Plot NFT Singleton Contract (`-c`)
+                                Plot NFT Contract (-c)
                             </label>
                             <input
                                 id="pos2-contract"
@@ -223,7 +223,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
                             <div className="flex items-center justify-between gap-2">
                                 <span className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-green-400">
                                     <Terminal className="w-3.5 h-3.5" />
-                                    Chia 3.0 `plots create2` Command
+                                    Chia 3.0 plots create2 Command
                                 </span>
                                 <CopyButton
                                     targetId="pos2-cli-cmd"
@@ -241,7 +241,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
 
                             <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
                                 <span className="font-mono text-[11px] text-gray-400">
-                                    Join Vast.Farm Pooling v2 (`CHIP-0059` + `PR #21479` compatible):
+                                    Join Vast.Farm Pooling v2 (CHIP-0059):
                                 </span>
                                 <CopyButton
                                     targetId="pos2-join-cmd"
@@ -265,7 +265,7 @@ export default function Pos2LabView({ poolInfo, stats, currentTheme }) {
             <div className={`border ${currentTheme.borderMuted} bg-black/50 p-6 rounded-sm`}>
                 <h3 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-widest text-gray-300 mb-4">
                     <Sliders className="w-4 h-4 text-green-400" />
-                    Plot Strength Spectrum (`s=2` → `s=32`) for {rawTib} TiB @ k{kSize}
+                    Plot Strength Spectrum (s=2 → s=32) · {rawTib} TiB @ k{kSize}
                 </h3>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
                     {strengthComparison.map((row) => {

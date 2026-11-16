@@ -819,11 +819,9 @@ export default function AgentSwarmView({
                             Decentralized Agentic Pooling &amp; dbrain.to Cortex Swarm
                         </h1>
                         <p className="text-xs sm:text-sm text-gray-300 leading-relaxed">
-                            Vast.Farm pairs <strong>Farmer Copilot Agents</strong> (read-only rig diagnostics via{' '}
-                            <code className="text-green-300">/api/mcp</code>) with an{' '}
-                            <strong>Autonomous Verifier Quorum</strong> coordinated through{' '}
-                            <strong className="text-cyan-300">dbrain.to</strong> on Chia DataLayer + DIG Network. Your
-                            rig stays tuned without exposing keys, and pool payouts lock without trusting a central admin.
+                            Read-only <strong>Farmer Copilot</strong> diagnostics (<code className="text-green-300">/api/mcp</code>)
+                            paired with a 3-of-4 <strong className="text-cyan-300">dbrain.to</strong> Verifier Quorum on
+                            Chia DataLayer + DIG.
                         </p>
                     </div>
 

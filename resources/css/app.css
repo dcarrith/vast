@@ -421,7 +421,8 @@ textarea:user-valid,
 }
 
 /* ─── Modern Web Guidance (`improve-text-layout-and-legibility`): Scoped Text Wrapping ─── */
-.vast-agent-heading {
+.vast-agent-heading,
+.vast-balanced-heading {
     text-wrap: balance;
 }
 

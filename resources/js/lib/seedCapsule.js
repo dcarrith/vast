@@ -9,7 +9,7 @@ import {
     secureTheBagClient,
 } from './vastCore';
 
-export const VAST_APP_VERSION = '3.3.5';
+export const VAST_APP_VERSION = '3.3.6';
 
 export const HERO_LAUNCHER_ID =
     '0x1111111111111111111111111111111111111111111111111111111111111111';
