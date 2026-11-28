@@ -980,6 +980,20 @@ impl PoolDatabase {
         ))
     }
 
+    fn map_partial_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PartialRecord> {
+        Ok(PartialRecord {
+            id: r.get(0)?,
+            launcher_id: r.get(1)?,
+            proof_version: r.get(2)?,
+            k_size: r.get(3)?,
+            plot_strength: r.get(4)?,
+            difficulty: r.get(5)?,
+            points_awarded: r.get(6)?,
+            harvester_id: r.get(7)?,
+            timestamp_unix: r.get(8)?,
+        })
+    }
+
     pub fn recent_partials(&self, limit: usize) -> Result<Vec<PartialRecord>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
@@ -992,19 +1006,7 @@ impl PoolDatabase {
             )
             .map_err(|e| e.to_string())?;
         let rows = stmt
-            .query_map(params![limit as i64], |r| {
-                Ok(PartialRecord {
-                    id: r.get(0)?,
-                    launcher_id: r.get(1)?,
-                    proof_version: r.get(2)?,
-                    k_size: r.get(3)?,
-                    plot_strength: r.get(4)?,
-                    difficulty: r.get(5)?,
-                    points_awarded: r.get(6)?,
-                    harvester_id: r.get(7)?,
-                    timestamp_unix: r.get(8)?,
-                })
-            })
+            .query_map(params![limit as i64], Self::map_partial_row)
             .map_err(|e| e.to_string())?;
         rows.collect::<Result<Vec<_>, _>>()
             .map_err(|e| e.to_string())
@@ -1028,19 +1030,7 @@ impl PoolDatabase {
             )
             .map_err(|e| e.to_string())?;
         let rows = stmt
-            .query_map(params![norm, limit as i64], |r| {
-                Ok(PartialRecord {
-                    id: r.get(0)?,
-                    launcher_id: r.get(1)?,
-                    proof_version: r.get(2)?,
-                    k_size: r.get(3)?,
-                    plot_strength: r.get(4)?,
-                    difficulty: r.get(5)?,
-                    points_awarded: r.get(6)?,
-                    harvester_id: r.get(7)?,
-                    timestamp_unix: r.get(8)?,
-                })
-            })
+            .query_map(params![norm, limit as i64], Self::map_partial_row)
             .map_err(|e| e.to_string())?;
         rows.collect::<Result<Vec<_>, _>>()
             .map_err(|e| e.to_string())

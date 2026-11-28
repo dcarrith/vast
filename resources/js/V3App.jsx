@@ -206,7 +206,9 @@ function VastTerminalShell({ serverlessBanner = false }) {
                         setDifficultyInput(d.farmer.difficulty);
                     }
                 })
-                .catch(() => {});
+                .catch(() => {
+                    // Non-critical telemetry best-effort: serverless /dApp/ capsule falls back to embedded farmer seed
+                });
         }
     }, [activeView, connectedFarmerId, apiBase, dashboard?.datalayer?.root_hash]);
 
@@ -382,8 +384,8 @@ function VastTerminalShell({ serverlessBanner = false }) {
     const dl = dashboard?.datalayer || {};
     const pos2Dist = dashboard?.pos2_distribution || { by_k_size: [], by_strength: [] };
     const wcUri = useMemo(
-        () => buildWalletConnectChip0002Uri(dl.store_id || 'vast-farm-v3'),
-        [dl.store_id]
+        () => buildWalletConnectChip0002Uri(dl.store_id || 'vast-farm-v3', activeNetwork),
+        [dl.store_id, activeNetwork]
     );
 
     const navItems = [

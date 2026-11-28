@@ -1,18 +1,18 @@
-# Frontend & Serverless dApp Test Report — Vast.Farm v3.3.7 (Vitest + V8)
+# Frontend & Serverless dApp Test Report — Vast.Farm v3.3.8 (Vitest + V8)
 
-**Generated**: 2026-11-16 01:00:59
-**Release**: `v3.3.7`
+**Generated**: 2026-11-28 09:05:50
+**Release**: `v3.3.8`
 **Status**: ✅ **ALL SUITES PASSED**
 
 | Metric | Coverage |
 |--------|----------|
-| Lines | 72.85% |
-| Statements | 70.64% |
-| Functions | 73.7% |
-| Branches | 55% |
+| Lines | 72.8% |
+| Statements | 70.62% |
+| Functions | 73.43% |
+| Branches | 55.06% |
 
-## Verified Capabilities (`v3.3.7`)
-- SemVer 2.0.0 lockstep verification across `VERSION`, `package.json`, `Cargo.toml`, Dockerfiles, and K8s manifests (`vast-pool:v3.3.7`)
+## Verified Capabilities (`v3.3.8`)
+- SemVer 2.0.0 lockstep verification across `VERSION`, `package.json`, `Cargo.toml`, Dockerfiles, and K8s manifests (`vast-pool:v3.3.8`)
 - Green Matrix terminal theme, pauseable `MatrixRainCanvas` digital rain (`WCAG 2.2.2`), and `PixelAvatar` sprites
 - Console 30d Dual-Series Poolspace, Difficulty, ETW, PoS 2.0 `k`-Size (`k18..k28` + `k32`), and Strength (`s=2..32`) charts
 - 5-tab `FarmerHubView` (Harvester -> Diamond -> Pool topology SVG, 24h partials, proof-time latency thresholds, luck cadence, and 6m payouts)

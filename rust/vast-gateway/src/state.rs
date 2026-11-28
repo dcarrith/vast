@@ -1,11 +1,14 @@
 //! Shared application state, configuration, Chia RPC / DataLayer sync, and live broadcast bus.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::env;
+use std::io::Read;
 use std::path::Path;
-use std::sync::{Arc, RwLock};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::sync::broadcast;
@@ -13,6 +16,106 @@ use tokio::sync::broadcast;
 use vast_core::merkle::{DataLayerStore, DigManifest, KvDiffEntry};
 
 use crate::db::{default_dig_files, now_unix, PoolDatabase};
+
+type HmacSha256 = Hmac<Sha256>;
+
+pub const MAX_RATE_BUCKETS: usize = 10_000;
+pub const DEFAULT_RATE_LIMIT_MAX: u32 = 300;
+pub const RATE_LIMIT_WINDOW_SECS: u64 = 60;
+
+/// Reads 32 cryptographically strong random bytes from `/dev/urandom` on Unix/Alpine containers
+/// (falling back to high-resolution monotonic + PID + address entropy hashed via SHA-256).
+pub fn generate_csprng_bytes() -> [u8; 32] {
+    let mut buf = [0u8; 32];
+    if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
+        if f.read_exact(&mut buf).is_ok() && buf.iter().any(|&b| b != 0) {
+            return buf;
+        }
+    }
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let mut hasher = Sha256::new();
+    hasher.update(b"vast-csprng-fallback:");
+    hasher.update(nanos.to_le_bytes());
+    hasher.update(std::process::id().to_le_bytes());
+    hasher.update((&buf as *const u8 as usize).to_le_bytes());
+    let digest = hasher.finalize();
+    buf.copy_from_slice(&digest);
+    buf
+}
+
+#[derive(Debug)]
+struct RateBucketState {
+    fifo_keys: VecDeque<String>,
+    windows: HashMap<String, (u64, u32)>,
+}
+
+/// Bounded per-IP `HMAC-SHA256` sliding/fixed-window rate limiter (`NoMoreSlop` Layer 2 Rule #1).
+/// Never stores raw client IP addresses in memory; evicts oldest bucket in O(1) at `MAX_RATE_BUCKETS`.
+pub struct MutationRateLimiter {
+    salt: [u8; 32],
+    inner: Mutex<RateBucketState>,
+    pub blocked_total: AtomicU64,
+}
+
+impl MutationRateLimiter {
+    pub fn new(salt: [u8; 32]) -> Self {
+        Self {
+            salt,
+            inner: Mutex::new(RateBucketState {
+                fifo_keys: VecDeque::with_capacity(256),
+                windows: HashMap::with_capacity(256),
+            }),
+            blocked_total: AtomicU64::new(0),
+        }
+    }
+
+    pub fn is_rate_limited(&self, client_ip: &str, bucket: &str, limit: u32, window_secs: u64) -> bool {
+        let mut mac = HmacSha256::new_from_slice(&self.salt)
+            .expect("32-byte CSPRNG salt is always valid for HMAC-SHA256");
+        mac.update(bucket.as_bytes());
+        mac.update(b":");
+        mac.update(client_ip.trim().as_bytes());
+        let key = hex::encode(mac.finalize().into_bytes());
+
+        let now = now_unix();
+        let Ok(mut guard) = self.inner.lock() else {
+            return false;
+        };
+
+        if let Some((window_start, count)) = guard.windows.get_mut(&key) {
+            if now.saturating_sub(*window_start) >= window_secs {
+                *window_start = now;
+                *count = 1;
+                return false;
+            }
+            if *count >= limit {
+                self.blocked_total.fetch_add(1, Ordering::Relaxed);
+                return true;
+            }
+            *count += 1;
+            return false;
+        }
+
+        while guard.windows.len() >= MAX_RATE_BUCKETS {
+            if let Some(oldest) = guard.fifo_keys.pop_front() {
+                guard.windows.remove(&oldest);
+            } else {
+                guard.windows.clear();
+                break;
+            }
+        }
+        guard.fifo_keys.push_back(key.clone());
+        guard.windows.insert(key, (now, 1));
+        false
+    }
+
+    pub fn blocked_count(&self) -> u64 {
+        self.blocked_total.load(Ordering::Relaxed)
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct AppConfig {
@@ -41,6 +144,8 @@ pub struct AppConfig {
     pub dbrain_public_url: String,
     pub auth_hmac_secret: String,
     pub admin_dids: Vec<String>,
+    pub rate_limit_max: u32,
+    pub trust_proxy: bool,
 }
 
 pub const VAST_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -120,8 +225,20 @@ impl AppConfig {
             dbrain_public_url: env::var("DBRAIN_PUBLIC_URL")
                 .unwrap_or_else(|_| "https://dbrain.to".to_string()),
             auth_hmac_secret: env::var("VAST_AUTH_SECRET")
-                .unwrap_or_else(|_| "vast-farm-v3-pos2-chip0059-hmac-key".to_string()),
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| s.len() >= 16)
+                .unwrap_or_else(|| hex::encode(generate_csprng_bytes())),
             admin_dids,
+            rate_limit_max: env::var("VAST_RATE_LIMIT_MAX")
+                .ok()
+                .and_then(|v| v.parse::<u32>().ok())
+                .map(|n| n.max(10))
+                .unwrap_or(DEFAULT_RATE_LIMIT_MAX),
+            trust_proxy: env::var("VAST_TRUST_PROXY")
+                .ok()
+                .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+                .unwrap_or(false),
         }
     }
 
@@ -211,6 +328,7 @@ pub struct AppState {
     /// Scoped internal mTLS/self-signed RPC client strictly for `.svc.cluster.local` Chia & Pool Engine services.
     pub cluster_rpc_client: reqwest::Client,
     pub events_tx: broadcast::Sender<serde_json::Value>,
+    pub rate_limiter: MutationRateLimiter,
 }
 
 impl AppState {
@@ -237,6 +355,7 @@ impl AppState {
             .unwrap_or_else(|_| reqwest::Client::new());
 
         let (events_tx, _) = broadcast::channel(256);
+        let rate_limiter = MutationRateLimiter::new(generate_csprng_bytes());
 
         Ok(Arc::new(Self {
             config,
@@ -250,6 +369,7 @@ impl AppState {
             http_client,
             cluster_rpc_client,
             events_tx,
+            rate_limiter,
         }))
     }
 

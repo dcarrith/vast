@@ -1,0 +1,6 @@
+{
+    "ignorePatterns": [
+        ".agent/**",
+        "public/**"
+    ]
+}

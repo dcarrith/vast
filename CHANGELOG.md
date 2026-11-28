@@ -5,6 +5,16 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.8] - 2026-11-28
+
+### Added
+- **NoMoreSlop Dual-Layer Pre-Ship Quality Gate (`.agent/skills/no-more-slop-gate/SKILL.md`, `no-more-slop.sh`, `AGENTS.md`, `.fallowrc.json`, `knip.json`)**: Integrated automated Layer-1 anti-slop scanners (`impeccable detect --json`, `fallow dead-code`, `knip --no-progress`, `jscpd --min-lines 12 --min-tokens 90`, and `.env` Git tracking hygiene) plus DID-gated `no-more-slop-report.{md,json}` reporting in `/api/reports` and `/api/admin/reports`.
+- **Default-ON Per-IP Mutation & MCP Rate Limiting + OpenMetrics (`state.rs`, `lib.rs`, `protocol.rs`, `02-configmap.yaml`, `10-deployment-web.yaml`)**: Added `MutationRateLimiter` enforcing `HMAC-SHA256` per-IP rate buckets (`300/min` default + `30/min` `admin-verify` anti-brute-force bucket, `HTTP 429` + `Retry-After: 60`, `10,000`-bucket O(1) FIFO eviction, `VAST_TRUST_PROXY` `X-Forwarded-For` spoof immunity, Kubernetes `startupProbe`, and `GET /metrics` `vast_http_write_blocks_total{reason="rate_limited"}`).
+
+### Security & Cleanup
+- **CSPRNG Entropy, Constant-Time MACs & SSRF Daemon Port Guards (`vastCore.js`, `state.rs`, `protocol.rs`, `consensus.rs`, `merkle.rs`)**: Replaced predictable `sha256(storeId)` WalletConnect v2 `topic`/`symKey` derivation with 256-bit `crypto.getRandomValues` entropy, replaced the static `VAST_AUTH_SECRET` fallback with 32-byte OS CSPRNG (`/dev/urandom`), upgraded Founder Admin Bearer verification to constant-time 256-bit `HmacSha256::verify_slice`, blocked external Chia daemon/RPC ports (`8555`, `8559`, `8560`, `8562`, `9256`, `9257`), and surfaced gateway `4xx`/`429` & malformed `.dig-capsule.json` errors explicitly (`marko` Rule).
+- **Dead-Code & Dependency Pruning (`package.json`, `resources/js/`, `db.rs`)**: Removed retired Laravel v2 Inertia/Breeze dead pages, stale HTML coverage dumps, 9 unused dependencies, 14 internal-only module exports, and extracted `PoolDatabase::map_partial_row` (`0` clones across all 42 JS/JSX/Python/Rust files).
+
 ## [3.3.7] - 2026-11-16
 
 ### Fixed

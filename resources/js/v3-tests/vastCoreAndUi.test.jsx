@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateLlmsDocuments } from '../../../scripts/build-llms-full.mjs';
@@ -23,6 +25,7 @@ import {
     attestQuorumClient,
     buildFrontierUnwindPlanClient,
     buildUnwindPlanClient,
+    buildWalletConnectChip0002Uri,
     CHIA_CONSENSUS_CONSTANTS,
     computeAnnouncementAnchorIdClient,
     computeCitationRoyaltyClient,
@@ -839,5 +842,61 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
         const validTestnetAddr = encodePuzzleHashBech32m(`0x${T1_PH}`, 'txch');
         fireEvent.change(payoutField, { target: { value: validTestnetAddr } });
         expect(payoutField.getAttribute('aria-invalid')).toBe('false');
+    });
+
+    it('enforces NoMoreSlop Dual-Layer Quality Gate parity (CSPRNG keys, Chia daemon port SSRF blocks, 429 surfacing & skill/AGENTS.md guardrails)', async () => {
+        const repoRoot = process.cwd();
+        const slopSkillPath = path.join(repoRoot, '.agent', 'skills', 'no-more-slop-gate', 'SKILL.md');
+        const slopScriptPath = path.join(repoRoot, '.agent', 'skills', 'vast-deployer', 'scripts', 'no-more-slop.sh');
+        const agentsMd = fs.readFileSync(path.join(repoRoot, 'AGENTS.md'), 'utf8');
+        const gitignore = fs.readFileSync(path.join(repoRoot, '.gitignore'), 'utf8');
+
+        expect(fs.existsSync(slopSkillPath)).toBe(true);
+        expect(fs.existsSync(slopScriptPath)).toBe(true);
+        expect(agentsMd).toContain('NoMoreSlop Pre-Ship Quality Gate');
+        expect(gitignore).toContain('.fallow/');
+        expect(gitignore).toContain('.env');
+
+        // Layer 2 Rule #2: WalletConnect v2 `topic` & `symKey` MUST use CSPRNG entropy (never predictable from `storeId`)
+        const uriA = buildWalletConnectChip0002Uri('0xdeadbeef', 'testnet11');
+        const uriB = buildWalletConnectChip0002Uri('0xdeadbeef', 'testnet11');
+        expect(uriA).toMatch(/^wc:[0-9a-f]{64}@2\?relay-protocol=irn&symKey=[0-9a-f]{64}&chainId=chia:testnet11/);
+        expect(uriA).not.toBe(uriB);
+
+        // Layer 2 Rule #3: External Chia daemon/RPC ports MUST be blocked against SSRF
+        expect(validateExternalEndpointClient('https://peer-node.example.com:8555').valid).toBe(false);
+        expect(validateExternalEndpointClient('https://peer-node.example.com:9256').valid).toBe(false);
+
+        // Layer 2 Rule #6: HTTP 429 rate-limit response on `/api/dbrain/remember` MUST surface gateway error instead of faking offline minting
+        globalThis.fetch = vi.fn(async (url) => {
+            if (String(url).includes('/api/dbrain/remember')) {
+                return {
+                    ok: false,
+                    status: 429,
+                    json: async () => ({
+                        error: 'Rate limit exceeded for API mutations. Retry after 60 seconds.',
+                        code: 'RATE_LIMITED',
+                    }),
+                };
+            }
+            throw new Error('offline serverless mode');
+        });
+
+        render(<V3App serverlessBanner={true} />);
+        await waitFor(() => {
+            expect(screen.getByRole('button', { name: /dBrain Agents/i })).toBeInTheDocument();
+        });
+        fireEvent.click(screen.getByRole('button', { name: /dBrain Agents/i }));
+        fireEvent.change(screen.getByLabelText(/Capsule Title/i), {
+            target: { value: 'Rate Limit Rejection Test' },
+        });
+        fireEvent.change(screen.getByLabelText(/Capsule Memory Payload/i), {
+            target: { value: 'Verifies HTTP 429 is surfaced cleanly without silent offline fallback.' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: /Anchor DBRAIN-v1\.3 Capsule/i }));
+
+        expect(
+            await screen.findByText(/Gateway rejected capsule \(429\): Rate limit exceeded/i)
+        ).toBeInTheDocument();
     });
 });

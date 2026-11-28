@@ -1,6 +1,6 @@
 {
     "name": "vast-farm",
-    "version": "3.3.7",
+    "version": "3.3.8",
     "private": true,
     "type": "module",
     "scripts": {
@@ -8,6 +8,7 @@
         "dev": "vite",
         "llms:build": "node scripts/build-llms-full.mjs",
         "llms:check": "node scripts/build-llms-full.mjs --check",
+        "slop:check": "bash .agent/skills/vast-deployer/scripts/no-more-slop.sh",
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
         "version:check": "node scripts/version.mjs --check",
@@ -15,31 +16,22 @@
         "version:minor": "node scripts/version.mjs --bump minor",
         "version:major": "node scripts/version.mjs --bump major"
     },
+    "dependencies": {
+        "lucide-react": "^0.563.0",
+        "react": "^18.2.0",
+        "react-dom": "^18.2.0"
+    },
     "devDependencies": {
-        "@headlessui/react": "^2.0.0",
-        "@inertiajs/react": "^2.0.0",
         "@tailwindcss/forms": "^0.5.3",
         "@testing-library/jest-dom": "^6.9.1",
         "@testing-library/react": "^16.3.2",
-        "@testing-library/user-event": "^14.6.1",
         "@vitejs/plugin-react": "^4.2.0",
         "@vitest/coverage-v8": "^4.0.18",
         "autoprefixer": "^10.4.12",
-        "axios": "^1.13.6",
-        "concurrently": "^9.0.1",
         "jsdom": "^28.1.0",
-        "laravel-vite-plugin": "^2.0.0",
         "postcss": "^8.4.31",
-        "react": "^18.2.0",
-        "react-dom": "^18.2.0",
         "tailwindcss": "^3.2.1",
         "vite": "^7.0.7",
         "vitest": "^4.0.18"
-    },
-    "dependencies": {
-        "laravel-echo": "^2.3.0",
-        "lucide-react": "^0.563.0",
-        "pusher-js": "^8.4.0",
-        "recharts": "^3.7.0"
     }
 }

@@ -9,7 +9,7 @@ import {
     secureTheBagClient,
 } from './vastCore';
 
-export const VAST_APP_VERSION = '3.3.7';
+export const VAST_APP_VERSION = '3.3.8';
 
 export const HERO_LAUNCHER_ID =
     '0x1111111111111111111111111111111111111111111111111111111111111111';
@@ -526,7 +526,7 @@ export const SEED_CHIP0059_MATRIX = [
     },
 ];
 
-export function buildClientMerkleIndex(storeId, epoch, sortedKeys, entriesMap) {
+function buildClientMerkleIndex(storeId, epoch, sortedKeys, entriesMap) {
     const leaves = sortedKeys.map((k) => computeDataLayerLeafHash(k, entriesMap[k]));
     let level = leaves.slice();
     while (level.length > 1) {

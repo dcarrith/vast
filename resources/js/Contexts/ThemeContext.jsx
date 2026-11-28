@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { Cpu, Zap, Orbit } from 'lucide-react';
 
-export const themes = {
+const themes = {
     matrix: {
         bg: 'bg-[#0D0D0D]',
         text: 'text-green-500',

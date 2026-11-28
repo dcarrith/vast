@@ -80,7 +80,9 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
             .then((d) => {
                 if (d?.challenge) setChallengeInfo(d);
             })
-            .catch(() => {});
+            .catch(() => {
+                // Non-critical telemetry best-effort: serverless /dApp/ capsule uses deterministic challenge seed
+            });
     }, [apiBase, adminToken]);
 
     const loadAdminPayloads = useCallback(

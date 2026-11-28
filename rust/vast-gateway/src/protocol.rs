@@ -37,10 +37,10 @@ fn issue_bearer_token(secret: &str, launcher_id: &str) -> String {
     let ts = now_unix();
     let msg = format!("{}:{}", launcher_id, ts);
     let mut mac = HmacSha256::new_from_slice(secret.as_bytes())
-        .unwrap_or_else(|_| HmacSha256::new_from_slice(b"fallback").unwrap());
+        .expect("HMAC-SHA256 accepts arbitrary key length");
     mac.update(msg.as_bytes());
     let sig = hex::encode(mac.finalize().into_bytes());
-    format!("vast3.{}.{}", ts, &sig[..32])
+    format!("vast3.{}.{}", ts, sig)
 }
 
 fn issue_admin_token(secret: &str, canonical_did: &str) -> String {
@@ -48,10 +48,10 @@ fn issue_admin_token(secret: &str, canonical_did: &str) -> String {
     let did_hex = hex::encode(canonical_did.as_bytes());
     let msg = format!("admin:{}:{}", canonical_did, ts);
     let mut mac = HmacSha256::new_from_slice(secret.as_bytes())
-        .unwrap_or_else(|_| HmacSha256::new_from_slice(b"fallback").unwrap());
+        .expect("HMAC-SHA256 accepts arbitrary key length");
     mac.update(msg.as_bytes());
     let sig = hex::encode(mac.finalize().into_bytes());
-    format!("vast3_admin.{}.{}.{}", ts, did_hex, &sig[..32])
+    format!("vast3_admin.{}.{}.{}", ts, did_hex, sig)
 }
 
 #[allow(clippy::result_large_err)]
@@ -110,12 +110,19 @@ fn verify_admin_headers(headers: &HeaderMap, state: &AppState) -> Result<String,
         return Err(forbidden("DID is not authorized for Vast.Farm Founder Admin access."));
     };
 
+    let Ok(provided_tag) = hex::decode(parts[3]) else {
+        return Err(forbidden("Malformed Founder Admin HMAC tag."));
+    };
+    if provided_tag.len() != 32 {
+        return Err(forbidden("Invalid Founder Admin HMAC tag length."));
+    }
+
     let msg = format!("admin:{}:{}", canonical_did, ts);
     let mut mac = HmacSha256::new_from_slice(state.config.auth_hmac_secret.as_bytes())
-        .unwrap_or_else(|_| HmacSha256::new_from_slice(b"fallback").unwrap());
+        .expect("HMAC-SHA256 accepts arbitrary key length");
     mac.update(msg.as_bytes());
-    let expected_full = hex::encode(mac.finalize().into_bytes());
-    if parts[3].len() != 32 || expected_full[..32] != *parts[3] {
+    // Constant-time 256-bit tag verification via `subtle::ConstantTimeEq` inside `hmac::Mac::verify_slice`
+    if mac.verify_slice(&provided_tag).is_err() {
         return Err(forbidden("Founder Admin HMAC signature verification failed."));
     }
 
@@ -160,8 +167,61 @@ pub async fn health_handler(State(state): State<Arc<AppState>>) -> impl IntoResp
         "datalayer_store_id": state.config.datalayer_store_id,
         "datalayer_root": root_hash,
         "engines": telemetry,
+        "security": {
+            "rate_limit_default_on": true,
+            "rate_limit_max_per_min": state.config.rate_limit_max,
+            "trust_proxy": state.config.trust_proxy,
+            "rate_limited_blocks_total": state.rate_limiter.blocked_count(),
+            "no_more_slop_gate": "enforced",
+        },
         "timestamp_unix": now_unix()
     }))
+}
+
+/// `GET /metrics` — Prometheus / OpenMetrics text exposition for SOC & NoMoreSlop verification.
+pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
+    let epoch = state.db.current_epoch();
+    let farmers = state.db.list_farmers().map(|f| f.len()).unwrap_or(0);
+    let rate_blocks = state.rate_limiter.blocked_count();
+    let telemetry = state
+        .telemetry
+        .read()
+        .map(|t| t.clone())
+        .unwrap_or_default();
+
+    let body = format!(
+        "# HELP vast_gateway_info Vast.Farm Rust Gateway build metadata.\n\
+         # TYPE vast_gateway_info gauge\n\
+         vast_gateway_info{{version=\"{}\",network=\"{}\"}} 1\n\
+         # HELP vast_datalayer_epoch Active Chia DataLayer Merkle epoch.\n\
+         # TYPE vast_datalayer_epoch gauge\n\
+         vast_datalayer_epoch {}\n\
+         # HELP vast_active_farmers Registered PlotNFT farmers in pool state.\n\
+         # TYPE vast_active_farmers gauge\n\
+         vast_active_farmers {}\n\
+         # HELP vast_live_blockchain_height Latest observed Chia blockchain peak height.\n\
+         # TYPE vast_live_blockchain_height gauge\n\
+         vast_live_blockchain_height {}\n\
+         # HELP vast_http_write_blocks_total Total mutating HTTP/MCP requests blocked by default-ON rate limiting.\n\
+         # TYPE vast_http_write_blocks_total counter\n\
+         vast_http_write_blocks_total{{reason=\"rate_limited\"}} {}\n",
+        VAST_VERSION,
+        state.config.network_name,
+        epoch,
+        farmers,
+        telemetry.live_blockchain_height,
+        rate_blocks
+    );
+
+    (
+        StatusCode::OK,
+        [(
+            header::CONTENT_TYPE,
+            "text/plain; version=0.0.4; charset=utf-8",
+        )],
+        body,
+    )
+        .into_response()
 }
 
 /// `GET /api/status` and `GET /api/dashboard`
@@ -1243,6 +1303,7 @@ pub async fn reports_summary_handler(
             "test_report_md": read_report_file(&state, "test-report.md"),
             "frontend_test_report_md": read_report_file(&state, "frontend-test-report.md"),
             "analysis_report_md": read_report_file(&state, "analysis-report.md"),
+            "no_more_slop_report_md": read_report_file(&state, "no-more-slop-report.md"),
             "security_report_md": read_report_file(&state, "security-report.md"),
         }
     }))
@@ -1748,7 +1809,8 @@ pub async fn admin_reports_handler(
         "security_posture": [
             { "control": "Transport Layer Security", "status": "PASS", "severity": "CRITICAL", "detail": "Let's Encrypt R13 ECDSA TLS 1.3 on vast.farm + www.vast.farm" },
             { "control": "HTTP Strict-Transport-Security", "status": "PASS", "severity": "HIGH", "detail": "max-age=63072000; includeSubDomains; preload" },
-            { "control": "Founder Admin & Report Lockdown", "status": "PASS", "severity": "CRITICAL", "detail": "DID-gated HMAC Bearer token; /reports/* returns 403 Forbidden" },
+            { "control": "Founder Admin & Report Lockdown", "status": "PASS", "severity": "CRITICAL", "detail": "DID-gated constant-time 256-bit HMAC Bearer token; /reports/* returns 403 Forbidden" },
+            { "control": "Default-ON API & MCP Rate Limiting", "status": "PASS", "severity": "HIGH", "detail": format!("Per-IP HMAC-SHA256 window ({}/min, Retry-After: 60, 10k FIFO buckets, XFF spoof guard)", state.config.rate_limit_max) },
             { "control": "Container Hardening", "status": "PASS", "severity": "HIGH", "detail": "Alpine 3.21 minimal image, non-root UID 10001, zero PHP/Node runtime in prod pod" },
             { "control": "Upstream DoS / OOM Protection", "status": "PASS", "severity": "HIGH", "detail": "Strict 2 MiB streaming cap on MCP RPC responses (steady 7.2 MiB RSS)" },
             { "control": "Payout Custody Safety", "status": "PASS", "severity": "CRITICAL", "detail": "Signature-free CLVM Secure-The-Bag + 3-of-4 CHIP-0043 MIPS Clear-Sign" },
@@ -1757,11 +1819,13 @@ pub async fn admin_reports_handler(
             "rust_clippy_warnings": 0,
             "rust_workspace_crates": ["vast-core", "vast-gateway", "vast-wasm"],
             "frontend_suite": "Vitest + Testing Library (JSDOM)",
+            "no_more_slop_gate": "Layer-1 (impeccable, fallow, knip, jscpd, .env) + Layer-2 (7-point security audit)",
             "merkle_vector_parity": "100% Chia Official SHA-256 Coin-Tree Vectors",
         },
         "markdown_reports": {
             "security_report_md": read_report_file(&state, "security-report.md"),
             "analysis_report_md": read_report_file(&state, "analysis-report.md"),
+            "no_more_slop_report_md": read_report_file(&state, "no-more-slop-report.md"),
             "test_report_md": read_report_file(&state, "test-report.md"),
             "frontend_test_report_md": read_report_file(&state, "frontend-test-report.md"),
         }

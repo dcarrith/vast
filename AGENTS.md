@@ -74,4 +74,25 @@ You sit between human intent (directives) and deterministic execution (Python sc
 
 Be pragmatic. Be reliable. Self-anneal.
 
+---
+
+## NoMoreSlop Pre-Ship Quality Gate (`.agent/skills/no-more-slop-gate/SKILL.md`)
+
+Run both layers of the NoMoreSlop Pre-Ship Quality Gate (`npm run slop:check` / `./.agent/skills/vast-deployer/scripts/no-more-slop.sh`) before finalizing multi-file features, new endpoints, cryptographic/auth flows, or React/JSX & Rust updates:
+
+1. **Layer 1 — Deterministic CLI Scanners**:
+   - `impeccable detect --json resources/js/` (WCAG AA contrast, nested card kits, tracked-out ALL-CAPS eyebrow clutter, touch targets)
+   - `NO_COLOR=1 fallow dead-code` and `knip --no-progress` (dead files, unused exports, stray dependencies)
+   - `jscpd --min-lines 12 --min-tokens 90 --threshold 0 --exit-code 1 resources/js rust/vast-core/src rust/vast-gateway/src scripts` (copy/paste structural clone detection across JS, JSX, Python, and Rust)
+   - `git status --short && git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '(^|/)\.env\.example$' || true` (`.env` and secret hygiene)
+2. **Layer 2 — Logic, Protocol & Security Review**:
+   - Rate limiting defaults to ON across mutating HTTP/JSON-RPC endpoints (`POST|PUT|PATCH|DELETE` on `/api/*`, `/partial`, `/v2/partial`, `/farmer`, `/v2/farmer`, `/v2/auth`, and `POST /api/mcp`) with `HTTP 429` + `Retry-After: 60`, `10,000`-bucket FIFO eviction, and `VAST_TRUST_PROXY` opt-in `X-Forwarded-For` spoof protection.
+   - CSPRNG key generation (`VAST_AUTH_SECRET` fallback, `buildWalletConnectChip0002Uri` `topic`/`symKey`) and constant-time 256-bit `HMAC-SHA256` verification (`mac.verify_slice`) — never predictable `storeId` hashes or static secrets.
+   - SSRF scheme + hostname/CIDR + Chia daemon port (`8555`, `8559`, `8560`, `8562`, `9256`, `9257`) allowlisting (`validate_external_endpoint` / `validateExternalEndpointClient`).
+   - Fail-closed integrity verification (`SHA-256` DataLayer Merkle proofs, `Secure-The-Bag` CLVM coin trees, and `CHIP-0043` MIPS quorum attestations fail closed when missing or mismatched).
+   - Uniform protocol error codes (`-32602`) on `/api/mcp` lookup routes with zero enumeration oracles, plus `403 Forbidden` lockdown on `/reports/*`.
+   - Zero silent `catch {}` swallowing on gateway `4xx`/`429` rejections or malformed `.dig-capsule.json` imports.
+   - Plain, actionable verb + object UI button copy without decorative clutter or raw Markdown backticks.
+
+
 

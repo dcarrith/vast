@@ -642,8 +642,13 @@ export default function AgentSwarmView({
                     tags: ['vast-farm', 'pos2', capLobe],
                 }),
             });
-            if (!res.ok) throw new Error('offline');
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setAnchorAnnouncement(
+                    `Gateway rejected capsule (${res.status}): ${data.error || 'check fields or retry after rate-limit window.'}`
+                );
+                return;
+            }
             setCapsules((prev) => [data.capsule, ...prev]);
             setCapTitle('');
             setCapContent('');
@@ -720,8 +725,13 @@ export default function AgentSwarmView({
                     royalty_bps: Number(regRoyaltyBps),
                 }),
             });
-            if (!res.ok) throw new Error('offline');
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setRegAnnouncement(
+                    `Gateway rejected registration (${res.status}): ${data.error || 'verify DID/endpoint and retry.'}`
+                );
+                return;
+            }
             setAgents((prev) => [data.agent, ...prev.filter((a) => a.agent_id !== data.agent.agent_id)]);
             setRegDid('');
             setRegName('');

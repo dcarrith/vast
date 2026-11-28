@@ -136,7 +136,7 @@ function extractChiaRpcError(data) {
     return 'Chia Full-Node RPC returned success=false';
 }
 
-export async function callCoinsetRpc(rpcUrl, method, bodyJsonOrObject = {}, fetchImpl = globalThis.fetch) {
+async function callCoinsetRpc(rpcUrl, method, bodyJsonOrObject = {}, fetchImpl = globalThis.fetch) {
     const endpointCheck = validateExternalEndpointClient(rpcUrl, {
         allowDig: false,
         allowLocalhostHttp: false,

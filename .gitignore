@@ -1,8 +1,8 @@
 *.log
 .DS_Store
 .env
-.env.backup
-.env.production
+.env.*
+!.env.example
 .phpactor.json
 .phpunit.result.cache
 /.fleet
@@ -30,10 +30,16 @@ __pycache__/
 .omp/
 plan.md
 
-# Rust / Vite / Serverless dApp build outputs (regenerated deterministically)
+# Rust / Vite / Serverless dApp / Scanner cache outputs (regenerated deterministically)
 /rust/target/
 /dist/
 /dApp/
+.fallow/
+/public/frontend-coverage/
+/public/coverage/
+/public/reports/html-coverage/
+/coverage_html/
+/coverage_report/
 
 # Terraform local provider caches (never commit >100MB binaries)
 **/.terraform/

@@ -112,7 +112,7 @@ pub fn verify_merkle_proof(proof: &MerkleProof, expected_root_hash: &str) -> boo
         .unwrap_or(proof.root_hash.trim())
         .to_ascii_lowercase();
 
-    if expected_norm != proof_root_norm {
+    if expected_norm.len() != 64 || hex::decode(&expected_norm).is_err() || expected_norm != proof_root_norm {
         return false;
     }
 

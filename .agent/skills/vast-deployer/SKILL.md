@@ -56,9 +56,11 @@ Every `vast-deployer` rollout MUST follow Semantic Versioning 2.0.0 (`https://se
 ./.agent/skills/vast-deployer/scripts/test-frontend.sh
 ```
 
-### 4. Static Analysis (`cargo clippy --all-targets -- -D warnings`)
+### 4. Static Analysis & NoMoreSlop Quality Gate (`cargo clippy` + `impeccable` + `fallow` + `knip` + `jscpd`)
 ```bash
 ./.agent/skills/vast-deployer/scripts/analyze.sh
+# Or run the standalone NoMoreSlop Dual-Layer Quality Gate directly:
+./.agent/skills/vast-deployer/scripts/no-more-slop.sh
 ```
 
 ### 5. Build and Deploy Immutable SemVer Release to `kind`

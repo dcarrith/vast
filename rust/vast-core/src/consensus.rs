@@ -174,36 +174,51 @@ pub fn validate_external_endpoint(
         return Err("endpoint URI must not contain embedded userinfo credentials".to_string());
     }
 
-    // Extract host (IPv6 `[...]` vs hostname/IPv4)
-    let host = if let Some(after_bracket) = authority.strip_prefix('[') {
-        let Some((ipv6_host, port_part)) = after_bracket.split_once(']') else {
-            return Err("malformed IPv6 host literal".to_string());
-        };
-        if let Some(port_str) = port_part.strip_prefix(':') {
+    // Extract host & optional explicit port (IPv6 `[...]` vs hostname/IPv4)
+    let (host, explicit_port): (String, Option<u16>) =
+        if let Some(after_bracket) = authority.strip_prefix('[') {
+            let Some((ipv6_host, port_part)) = after_bracket.split_once(']') else {
+                return Err("malformed IPv6 host literal".to_string());
+            };
+            let parsed_port = if let Some(port_str) = port_part.strip_prefix(':') {
+                let port: u16 = port_str
+                    .parse()
+                    .map_err(|_| "invalid port number in URI".to_string())?;
+                if port == 0 {
+                    return Err("port 0 is invalid".to_string());
+                }
+                Some(port)
+            } else if !port_part.is_empty() {
+                return Err("unexpected characters after IPv6 literal".to_string());
+            } else {
+                None
+            };
+            (ipv6_host.to_ascii_lowercase(), parsed_port)
+        } else if let Some((h, port_str)) = authority.rsplit_once(':') {
             let port: u16 = port_str
                 .parse()
                 .map_err(|_| "invalid port number in URI".to_string())?;
             if port == 0 {
                 return Err("port 0 is invalid".to_string());
             }
-        } else if !port_part.is_empty() {
-            return Err("unexpected characters after IPv6 literal".to_string());
-        }
-        ipv6_host.to_ascii_lowercase()
-    } else if let Some((h, port_str)) = authority.rsplit_once(':') {
-        let port: u16 = port_str
-            .parse()
-            .map_err(|_| "invalid port number in URI".to_string())?;
-        if port == 0 {
-            return Err("port 0 is invalid".to_string());
-        }
-        h.to_ascii_lowercase()
-    } else {
-        authority.to_ascii_lowercase()
-    };
+            (h.to_ascii_lowercase(), Some(port))
+        } else {
+            (authority.to_ascii_lowercase(), None)
+        };
 
     if host.is_empty() {
         return Err("endpoint host cannot be empty".to_string());
+    }
+
+    if !allow_localhost_http {
+        if let Some(port) = explicit_port {
+            if matches!(port, 8555 | 8559 | 8560 | 8562 | 9256 | 9257) {
+                return Err(format!(
+                    "Chia daemon/RPC port :{} is blocked on external endpoints",
+                    port
+                ));
+            }
+        }
     }
 
     let is_localhost_name = host == "localhost" || host.ends_with(".localhost");
@@ -406,6 +421,9 @@ mod tests {
         // Localhost HTTP allowed ONLY when explicitly requested (e.g., local dev harness)
         assert!(validate_external_endpoint("http://localhost:8555", false, true).is_ok());
         assert!(validate_external_endpoint("http://localhost:8555", false, false).is_err());
+        // Sensitive Chia RPC/daemon ports blocked on external hosts (`NoMoreSlop` Layer 2 Rule #3)
+        assert!(validate_external_endpoint("https://peer-node.example.com:8555", false, false).is_err());
+        assert!(validate_external_endpoint("https://peer-node.example.com:9256", false, false).is_err());
     }
 }
 

@@ -90,6 +90,7 @@ export default function DataLayerHubView({
     const [tampered, setTampered] = useState(false);
     const [singletonStatus, setSingletonStatus] = useState(null);
     const [singletonLoading, setSingletonLoading] = useState(false);
+    const [capsuleImportError, setCapsuleImportError] = useState('');
 
     const [gatewayInput, setGatewayInput] = useState(apiBase || '');
     const [gatewayTouched, setGatewayTouched] = useState(false);
@@ -198,10 +199,14 @@ export default function DataLayerHubView({
     const handleFileImport = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        setCapsuleImportError('');
         const reader = new FileReader();
         reader.onload = () => {
             try {
-                const parsed = JSON.parse(String(reader.result || '{}'));
+                const parsed = JSON.parse(String(reader.result || ''));
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                    throw new Error('Capsule root must be a JSON object.');
+                }
                 if (Array.isArray(parsed.farmers)) {
                     parsed.farmers = parsed.farmers.map((f) => ({
                         ...f,
@@ -210,7 +215,9 @@ export default function DataLayerHubView({
                 }
                 onImportCapsule?.(parsed);
             } catch {
-                // ignore malformed json
+                const msg = 'Capsule import failed: select a valid JSON .dig-capsule.json file.';
+                setCapsuleImportError(msg);
+                announceFieldError?.(msg);
             }
         };
         reader.readAsText(file);
@@ -445,6 +452,11 @@ export default function DataLayerHubView({
                             <input type="file" accept=".json" onChange={handleFileImport} className="sr-only" />
                         </label>
                     </div>
+                    {capsuleImportError && (
+                        <p role="alert" className="text-[11px] text-red-400">
+                            {capsuleImportError}
+                        </p>
+                    )}
 
                     <div className="pt-3 border-t border-white/10">
                         <label htmlFor="dig-gateway-url" className="block text-[11px] uppercase text-gray-300">

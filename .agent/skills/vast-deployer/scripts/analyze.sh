@@ -28,4 +28,6 @@ open("public/reports/analysis-report.json", "w").write(json.dumps({"version": ve
 print("Wrote: public/reports/analysis-report.md")
 '
 
-echo "Static Analysis Complete (v${VERSION})."
+bash "$(dirname "${BASH_SOURCE[0]}")/no-more-slop.sh"
+
+echo "Static Analysis & NoMoreSlop Gate Complete (v${VERSION})."

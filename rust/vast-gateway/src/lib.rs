@@ -5,12 +5,17 @@ pub mod mcp;
 pub mod protocol;
 pub mod state;
 
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use axum::http::{HeaderValue, Method};
+use axum::extract::{ConnectInfo, Request as AxumRequest, State};
+use axum::http::{header, HeaderValue, Method, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::Router;
+use axum::{Json, Router};
+use serde_json::json;
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
@@ -25,13 +30,126 @@ use crate::protocol::{
     dig_manifest_handler, dl_diff_handler, dl_proof_handler, dl_root_handler, dl_snapshot_handler,
     dl_verify_handler, farmer_detail_handler, forbidden_reports_handler,
     get_farmer_protocol_handler, health_handler, leaderboard_handler, list_agents_handler,
-    list_bags_handler, llms_full_txt_handler, llms_txt_handler, login_v1_handler,
+    list_bags_handler, llms_full_txt_handler, llms_txt_handler, login_v1_handler, metrics_handler,
     partial_v1_handler, partial_v2_handler, patch_farmer_handler, pool_info_v1_handler,
     pool_info_v2_handler, pos2_simulate_get_handler, pos2_simulate_post_handler,
     quorum_attest_handler, register_agent_handler, reports_summary_handler,
     upsert_farmer_protocol_handler,
 };
-use crate::state::AppState;
+use crate::state::{AppState, RATE_LIMIT_WINDOW_SECS};
+
+/// Extracts the trusted client IP for per-IP rate limiting (`NoMoreSlop` Layer 2 Rule #1).
+/// Ignores `X-Forwarded-For` / `X-Real-IP` unless `VAST_TRUST_PROXY=true` is explicitly configured
+/// so direct callers cannot spoof headers to evade rate buckets.
+fn extract_trusted_client_ip(req: &AxumRequest, trust_proxy: bool) -> String {
+    if trust_proxy {
+        if let Some(xff) = req
+            .headers()
+            .get("x-forwarded-for")
+            .and_then(|v| v.to_str().ok())
+        {
+            if let Some(first) = xff.split(',').map(str::trim).find(|s| !s.is_empty()) {
+                return first.to_string();
+            }
+        }
+        if let Some(real_ip) = req
+            .headers()
+            .get("x-real-ip")
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return real_ip.to_string();
+        }
+    }
+
+    req.extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|ci| ci.0.ip().to_string())
+        .unwrap_or_else(|| "127.0.0.1".to_string())
+}
+
+async fn enforce_mutation_rate_limit(
+    State(state): State<Arc<AppState>>,
+    req: AxumRequest,
+    next: Next,
+) -> Response {
+    let method = req.method().clone();
+    let is_mutating = matches!(
+        method,
+        Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+    );
+    if !is_mutating {
+        return next.run(req).await;
+    }
+
+    let path = req.uri().path().to_string();
+    let is_gated_route = path.starts_with("/api/")
+        || matches!(
+            path.as_str(),
+            "/partial" | "/v2/partial" | "/farmer" | "/v2/farmer" | "/v2/auth"
+        );
+    if !is_gated_route {
+        return next.run(req).await;
+    }
+
+    let client_ip = extract_trusted_client_ip(&req, state.config.trust_proxy);
+
+    // Stricter anti-brute-force bucket on Founder DID challenge verification (`30/min` max)
+    if path == "/api/admin/verify"
+        && state
+            .rate_limiter
+            .is_rate_limited(&client_ip, "admin-verify", 30.min(state.config.rate_limit_max), RATE_LIMIT_WINDOW_SECS)
+    {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "60")],
+            Json(json!({
+                "error": "Rate limit exceeded for Founder DID verification. Retry after 60 seconds.",
+                "code": "RATE_LIMITED",
+                "retry_after_secs": 60
+            })),
+        )
+            .into_response();
+    }
+
+    if state.rate_limiter.is_rate_limited(
+        &client_ip,
+        "api-mutation-global",
+        state.config.rate_limit_max,
+        RATE_LIMIT_WINDOW_SECS,
+    ) {
+        if path == "/api/mcp" {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                [(header::RETRY_AFTER, "60")],
+                Json(json!({
+                    "jsonrpc": "2.0",
+                    "id": null,
+                    "code": "RATE_LIMITED",
+                    "error": {
+                        "code": -32029,
+                        "message": "Rate limit exceeded for MCP requests. Retry after 60 seconds."
+                    }
+                })),
+            )
+                .into_response();
+        }
+
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "60")],
+            Json(json!({
+                "error": "Rate limit exceeded for API mutations. Retry after 60 seconds.",
+                "code": "RATE_LIMITED",
+                "retry_after_secs": 60
+            })),
+        )
+            .into_response();
+    }
+
+    next.run(req).await
+}
 
 pub fn build_router(state: Arc<AppState>) -> Router {
     // Open CORS so serverless DIG Network (`dig://`), IPFS, and local file dApp clients can
@@ -61,9 +179,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .fallback(ServeFile::new(dist_index));
 
     let api_and_protocol = Router::new()
-        // Health & Dashboard
+        // Health, OpenMetrics & Dashboard
         .route("/health", get(health_handler))
         .route("/api/health", get(health_handler))
+        .route("/metrics", get(metrics_handler))
         .route("/api/status", get(dashboard_handler))
         .route("/api/dashboard", get(dashboard_handler))
         // Official Chia Pooling Protocol v1 (`/` and `/api/*`)
@@ -154,6 +273,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/reports/{*path}", get(forbidden_reports_handler))
         .nest_service("/dApp", dapp_service)
         .fallback_service(spa_service)
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            enforce_mutation_rate_limit,
+        ))
         .with_state(state);
 
     api_and_protocol
@@ -778,5 +901,104 @@ mod tests {
         )
         .await;
         assert_eq!(st_ssrf, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn test_no_more_slop_rate_limiting_trust_proxy_and_openmetrics() {
+        let mut cfg = AppConfig::for_testing();
+        cfg.rate_limit_max = 12;
+        cfg.trust_proxy = false;
+        let state = AppState::new(cfg).expect("state init");
+        // Verify CSPRNG runtime secret fallback (never static hardcoded default)
+        assert!(state.config.auth_hmac_secret.len() >= 16);
+        assert_ne!(
+            state.config.auth_hmac_secret,
+            "vast-farm-v3-pos2-chip0059-hmac-key"
+        );
+        let app = build_router(state);
+
+        // Flood mutating endpoint while attempting to spoof `X-Forwarded-For` on every request.
+        // Because `trust_proxy == false` by default, spoofed headers MUST be ignored and 429 MUST trigger!
+        let mut last_status = StatusCode::OK;
+        let mut last_retry_after = String::new();
+        let mut last_body = Value::Null;
+        for i in 0..=12 {
+            let mut req = Request::builder()
+                .method("POST")
+                .uri("/api/pos2/simulate")
+                .header("content-type", "application/json")
+                .header("x-forwarded-for", format!("198.51.100.{}", i + 1))
+                .body(Body::from(
+                    json!({"raw_tib": 100.0, "k_size": 28, "plot_strength": 8}).to_string(),
+                ))
+                .unwrap();
+            req.extensions_mut().insert(ConnectInfo(
+                "203.0.113.42:54321".parse::<SocketAddr>().unwrap(),
+            ));
+            let res = app.clone().oneshot(req).await.unwrap();
+            last_status = res.status();
+            last_retry_after = res
+                .headers()
+                .get(header::RETRY_AFTER)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_string();
+            let bytes = to_bytes(res.into_body(), 64 * 1024).await.unwrap();
+            last_body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        }
+
+        assert_eq!(last_status, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(last_retry_after, "60");
+        assert_eq!(last_body["code"], "RATE_LIMITED");
+
+        // Verify `POST /api/mcp` from the same rate-limited IP also returns HTTP 429 + JSON-RPC -32029
+        let mut mcp_req = Request::builder()
+            .method("POST")
+            .uri("/api/mcp")
+            .header("content-type", "application/json")
+            .body(Body::from(
+                json!({"jsonrpc": "2.0", "id": 99, "method": "ping", "params": {}}).to_string(),
+            ))
+            .unwrap();
+        mcp_req.extensions_mut().insert(ConnectInfo(
+            "203.0.113.42:54321".parse::<SocketAddr>().unwrap(),
+        ));
+        let mcp_res = app.clone().oneshot(mcp_req).await.unwrap();
+        assert_eq!(mcp_res.status(), StatusCode::TOO_MANY_REQUESTS);
+
+        // Verify a distinct client IP (`198.51.100.200`) is unaffected, and `GET /metrics` + `GET /api/health` remain unthrottled
+        let mut other_ip_req = Request::builder()
+            .method("POST")
+            .uri("/api/pos2/simulate")
+            .header("content-type", "application/json")
+            .body(Body::from(
+                json!({"raw_tib": 100.0, "k_size": 28, "plot_strength": 8}).to_string(),
+            ))
+            .unwrap();
+        other_ip_req.extensions_mut().insert(ConnectInfo(
+            "198.51.100.200:54321".parse::<SocketAddr>().unwrap(),
+        ));
+        let other_res = app.clone().oneshot(other_ip_req).await.unwrap();
+        assert_eq!(other_res.status(), StatusCode::OK);
+
+        let metrics_res = app
+            .clone()
+            .oneshot(Request::builder().uri("/metrics").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(metrics_res.status(), StatusCode::OK);
+        let metrics_txt = String::from_utf8(
+            to_bytes(metrics_res.into_body(), 64 * 1024)
+                .await
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        assert!(metrics_txt.contains("vast_http_write_blocks_total{reason=\"rate_limited\"} 2"));
+
+        let (st_health, health_val) = json_get(&app, "/api/health").await;
+        assert_eq!(st_health, StatusCode::OK);
+        assert_eq!(health_val["security"]["rate_limit_default_on"], true);
+        assert_eq!(health_val["security"]["rate_limited_blocks_total"], 2);
     }
 }

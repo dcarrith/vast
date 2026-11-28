@@ -7,7 +7,7 @@ import { Activity, AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react
  * container (with `IntersectionObserver` fallback when `contentVisibility` is unsupported)
  * so off-screen SVG telemetry animations pause cleanly.
  */
-export function useContentVisibilityActive(containerRef, enabled = true) {
+function useContentVisibilityActive(containerRef, enabled = true) {
     const [isVisible, setIsVisible] = useState(true);
 
     useEffect(() => {

@@ -1,0 +1,21 @@
+{
+  "version": "3.3.8",
+  "generated_at": "2026-11-28T14:05:53Z",
+  "status": "PASS",
+  "layer1_scanners": {
+    "impeccable_findings": 0,
+    "fallow_dead_code_issues": 0,
+    "knip_issues": 0,
+    "jscpd_clones": 0,
+    "tracked_env_files": 0
+  },
+  "layer2_controls": [
+    "Default-ON per-IP HMAC-SHA256 mutation & MCP rate limiting (HTTP 429 + Retry-After: 60 + 10k FIFO + VAST_TRUST_PROXY)",
+    "CSPRNG runtime auth secret & WalletConnect v2 key generation + constant-time 256-bit HMAC verification",
+    "SSRF scheme, loopback/RFC1918/metadata CIDR, and Chia daemon port (8555/8559/8560/8562/9256/9257) blocking",
+    "Fail-closed 32-byte SHA-256 DataLayer Merkle, Secure-The-Bag CLVM, and CHIP-0043 MIPS quorum verification",
+    "Uniform JSON-RPC -32602 lookup errors on /api/mcp and 403 lockdown on /reports/*",
+    "Zero silent catch swallowing on gateway 4xx/429 rejections or corrupt capsule imports",
+    "Plain verb+object UI controls and zero literal Markdown backtick clutter"
+  ]
+}

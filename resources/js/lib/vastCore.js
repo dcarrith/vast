@@ -23,7 +23,7 @@ const SHA256_K = new Uint32Array([
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 
-export function sha256Bytes(messageBytes) {
+function sha256Bytes(messageBytes) {
     const msg = messageBytes instanceof Uint8Array ? messageBytes : new Uint8Array(messageBytes);
     const bitLenHi = Math.floor((msg.length * 8) / 0x100000000);
     const bitLenLo = (msg.length * 8) >>> 0;
@@ -95,7 +95,7 @@ export function hexToBytes(hexStr) {
     return out;
 }
 
-export function concatBytes(...arrays) {
+function concatBytes(...arrays) {
     const total = arrays.reduce((sum, a) => sum + a.length, 0);
     const out = new Uint8Array(total);
     let offset = 0;
@@ -164,7 +164,7 @@ export function formatMojosToXch(mojosInput, decimals = 6) {
     return `${neg ? '-' : ''}${whole.toString()}${frac}`;
 }
 
-export function intToClvmBytes(value) {
+function intToClvmBytes(value) {
     let n = BigInt(value);
     if (n === 0n) return new Uint8Array(0);
     if (n < 0n) throw new Error('Unsigned CLVM integer must be >= 0');
@@ -180,7 +180,7 @@ export function intToClvmBytes(value) {
     return new Uint8Array(bytes);
 }
 
-export const Clvm = {
+const Clvm = {
     nil: () => ({ type: 'atom', bytes: new Uint8Array(0) }),
     atom: (bytes) => ({ type: 'atom', bytes: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes) }),
     int: (val) => ({ type: 'atom', bytes: intToClvmBytes(val) }),
@@ -234,7 +234,7 @@ export function chiaCoinId(parentCoinInfoHex, puzzleHashHex, amountMojos) {
     return '0x' + bytesToHex(sha256Bytes(concatBytes(parent, ph, intToClvmBytes(amountMojos))));
 }
 
-export function puzzleForTargets(children) {
+function puzzleForTargets(children) {
     const conditions = [
         Clvm.list([Clvm.atom([0x3c]), Clvm.atom([0x24])]), // CREATE_COIN_ANNOUNCEMENT "$"
     ];
@@ -261,7 +261,7 @@ export function computeAnnouncementAnchorIdClient(coinIdHex) {
     return '0x' + bytesToHex(sha256Bytes(concatBytes(coinBytes, utf8Encoder.encode('$'))));
 }
 
-export function estimateBagUnwindCostClient(childrenCounts = []) {
+function estimateBagUnwindCostClient(childrenCounts = []) {
     return childrenCounts.reduce((acc, count) => {
         const c = Math.max(0, Number(count));
         const byteEstimate = 48 + c * 40;
@@ -891,6 +891,16 @@ export function validateExternalEndpointClient(
         };
     }
 
+    const BLOCKED_DAEMON_PORTS = new Set(['8555', '8559', '8560', '8562', '9256', '9257']);
+    if (!isLocalHttpAllowed && parsed.port && BLOCKED_DAEMON_PORTS.has(parsed.port)) {
+        return {
+            valid: false,
+            normalizedOrigin: null,
+            url: null,
+            error: `Chia daemon/RPC port :${parsed.port} is blocked on external endpoints (SSRF protection).`,
+        };
+    }
+
     return {
         valid: true,
         normalizedOrigin: parsed.origin,
@@ -992,20 +1002,29 @@ export async function connectChiaWalletProvider(preferredProvider = 'auto') {
     return null;
 }
 
-export function buildWalletConnectChip0002Uri(storeId) {
-    const topic = bytesToHex(sha256Bytes(utf8Encoder.encode(`${storeId}:chip0002`)));
-    const symKey = bytesToHex(sha256Bytes(utf8Encoder.encode(`sym:${topic}`)));
-    return `wc:${topic}@2?relay-protocol=irn&symKey=${symKey}&chainId=chia:mainnet&methods=chia_signMessageByAddress,chia_getNextAddress`;
+export function buildWalletConnectChip0002Uri(_storeId, network = 'mainnet') {
+    const csprng = globalThis.crypto;
+    if (!csprng || typeof csprng.getRandomValues !== 'function') {
+        throw new Error('CSPRNG (crypto.getRandomValues) is required to generate WalletConnect v2 keys.');
+    }
+    const topicBytes = new Uint8Array(32);
+    const symKeyBytes = new Uint8Array(32);
+    csprng.getRandomValues(topicBytes);
+    csprng.getRandomValues(symKeyBytes);
+    const topic = bytesToHex(topicBytes);
+    const symKey = bytesToHex(symKeyBytes);
+    const chainRef = String(network || 'mainnet').toLowerCase() === 'mainnet' ? 'mainnet' : 'testnet11';
+    return `wc:${topic}@2?relay-protocol=irn&symKey=${symKey}&chainId=chia:${chainRef}&methods=chia_signMessageByAddress,chia_getNextAddress`;
 }
 
 // ---------------------------------------------------------------------------
 // 8. Decentralized Agentic Pooling & `dbrain.to` (`DBRAIN-v1.3`) Client Engine
 // ---------------------------------------------------------------------------
 
-export const DBRAIN_PROTOCOL_VERSION = 'DBRAIN-v1.3';
-export const DBRAIN_CLEAR_SIGN_DOMAIN = 'DBRAIN-CLEAR-SIGN-v1.3';
-export const PQC_HYBRID_SUITE = 'WOTS+-SHA256+Ed25519-Hybrid';
-export const CHIP0059_PARTIAL_TIME_LIMIT_SECS = 120;
+const DBRAIN_PROTOCOL_VERSION = 'DBRAIN-v1.3';
+const DBRAIN_CLEAR_SIGN_DOMAIN = 'DBRAIN-CLEAR-SIGN-v1.3';
+const PQC_HYBRID_SUITE = 'WOTS+-SHA256+Ed25519-Hybrid';
+const CHIP0059_PARTIAL_TIME_LIMIT_SECS = 120;
 
 export const DBRAIN_COGNITIVE_LOBES = [
     { id: 'procedural', label: 'Procedural', hint: 'Executable harvester & verifier skills' },
