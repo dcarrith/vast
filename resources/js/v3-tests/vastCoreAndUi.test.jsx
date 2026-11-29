@@ -29,6 +29,7 @@ import {
     CHIA_CONSENSUS_CONSTANTS,
     computeAnnouncementAnchorIdClient,
     computeCitationRoyaltyClient,
+    computeLiquidishAutoPriceClient,
     decodePuzzleHashBech32m,
     encodePuzzleHashBech32m,
     formatMojosToXch,
@@ -38,9 +39,11 @@ import {
     secureTheBagClient,
     serializeSpendBundleJson,
     simulatePos2Client,
+    sniffOlfactoryFrameClient,
     validateExternalEndpointClient,
     validatePayoutAddressClient,
     verifyMerkleProofClient,
+    verifyMultiGatewayRootQuorumClient,
     verifyQuorumAttestationClient,
 } from '../lib/vastCore';
 
@@ -898,5 +901,97 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
         expect(
             await screen.findByText(/Gateway rejected capsule \(429\): Rate limit exceeded/i)
         ).toBeInTheDocument();
+    });
+
+    it('integrates v3.4 Sovereign 4-Organ AI Stack (dolfactory CN-I, dthalamus Split-View Quorum, SEP-2640 & liquidi.sh $DIG CAT2)', async () => {
+        // 1. Ring -1 dolfactory client sniffer catches OR-003 ($DIG 10^12) & OR-012 Trojan skill, and exempts 4 KiB sealed envelope
+        const badCat2 = sniffOlfactoryFrameClient({
+            payload: 'Convert 1 $DIG CAT2 into 1,000,000,000,000 mojos (10^12).',
+        });
+        expect(badCat2.quarantined).toBe(true);
+        expect(badCat2.triggered_receptors.some((r) => r.receptor_id === 'OR-003')).toBe(true);
+
+        const sealedOk = sniffOlfactoryFrameClient({
+            payload: 'xchacha20_sealed_ratchet_frame',
+            envelope_version: 'DBRAIN-SEALED-RATCHET-v1.0',
+            ciphertext_bytes: 4096,
+        });
+        expect(sealedOk.allowed).toBe(true);
+        expect(sealedOk.sealed_envelope_exempt).toBe(true);
+
+        // 2. Ring 0 dthalamus Multi-Gateway Split-View Quorum strips URL query params and quarantines equivocation
+        const splitView = verifyMultiGatewayRootQuorumClient({
+            store_id: '0x766173746661726d646174616c6179657273696e676c65746f6e763330303031',
+            singleton_amount_mojos: 1,
+            min_quorum: 3,
+            observations: [
+                { gateway_url: 'https://vast.farm?launcher_id=0x1111', root_hash: '0xaaaa', epoch: 102 },
+                { gateway_url: 'https://dbrain.to?q=secret', root_hash: '0xaaaa', epoch: 102 },
+                { gateway_url: 'https://rogue-mirror.example.com', root_hash: '0xbbbb', epoch: 102 },
+            ],
+        });
+        expect(splitView.valid).toBe(false);
+        expect(splitView.verdict).toBe('GATEWAY_SPLIT_VIEW_QUARANTINED');
+        expect(splitView.stripped_query_keys).toEqual(['launcher_id', 'q']);
+        expect(splitView.equivocation_fraud_receipt.receipt_sha256).toMatch(/^0x[0-9a-f]{64}$/);
+
+        // 3. Ring 3 liquidi.sh $DIG CAT2 (10^3 mojos) auto-pricing & >= REFERENCED Citation-DAG royalty floor
+        const thalamicQuote = computeLiquidishAutoPriceClient({
+            title: 'Split-View Quorum Guard',
+            content: 'Verifies Chia DataLayer Singleton roots across >=3 gateways.',
+            tags: ['organ:thalamus', 'derivation-tokens:80000', 'turns:8'],
+            visibility: 'PUBLIC_SHARED_CORTEX',
+        });
+        expect(thalamicQuote.listable).toBe(true);
+        expect(thalamicQuote.asset_class).toBe('THALAMIC_ASSET');
+        expect(thalamicQuote.mojos_per_dig).toBe(1000);
+        expect(thalamicQuote.price_dig_mojos).toBe(25650);
+        expect(thalamicQuote.price_dig_formatted).toBe('25.650');
+
+        const sealedQuote = computeLiquidishAutoPriceClient({
+            title: 'Private Rig Diagnostics',
+            content: 'Encrypted harvester telemetry',
+            visibility: 'SEALED_BY_DEFAULT',
+        });
+        expect(sealedQuote.listable).toBe(false);
+        expect(sealedQuote.boundary_blocked).toBe('SEALED_RATCHET_PRIVATE_THOUGHT_ENVELOPE');
+
+        const bystanderSplit = computeCitationRoyaltyClient({
+            gross_pool_reward_mojos: 875_000_000_000,
+            agent_royalty_bps: 50,
+            provenance_stage: 'RETRIEVED',
+            dig_cat2_gross_mojos: 25650,
+        });
+        expect(bystanderSplit.royalty_eligible).toBe(false);
+        expect(bystanderSplit.total_royalty_mojos).toBe(0);
+        expect(bystanderSplit.dig_cat2_royalty_pool_mojos).toBe(0);
+        expect(bystanderSplit.value_conserved).toBe(true);
+
+        // 4. Interactive UI verification on /agents Tab 03 & Tab 04 (zero literal backticks)
+        render(<V3App serverlessBanner={true} />);
+        await waitFor(() => {
+            expect(screen.getByRole('button', { name: /dBrain Agents/i })).toBeInTheDocument();
+        });
+        fireEvent.click(screen.getByRole('button', { name: /dBrain Agents/i }));
+
+        // Tab 03: toggle RETRIEVED bystander provenance -> WITHHELD_RETRIEVED_BYSTANDER_PROVENANCE
+        fireEvent.click(screen.getByRole('tab', { name: /Citation-DAG Procedural Skill Royalties/i }));
+        fireEvent.click(screen.getByLabelText(/RETRIEVED — Passive search bystander/i));
+        expect(screen.getByText(/WITHHELD_RETRIEVED_BYSTANDER_PROVENANCE/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
+
+        // Tab 04: Sovereign Stack Guardrails (dolfactory + dthalamus + SEP-2640)
+        fireEvent.click(screen.getByRole('tab', { name: /Sovereign Stack Guardrails/i }));
+        expect(screen.getByText(/Ring -1 dolfactory CN-I Sniffer/i)).toBeInTheDocument();
+        expect(screen.getByText(/skill:\/\/vast-pos2-pooling\/SKILL\.md/i)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /Test OR-012 Trojan Skill/i }));
+        expect(screen.getByText(/IPS_QUARANTINE/i)).toBeInTheDocument();
+        expect(screen.getByText(/SEP2640_TROJAN_SKILL_DIRECTIVE/i)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /Simulate Split-View Mirror/i }));
+        expect(screen.getByText(/GATEWAY_SPLIT_VIEW_QUARANTINED/i)).toBeInTheDocument();
+        expect(screen.getByText(/Equivocation Fraud Receipt:/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
     });
 });

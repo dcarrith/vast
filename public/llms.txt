@@ -1,10 +1,10 @@
-# Vast.Farm — Decentralized Chia 3.0 PoS 2.0 & DataLayer Pool (v3.3.8)
+# Vast.Farm — Decentralized Chia 3.0 PoS 2.0 & DataLayer Pool (v3.4.0)
 
 > Verifiable Chia 3.0 Proof-of-Space 2.0 (`CHIP-0048` / `CHIP-0059`), permissionless `Secure-The-Bag` CLVM coin-tree payout escrow, Chia DataLayer + DIG Network serverless capsule (`/dApp/`), and Model Context Protocol (`2025-03-26`) server at `/api/mcp`.
 
 ## Core Agent & Developer Entrypoints
 - [Complete Single-File Agent Reference](/llms-full.txt): Full Chia 3.0 pooling, `Secure-The-Bag` unwinding, Coinset L1 RPC, MCP tools/resources, and security guardrails.
 - [Verified Consensus Constants JSON](/api/consensus/constants): Machine-readable mojo units, CLVM block/tx cost limits, genesis challenges, condition opcodes, and uncurried puzzle module hashes.
-- [Model Context Protocol (`2025-03-26`)](/api/mcp): Streamable HTTP JSON-RPC 2.0 server exposing 10 `vast_*` tools and 4 `vast://*` resources.
+- [Model Context Protocol (`2025-03-26` / `2026-07-28` + `SEP-2640`)](/api/mcp): Streamable HTTP JSON-RPC 2.0 server exposing 12 `vast_*` tools, 4 `vast://*` resources, and 5 SHA-256 pinned `SEP-2640` `SKILL.md` playbooks (`skills/list`, `skills/get`, `resources/directory/read`).
 - [Serverless Air-Gapped DIG dApp](/dApp/index.html): Self-contained browser capsule (`dig://766173746661726d646174616c6179657273696e676c65746f6e763330303031/dApp/index.html`) with opt-in Coinset L1 verification and human-confirmed `push_tx`.
 - [DIG Capsule Asset Manifest](/dApp/dig.json): SHA-256 integrity hashes for `/dApp/index.html`, `/wasm/vast_core.wasm`, `/llms.txt`, and `/llms-full.txt`.

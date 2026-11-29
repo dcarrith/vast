@@ -5,10 +5,10 @@ metadata:
   namespace: vast
   labels:
     app: vast
-    app.kubernetes.io/version: "3.3.8"
+    app.kubernetes.io/version: "3.4.0"
 data:
   APP_NAME: "Vast.Farm"
-  VAST_APP_VERSION: "3.3.8"
+  VAST_APP_VERSION: "3.4.0"
   APP_URL: "https://vast.farm"
   POOL_NAME: "Vast.Farm"
   POOL_FEE: "0.01"
@@ -25,8 +25,14 @@ data:
   CHIA_NODE_RPC_URL: "https://chia-node-rpc.chia.svc.cluster.local:8555"
   CHIA_DATALAYER_RPC_URL: "https://chia-datalayer-rpc.chia.svc.cluster.local:8562"
   CHAIMCP_URL: "http://chaimcp.default.svc.cluster.local:80/mcp"
+  DOLFACTORY_URL: "http://dolfactory-web.dbrain.svc.cluster.local:80"
+  DOLFACTORY_PUBLIC_URL: "https://dolfactory.to"
+  DTHALAMUS_URL: "http://dthalamus-web.dbrain.svc.cluster.local:80"
+  DTHALAMUS_PUBLIC_URL: "https://dthalamus.to"
   DBRAIN_MCP_URL: "http://dbrain-web.dbrain.svc.cluster.local:80/api/mcp"
   DBRAIN_PUBLIC_URL: "https://dbrain.to"
+  LIQUIDISH_URL: "http://liquidish-web.dbrain.svc.cluster.local:80"
+  LIQUIDISH_PUBLIC_URL: "https://liquidi.sh"
   VAST_RATE_LIMIT_MAX: "300"
   VAST_TRUST_PROXY: "true"
   VAST_ADMIN_DIDS: "did:chia:txch1377s2ss0n6wh0z29rxny7dlyjf8akt2hstrwnsknxzjaflm04sfsuz5c96,txch1377s2ss0n6wh0z29rxny7dlyjf8akt2hstrwnsknxzjaflm04sfsuz5c96"

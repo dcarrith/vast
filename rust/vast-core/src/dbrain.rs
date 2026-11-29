@@ -381,12 +381,17 @@ pub fn verify_quorum_attestation(bundle: &QuorumAttestationBundle) -> bool {
     recomputed == bundle.canonical_payload_hash
 }
 
-/// `dbrain.to` Recursive Citation-DAG 60 / 25 / 10 / 5 Liquid Intelligence royalty breakdown.
+/// `dbrain.to` + `liquidi.sh` Recursive Citation-DAG 60 / 25 / 10 / 5 Liquid Intelligence royalty breakdown.
+/// Enforces `liquidi.sh v3.24.0+` `>= REFERENCED` provenance gating (`RETRIEVED` bystanders receive `0` mojos)
+/// and settles deterministically in both XCH (`10^12` mojos) and `$DIG` CAT2 (`10^3` mojos).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CitationRoyaltySplit {
     pub capsule_id: String,
     pub author_did: String,
     pub invocation_count: u64,
+    pub provenance_stage: String,
+    pub royalty_eligible: bool,
+    pub settlement_status: String,
     pub gross_pool_reward_mojos: u64,
     pub agent_royalty_bps: u16,
     pub total_royalty_mojos: u64,
@@ -395,6 +400,11 @@ pub struct CitationRoyaltySplit {
     pub verifier_quorum_10pct_mojos: u64,
     pub dig_archive_mirrors_5pct_mojos: u64,
     pub net_farmer_bag_mojos: u64,
+    pub dig_cat2_royalty_pool_mojos: u64,
+    pub dig_cat2_primary_60pct_mojos: u64,
+    pub dig_cat2_upstream_25pct_mojos: u64,
+    pub dig_cat2_verifier_10pct_mojos: u64,
+    pub dig_cat2_mirrors_5pct_mojos: u64,
     pub value_conserved: bool,
 }
 
@@ -405,7 +415,32 @@ pub fn compute_agent_royalty_split(
     gross_pool_reward_mojos: u64,
     agent_royalty_bps: u16,
 ) -> CitationRoyaltySplit {
-    let capped_bps = agent_royalty_bps.min(1_000) as u128; // max 10% safety cap
+    compute_agent_royalty_split_with_provenance(
+        capsule_id,
+        author_did,
+        invocation_count,
+        gross_pool_reward_mojos,
+        agent_royalty_bps,
+        crate::sovereign_stack::ProvenanceStage::Executed,
+        25_000,
+    )
+}
+
+pub fn compute_agent_royalty_split_with_provenance(
+    capsule_id: &str,
+    author_did: &str,
+    invocation_count: u64,
+    gross_pool_reward_mojos: u64,
+    agent_royalty_bps: u16,
+    provenance_stage: crate::sovereign_stack::ProvenanceStage,
+    dig_cat2_gross_mojos: u64,
+) -> CitationRoyaltySplit {
+    let eligible = provenance_stage.is_royalty_eligible();
+    let capped_bps = if eligible {
+        agent_royalty_bps.min(1_000) as u128 // max 10% safety cap on pool block reward
+    } else {
+        0
+    };
     let gross = gross_pool_reward_mojos as u128;
     let total_royalty = ((gross * capped_bps) / 10_000) as u64;
 
@@ -415,14 +450,29 @@ pub fn compute_agent_royalty_split(
     // Exact remainder ensures 0 mojo rounding dust loss!
     let mirror_5 = total_royalty.saturating_sub(primary_60 + upstream_25 + verifier_10);
     let net_farmer = gross_pool_reward_mojos.saturating_sub(total_royalty);
-    let conserved =
-        (primary_60 + upstream_25 + verifier_10 + mirror_5 == total_royalty)
-            && (total_royalty + net_farmer == gross_pool_reward_mojos);
+
+    // Parallel `$DIG` CAT2 (`1 $DIG = 1,000 mojos`) Citation-DAG pool conservation
+    let dig_pool = if eligible { dig_cat2_gross_mojos } else { 0 };
+    let dig_60 = ((dig_pool as u128 * 6_000) / 10_000) as u64;
+    let dig_25 = ((dig_pool as u128 * 2_500) / 10_000) as u64;
+    let dig_10 = ((dig_pool as u128 * 1_000) / 10_000) as u64;
+    let dig_5 = dig_pool.saturating_sub(dig_60 + dig_25 + dig_10);
+
+    let conserved = (primary_60 + upstream_25 + verifier_10 + mirror_5 == total_royalty)
+        && (total_royalty + net_farmer == gross_pool_reward_mojos)
+        && (dig_60 + dig_25 + dig_10 + dig_5 == dig_pool);
 
     CitationRoyaltySplit {
         capsule_id: capsule_id.to_string(),
         author_did: author_did.to_string(),
         invocation_count: invocation_count.max(1),
+        provenance_stage: provenance_stage.as_str().to_string(),
+        royalty_eligible: eligible,
+        settlement_status: if eligible {
+            "SETTLED_60_25_10_5_CONSERVED".to_string()
+        } else {
+            "WITHHELD_RETRIEVED_BYSTANDER_PROVENANCE".to_string()
+        },
         gross_pool_reward_mojos,
         agent_royalty_bps: agent_royalty_bps.min(1_000),
         total_royalty_mojos: total_royalty,
@@ -431,6 +481,11 @@ pub fn compute_agent_royalty_split(
         verifier_quorum_10pct_mojos: verifier_10,
         dig_archive_mirrors_5pct_mojos: mirror_5,
         net_farmer_bag_mojos: net_farmer,
+        dig_cat2_royalty_pool_mojos: dig_pool,
+        dig_cat2_primary_60pct_mojos: dig_60,
+        dig_cat2_upstream_25pct_mojos: dig_25,
+        dig_cat2_verifier_10pct_mojos: dig_10,
+        dig_cat2_mirrors_5pct_mojos: dig_5,
         value_conserved: conserved,
     }
 }
@@ -621,5 +676,20 @@ mod tests {
             split.total_royalty_mojos + split.net_farmer_bag_mojos,
             875_000_000_000
         );
+
+        let bystander = compute_agent_royalty_split_with_provenance(
+            &cap.id,
+            &cap.author_did,
+            42,
+            875_000_000_000,
+            50,
+            crate::sovereign_stack::ProvenanceStage::Retrieved,
+            25_000,
+        );
+        assert!(bystander.value_conserved);
+        assert!(!bystander.royalty_eligible);
+        assert_eq!(bystander.total_royalty_mojos, 0);
+        assert_eq!(bystander.dig_cat2_royalty_pool_mojos, 0);
+        assert_eq!(bystander.net_farmer_bag_mojos, 875_000_000_000);
     }
 }

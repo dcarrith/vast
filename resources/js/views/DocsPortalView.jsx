@@ -953,8 +953,16 @@ chia plots create2 -k 28 -s 16 -n 4 -t /mnt/nvme0/tmp -d /mnt/jbod0/plots -c <YO
                                     .
                                 </li>
                                 <li>
-                                    <strong>MCP Endpoint</strong>: <code>POST /api/mcp</code> exposes 10 read-only &amp;
-                                    quorum tools plus 4 <code>vast://*</code> resources.
+                                    <strong>MCP &amp; SEP-2640 Skills</strong>: <code>POST /api/mcp</code> negotiates{' '}
+                                    <code>2024-11-05</code>, <code>2025-03-26</code>, and <code>2026-07-28</code>,
+                                    exposing 12 tools, 4 <code>vast://*</code> resources, and 5 SHA-256 pinned{' '}
+                                    <code>SKILL.md</code> playbooks (<code>skills/list</code> &amp; <code>skills/get</code>).
+                                </li>
+                                <li>
+                                    <strong>Sovereign Stack Guardrails</strong>: Ring -1 <code>dolfactory</code> CN-I
+                                    screening (<code>/api/dolfactory/sniff</code>), Ring 0 <code>dthalamus</code>{' '}
+                                    Multi-Gateway Split-View Quorum (<code>/api/dthalamus/quorum/verify</code>), and
+                                    Ring 3 <code>liquidi.sh</code> $DIG CAT2 (10^3 mojos) auto-pricing.
                                 </li>
                                 <li>
                                     <strong>64-Bit Mojos</strong>: Parse <code>*_mojos_str</code> with{' '}

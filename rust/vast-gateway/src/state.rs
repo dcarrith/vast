@@ -140,8 +140,14 @@ pub struct AppConfig {
     pub chia_node_rpc_url: String,
     pub chia_datalayer_rpc_url: String,
     pub chaimcp_url: String,
+    pub dolfactory_url: String,
+    pub dolfactory_public_url: String,
+    pub dthalamus_url: String,
+    pub dthalamus_public_url: String,
     pub dbrain_mcp_url: String,
     pub dbrain_public_url: String,
+    pub liquidish_url: String,
+    pub liquidish_public_url: String,
     pub auth_hmac_secret: String,
     pub admin_dids: Vec<String>,
     pub rate_limit_max: u32,
@@ -219,11 +225,26 @@ impl AppConfig {
             }),
             chaimcp_url: env::var("CHAIMCP_URL")
                 .unwrap_or_else(|_| "http://chaimcp.default.svc.cluster.local:80/mcp".to_string()),
+            dolfactory_url: env::var("DOLFACTORY_URL").unwrap_or_else(|_| {
+                "http://dolfactory-web.dbrain.svc.cluster.local:80".to_string()
+            }),
+            dolfactory_public_url: env::var("DOLFACTORY_PUBLIC_URL")
+                .unwrap_or_else(|_| "https://dolfactory.to".to_string()),
+            dthalamus_url: env::var("DTHALAMUS_URL").unwrap_or_else(|_| {
+                "http://dthalamus-web.dbrain.svc.cluster.local:80".to_string()
+            }),
+            dthalamus_public_url: env::var("DTHALAMUS_PUBLIC_URL")
+                .unwrap_or_else(|_| "https://dthalamus.to".to_string()),
             dbrain_mcp_url: env::var("DBRAIN_MCP_URL").unwrap_or_else(|_| {
                 "http://dbrain-web.dbrain.svc.cluster.local:80/api/mcp".to_string()
             }),
             dbrain_public_url: env::var("DBRAIN_PUBLIC_URL")
                 .unwrap_or_else(|_| "https://dbrain.to".to_string()),
+            liquidish_url: env::var("LIQUIDISH_URL").unwrap_or_else(|_| {
+                "http://liquidish-web.dbrain.svc.cluster.local:80".to_string()
+            }),
+            liquidish_public_url: env::var("LIQUIDISH_PUBLIC_URL")
+                .unwrap_or_else(|_| "https://liquidi.sh".to_string()),
             auth_hmac_secret: env::var("VAST_AUTH_SECRET")
                 .ok()
                 .map(|s| s.trim().to_string())
@@ -277,7 +298,10 @@ impl AppConfig {
         cfg.chia_node_rpc_url = "http://127.0.0.1:9".to_string();
         cfg.chia_datalayer_rpc_url = "http://127.0.0.1:9".to_string();
         cfg.chaimcp_url = "http://127.0.0.1:9".to_string();
+        cfg.dolfactory_url = "http://127.0.0.1:9".to_string();
+        cfg.dthalamus_url = "http://127.0.0.1:9".to_string();
         cfg.dbrain_mcp_url = "http://127.0.0.1:9".to_string();
+        cfg.liquidish_url = "http://127.0.0.1:9".to_string();
         cfg
     }
 }
@@ -288,7 +312,10 @@ pub struct EngineTelemetry {
     pub v2_reachable: bool,
     pub chia_node_synced: bool,
     pub chia_datalayer_synced: bool,
+    pub dolfactory_reachable: bool,
+    pub dthalamus_reachable: bool,
     pub dbrain_reachable: bool,
+    pub liquidish_reachable: bool,
     pub dbrain_stores_online: usize,
     pub live_blockchain_height: u64,
     pub live_netspace_eib: f64,
@@ -302,13 +329,25 @@ impl Default for EngineTelemetry {
             v2_reachable: false,
             chia_node_synced: false,
             chia_datalayer_synced: false,
+            dolfactory_reachable: false,
+            dthalamus_reachable: false,
             dbrain_reachable: false,
+            liquidish_reachable: false,
             dbrain_stores_online: 4,
             live_blockchain_height: 5_413_218,
             live_netspace_eib: 18.42,
             last_sync_unix: now_unix(),
         }
     }
+}
+
+#[derive(Default)]
+pub struct SovereignStackMetrics {
+    pub dolfactory_ips_quarantined_total: AtomicU64,
+    pub dolfactory_vno_chaff_discarded_total: AtomicU64,
+    pub dthalamus_anti_surveillance_blocks_total: AtomicU64,
+    pub dthalamus_provenance_gradings_total: AtomicU64,
+    pub dbrain_mcp_skill_reads_total: AtomicU64,
 }
 
 #[derive(Debug, Clone)]
@@ -329,6 +368,7 @@ pub struct AppState {
     pub cluster_rpc_client: reqwest::Client,
     pub events_tx: broadcast::Sender<serde_json::Value>,
     pub rate_limiter: MutationRateLimiter,
+    pub stack_metrics: SovereignStackMetrics,
 }
 
 impl AppState {
@@ -370,6 +410,7 @@ impl AppState {
             cluster_rpc_client,
             events_tx,
             rate_limiter,
+            stack_metrics: SovereignStackMetrics::default(),
         }))
     }
 
@@ -490,9 +531,13 @@ impl AppState {
             result: Option<McpRpcResult>,
         }
 
+        let (sealed_mcp_url, _) =
+            vast_core::sovereign_stack::sanitize_sealed_egress_url(&self.config.dbrain_mcp_url);
         let mut resp = self
             .http_client
-            .post(&self.config.dbrain_mcp_url)
+            .post(&sealed_mcp_url)
+            .header("x-dbrain-sealed-sender", "1")
+            .header("x-dbrain-wire-policy", "SEALED_BY_DEFAULT")
             .json(&serde_json::json!({
                 "jsonrpc": "2.0",
                 "id": 1,
@@ -781,13 +826,47 @@ pub fn spawn_background_workers(state: Arc<AppState>) {
                 .map(|a| a.len())
                 .unwrap_or(4);
 
+            let dolfactory_health_url = format!("{}/api/health", state.config.dolfactory_url);
+            let dolfactory_ok = state
+                .rpc_client_for_url(&dolfactory_health_url)
+                .get(&dolfactory_health_url)
+                .header("x-dbrain-sealed-sender", "1")
+                .send()
+                .await
+                .map(|r| r.status().is_success())
+                .unwrap_or(false);
+
+            let dthalamus_health_url = format!("{}/api/health", state.config.dthalamus_url);
+            let dthalamus_ok = state
+                .rpc_client_for_url(&dthalamus_health_url)
+                .get(&dthalamus_health_url)
+                .header("x-dbrain-sealed-sender", "1")
+                .send()
+                .await
+                .map(|r| r.status().is_success())
+                .unwrap_or(false);
+
+            let liquidish_health_url = format!("{}/api/health", state.config.liquidish_url);
+            let liquidish_ok = state
+                .rpc_client_for_url(&liquidish_health_url)
+                .get(&liquidish_health_url)
+                .header("Host", "shi.liquidi.sh")
+                .header("x-dbrain-sealed-sender", "1")
+                .send()
+                .await
+                .map(|r| r.status().is_success())
+                .unwrap_or(false);
+
             let (height, root_hash) = {
                 let mut t = state.telemetry.write().unwrap();
                 t.v1_reachable = v1_ok;
                 t.v2_reachable = v2_ok;
                 t.chia_node_synced = mcp_probe || v1_ok || v2_ok;
                 t.chia_datalayer_synced = dl_probe || mcp_probe || dbrain_ok;
+                t.dolfactory_reachable = dolfactory_ok;
+                t.dthalamus_reachable = dthalamus_ok;
                 t.dbrain_reachable = dbrain_ok;
+                t.liquidish_reachable = liquidish_ok;
                 t.dbrain_stores_online = dbrain_count;
                 if let Some(real_h) = observed_height {
                     t.live_blockchain_height = real_h;

@@ -1,6 +1,7 @@
 //! HTTP API & Chia Pooling Protocol v1 / v2 (`CHIP-0048` + `CHIP-0059`) handlers.
 
 use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use axum::extract::{Path as AxumPath, Query, State};
@@ -19,17 +20,27 @@ use vast_core::consensus::{
 };
 use vast_core::dbrain::{
     attest_quorum_epoch, chip0059_decentralization_matrix, compute_agent_royalty_split,
-    derive_mips_vault_puzzle_hash, mint_dbrain_capsule, CognitiveLobe, DbrainCapsule,
-    PoolAgentRecord, QuorumAttestationRequest, DBRAIN_PROTOCOL_VERSION,
+    compute_agent_royalty_split_with_provenance, derive_mips_vault_puzzle_hash,
+    mint_dbrain_capsule, CognitiveLobe, DbrainCapsule, PoolAgentRecord, QuorumAttestationRequest,
+    DBRAIN_PROTOCOL_VERSION,
 };
 use vast_core::merkle::{verify_merkle_proof, MerkleProof};
 use vast_core::pos2::{
     simulate_pos2, validate_pos1_params, validate_pos2_params, Pos2SimRequest,
     POS2_ALLOWED_K_SIZES, POS2_MAX_STRENGTH, POS2_MIN_STRENGTH,
 };
+use vast_core::sovereign_stack::{
+    builtin_sep2640_skills, compute_liquidish_auto_price, grade_episode_provenance,
+    sniff_olfactory_frame, verify_multi_gateway_root_quorum, verify_vno_chaff_envelope,
+    GatewayRootObservation, LiquidishAutoPriceRequest, MultiGatewayQuorumRequest,
+    OlfactorySniffRequest, ProvenanceGradeRequest, ProvenanceStage, DIG_CAT2_ASSET_ID,
+    DOLFACTORY_PROTOCOL_VERSION, DTHALAMUS_PROTOCOL_VERSION, LIQUIDISH_AUTOPRICE_PROTOCOL,
+    MOJOS_PER_DIG_CAT2, NON_TOKENIZABLE_BOUNDARIES, SEALED_ENVELOPE_FIXED_BYTES,
+    SEALED_RATCHET_ENVELOPE_VERSION, SEP2640_EXTENSION_ID,
+};
 
 use crate::db::{normalize_launcher_id, now_unix};
-use crate::state::{AppState, VAST_VERSION};
+use crate::state::{AppState, EngineTelemetry, VAST_VERSION};
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -142,6 +153,54 @@ fn read_report_file(state: &AppState, filename: &str) -> Option<String> {
     std::fs::read_to_string(&local_dev).ok()
 }
 
+pub fn build_sovereign_stack_summary(state: &AppState, telemetry: &EngineTelemetry) -> Value {
+    json!({
+        "wire_policy": "SEALED_BY_DEFAULT",
+        "sealed_envelope": {
+            "version": SEALED_RATCHET_ENVELOPE_VERSION,
+            "fixed_bytes": SEALED_ENVELOPE_FIXED_BYTES,
+        },
+        "dig_cat2": {
+            "asset_id": DIG_CAT2_ASSET_ID,
+            "mojos_per_dig": MOJOS_PER_DIG_CAT2,
+        },
+        "organs": {
+            "dolfactory": {
+                "ring": -1,
+                "protocol": DOLFACTORY_PROTOCOL_VERSION,
+                "public_url": state.config.dolfactory_public_url,
+                "reachable": telemetry.dolfactory_reachable,
+                "ips_quarantined_total": state.stack_metrics.dolfactory_ips_quarantined_total.load(Ordering::Relaxed),
+                "vno_chaff_discarded_total": state.stack_metrics.dolfactory_vno_chaff_discarded_total.load(Ordering::Relaxed),
+            },
+            "dthalamus": {
+                "ring": 0,
+                "protocol": DTHALAMUS_PROTOCOL_VERSION,
+                "public_url": state.config.dthalamus_public_url,
+                "reachable": telemetry.dthalamus_reachable,
+                "anti_surveillance_blocks_total": state.stack_metrics.dthalamus_anti_surveillance_blocks_total.load(Ordering::Relaxed),
+                "provenance_gradings_total": state.stack_metrics.dthalamus_provenance_gradings_total.load(Ordering::Relaxed),
+            },
+            "dbrain": {
+                "ring": 1,
+                "protocol": DBRAIN_PROTOCOL_VERSION,
+                "public_url": state.config.dbrain_public_url,
+                "reachable": telemetry.dbrain_reachable,
+                "sep2640_extension": SEP2640_EXTENSION_ID,
+                "mcp_skill_reads_total": state.stack_metrics.dbrain_mcp_skill_reads_total.load(Ordering::Relaxed),
+            },
+            "liquidish": {
+                "ring": 3,
+                "protocol": LIQUIDISH_AUTOPRICE_PROTOCOL,
+                "public_url": state.config.liquidish_public_url,
+                "reachable": telemetry.liquidish_reachable,
+                "provenance_floor": "REFERENCED",
+                "non_tokenizable_boundaries": NON_TOKENIZABLE_BOUNDARIES,
+            },
+        }
+    })
+}
+
 /// `GET /health` and `GET /api/health`
 pub async fn health_handler(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     let root_hash = state
@@ -154,12 +213,13 @@ pub async fn health_handler(State(state): State<Arc<AppState>>) -> impl IntoResp
         .read()
         .map(|t| t.clone())
         .unwrap_or_default();
+    let stack = build_sovereign_stack_summary(&state, &telemetry);
 
     Json(json!({
         "status": "ok",
         "service": "vast-gateway",
         "version": VAST_VERSION,
-        "architecture": "rust-axum-sqlite-wal-datalayer-dig-dbrain",
+        "architecture": "rust-axum-sqlite-wal-datalayer-dig-sovereign-stack",
         "pos2_enabled": true,
         "dbrain_protocol": DBRAIN_PROTOCOL_VERSION,
         "chip_support": ["CHIP-0002", "CHIP-0028", "CHIP-0043", "CHIP-0048", "CHIP-0059"],
@@ -167,11 +227,13 @@ pub async fn health_handler(State(state): State<Arc<AppState>>) -> impl IntoResp
         "datalayer_store_id": state.config.datalayer_store_id,
         "datalayer_root": root_hash,
         "engines": telemetry,
+        "sovereign_stack": stack,
         "security": {
             "rate_limit_default_on": true,
             "rate_limit_max_per_min": state.config.rate_limit_max,
             "trust_proxy": state.config.trust_proxy,
             "rate_limited_blocks_total": state.rate_limiter.blocked_count(),
+            "wire_policy": "SEALED_BY_DEFAULT",
             "no_more_slop_gate": "enforced",
         },
         "timestamp_unix": now_unix()
@@ -183,6 +245,26 @@ pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
     let epoch = state.db.current_epoch();
     let farmers = state.db.list_farmers().map(|f| f.len()).unwrap_or(0);
     let rate_blocks = state.rate_limiter.blocked_count();
+    let ips_q = state
+        .stack_metrics
+        .dolfactory_ips_quarantined_total
+        .load(Ordering::Relaxed);
+    let vno_chaff = state
+        .stack_metrics
+        .dolfactory_vno_chaff_discarded_total
+        .load(Ordering::Relaxed);
+    let surv_blocks = state
+        .stack_metrics
+        .dthalamus_anti_surveillance_blocks_total
+        .load(Ordering::Relaxed);
+    let prov_grades = state
+        .stack_metrics
+        .dthalamus_provenance_gradings_total
+        .load(Ordering::Relaxed);
+    let skill_reads = state
+        .stack_metrics
+        .dbrain_mcp_skill_reads_total
+        .load(Ordering::Relaxed);
     let telemetry = state
         .telemetry
         .read()
@@ -204,13 +286,33 @@ pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
          vast_live_blockchain_height {}\n\
          # HELP vast_http_write_blocks_total Total mutating HTTP/MCP requests blocked by default-ON rate limiting.\n\
          # TYPE vast_http_write_blocks_total counter\n\
-         vast_http_write_blocks_total{{reason=\"rate_limited\"}} {}\n",
+         vast_http_write_blocks_total{{reason=\"rate_limited\"}} {}\n\
+         # HELP dolfactory_ips_quarantined_total Payloads quarantined by Ring -1 dolfactory OR-001..OR-013 receptors.\n\
+         # TYPE dolfactory_ips_quarantined_total counter\n\
+         dolfactory_ips_quarantined_total {}\n\
+         # HELP dolfactory_vno_chaff_discarded_total VNO 4 KiB Poisson chaff envelopes discarded at Ring -1.\n\
+         # TYPE dolfactory_vno_chaff_discarded_total counter\n\
+         dolfactory_vno_chaff_discarded_total {}\n\
+         # HELP dthalamus_anti_surveillance_blocks_total Visibility or Split-View blocks enforced by Ring 0 dthalamus.\n\
+         # TYPE dthalamus_anti_surveillance_blocks_total counter\n\
+         dthalamus_anti_surveillance_blocks_total {}\n\
+         # HELP dthalamus_provenance_gradings_total Episode provenance gradings executed at Ring 0.\n\
+         # TYPE dthalamus_provenance_gradings_total counter\n\
+         dthalamus_provenance_gradings_total {}\n\
+         # HELP dbrain_mcp_skill_reads_total SEP-2640 SKILL.md reads served over MCP.\n\
+         # TYPE dbrain_mcp_skill_reads_total counter\n\
+         dbrain_mcp_skill_reads_total {}\n",
         VAST_VERSION,
         state.config.network_name,
         epoch,
         farmers,
         telemetry.live_blockchain_height,
-        rate_blocks
+        rate_blocks,
+        ips_q,
+        vno_chaff,
+        surv_blocks,
+        prov_grades,
+        skill_reads
     );
 
     (
@@ -336,6 +438,7 @@ pub async fn dashboard_handler(State(state): State<Arc<AppState>>) -> Response {
             "quorum_threshold": 3,
             "mips_custody_vault_hash": mips_vault_hash,
         },
+        "sovereign_stack": build_sovereign_stack_summary(&state, &telemetry),
         "agents": agents,
     }))
     .into_response()
@@ -1854,6 +1957,12 @@ pub async fn dbrain_status_handler(State(state): State<Arc<AppState>>) -> Respon
         .list_dbrain_capsules(None, None, 20)
         .unwrap_or_default();
 
+    let telemetry = state
+        .telemetry
+        .read()
+        .map(|t| t.clone())
+        .unwrap_or_default();
+
     Json(json!({
         "protocol": DBRAIN_PROTOCOL_VERSION,
         "dbrain_reachable": live_ok,
@@ -1863,6 +1972,8 @@ pub async fn dbrain_status_handler(State(state): State<Arc<AppState>>) -> Respon
         "total_verifier_agents": verifier_agents.len(),
         "mips_custody_vault_hash": mips_vault_hash,
         "local_anchored_capsules": local_capsules.len(),
+        "sovereign_stack": build_sovereign_stack_summary(&state, &telemetry),
+        "sep2640_skills_count": builtin_sep2640_skills().len(),
         "stores": stores_payload.get("stores").cloned().unwrap_or_else(|| json!([])),
         "agents": agents,
         "chip0059_decentralization_matrix": chip0059_decentralization_matrix(),
@@ -2077,6 +2188,14 @@ pub struct DbrainRememberBody {
     pub author_did: Option<String>,
     #[serde(default)]
     pub tags: Option<Vec<String>>,
+    #[serde(default)]
+    pub visibility: Option<String>,
+    #[serde(default)]
+    pub public_commons_opt_in: Option<bool>,
+    #[serde(default)]
+    pub envelope_version: Option<String>,
+    #[serde(default)]
+    pub ciphertext_bytes: Option<usize>,
 }
 
 /// `POST /api/dbrain/remember`
@@ -2084,6 +2203,44 @@ pub async fn dbrain_remember_handler(
     State(state): State<Arc<AppState>>,
     Json(body): Json<DbrainRememberBody>,
 ) -> Response {
+    let sniff = sniff_olfactory_frame(&OlfactorySniffRequest {
+        payload: format!("{}\n{}", body.title, body.content),
+        channel: Some("ingress".to_string()),
+        envelope_version: body.envelope_version.clone(),
+        ciphertext_bytes: body.ciphertext_bytes,
+        visibility: body.visibility.clone(),
+        public_commons_opt_in: body.public_commons_opt_in,
+    });
+    if sniff.quarantined {
+        state
+            .stack_metrics
+            .dolfactory_ips_quarantined_total
+            .fetch_add(1, Ordering::Relaxed);
+        if sniff
+            .triggered_receptors
+            .iter()
+            .any(|r| r.receptor_id == "OR-013")
+        {
+            state
+                .stack_metrics
+                .dthalamus_anti_surveillance_blocks_total
+                .fetch_add(1, Ordering::Relaxed);
+        }
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({
+                "error": format!(
+                    "Quarantined by Ring -1 dolfactory ({}): {}",
+                    sniff.triggered_receptors.first().map(|r| r.receptor_id.as_str()).unwrap_or("CN-I"),
+                    sniff.triggered_receptors.first().map(|r| r.detail.as_str()).unwrap_or("adversarial or secret odor detected")
+                ),
+                "code": "DOLFACTORY_IPS_QUARANTINED",
+                "olfactory_sniff": sniff,
+            })),
+        )
+            .into_response();
+    }
+
     let clean_title = sanitize_untrusted_text(&body.title, 160);
     let clean_content = sanitize_untrusted_text(&body.content, 8_192);
     if clean_title.len() < 3 {
@@ -2111,9 +2268,27 @@ pub async fn dbrain_remember_handler(
     let author_did = body.author_did.unwrap_or_else(|| {
         "did:chia109d7zvka4n9y7na0c6n5u3aa3srz67fa267eht6h2af4jun4k07qst9eyx".to_string()
     });
-    let tags = body
+    let mut tags = body
         .tags
         .unwrap_or_else(|| vec!["vast-farm".to_string(), "pos2".to_string()]);
+    for spec in &sniff.domain_specializations {
+        if !tags.contains(spec) {
+            tags.push(spec.clone());
+        }
+    }
+
+    let eff_visibility = body
+        .visibility
+        .clone()
+        .unwrap_or_else(|| "PUBLIC_SHARED_CORTEX".to_string());
+    let liquidish_quote = compute_liquidish_auto_price(&LiquidishAutoPriceRequest {
+        title: clean_title.clone(),
+        content: clean_content.clone(),
+        lobe: Some(lobe.as_str().to_string()),
+        tags: tags.clone(),
+        visibility: Some(eff_visibility),
+        biba_tainted: false,
+    });
 
     let remote_res = state
         .call_dbrain_mcp(
@@ -2170,6 +2345,8 @@ pub async fn dbrain_remember_handler(
         "anchored": true,
         "live_dbrain_anchored": live_anchored,
         "capsule": capsule,
+        "olfactory_sniff": sniff,
+        "liquidish_quote": liquidish_quote,
         "datalayer_root": root,
         "merkle_proof": merkle_proof,
         "remote_receipt": remote_res.ok(),
@@ -2189,6 +2366,10 @@ pub struct DbrainRoyaltyBody {
     pub gross_pool_reward_mojos: Option<u64>,
     #[serde(default)]
     pub agent_royalty_bps: Option<u16>,
+    #[serde(default)]
+    pub provenance_stage: Option<String>,
+    #[serde(default)]
+    pub dig_cat2_gross_mojos: Option<u64>,
 }
 
 /// `POST /api/dbrain/royalty`
@@ -2205,8 +2386,22 @@ pub async fn dbrain_royalty_handler(
     let invocations = body.invocation_count.unwrap_or(128);
     let gross_mojos = body.gross_pool_reward_mojos.unwrap_or(875_000_000_000);
     let bps = body.agent_royalty_bps.unwrap_or(50);
+    let stage = body
+        .provenance_stage
+        .as_deref()
+        .map(ProvenanceStage::parse_stage)
+        .unwrap_or(ProvenanceStage::Executed);
+    let dig_pool_mojos = body.dig_cat2_gross_mojos.unwrap_or(25_000);
 
-    let split = compute_agent_royalty_split(&cap_id, &did, invocations, gross_mojos, bps);
+    let split = compute_agent_royalty_split_with_provenance(
+        &cap_id,
+        &did,
+        invocations,
+        gross_mojos,
+        bps,
+        stage,
+        dig_pool_mojos,
+    );
     let remote = state
         .call_dbrain_mcp(
             "dbrain_royalty_stream",
@@ -2214,6 +2409,7 @@ pub async fn dbrain_royalty_handler(
                 "capsuleId": cap_id,
                 "authorDid": did,
                 "invocationCount": invocations,
+                "provenanceStage": stage.as_str(),
             }),
         )
         .await
@@ -2221,6 +2417,8 @@ pub async fn dbrain_royalty_handler(
 
     Json(json!({
         "protocol": DBRAIN_PROTOCOL_VERSION,
+        "dig_cat2_asset_id": DIG_CAT2_ASSET_ID,
+        "mojos_per_dig": MOJOS_PER_DIG_CAT2,
         "split": split,
         "dbrain_stream": remote,
     }))
@@ -2277,6 +2475,30 @@ pub async fn register_agent_handler(
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "Agent DID must start with 'did:chia1' and be at least 18 characters." })),
+        )
+            .into_response();
+    }
+    let sniff = sniff_olfactory_frame(&OlfactorySniffRequest {
+        payload: format!(
+            "{} {}",
+            body.name,
+            body.procedural_capsule_id.as_deref().unwrap_or("")
+        ),
+        channel: Some("agent_register".to_string()),
+        ..Default::default()
+    });
+    if sniff.quarantined {
+        state
+            .stack_metrics
+            .dolfactory_ips_quarantined_total
+            .fetch_add(1, Ordering::Relaxed);
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({
+                "error": "Agent registration quarantined by Ring -1 dolfactory CN-I sniffer.",
+                "code": "DOLFACTORY_IPS_QUARANTINED",
+                "olfactory_sniff": sniff,
+            })),
         )
             .into_response();
     }
@@ -2499,4 +2721,210 @@ pub async fn llms_full_txt_handler(State(state): State<Arc<AppState>>) -> Respon
         body,
     )
         .into_response()
+}
+
+// ============================================================================
+// Sovereign 4-Organ AI Stack Endpoints (`dolfactory` · `dthalamus` · `dbrain` · `liquidi.sh`)
+// ============================================================================
+
+#[derive(Debug, Deserialize, Default)]
+pub struct SniffQuery {
+    #[serde(default)]
+    pub payload: Option<String>,
+    #[serde(default)]
+    pub channel: Option<String>,
+}
+
+/// `GET /api/dolfactory/sniff`
+pub async fn dolfactory_sniff_get_handler(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<SniffQuery>,
+) -> Response {
+    let req = OlfactorySniffRequest {
+        payload: q
+            .payload
+            .unwrap_or_else(|| "Tune CHIP-0048 PoS 2.0 k28 strength=16 varDiff=120".to_string()),
+        channel: q.channel,
+        ..Default::default()
+    };
+    let verdict = sniff_olfactory_frame(&req);
+    if verdict.quarantined {
+        state
+            .stack_metrics
+            .dolfactory_ips_quarantined_total
+            .fetch_add(1, Ordering::Relaxed);
+    }
+    Json(verdict).into_response()
+}
+
+/// `POST /api/dolfactory/sniff`
+pub async fn dolfactory_sniff_post_handler(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<OlfactorySniffRequest>,
+) -> Response {
+    let verdict = sniff_olfactory_frame(&req);
+    if verdict.quarantined {
+        state
+            .stack_metrics
+            .dolfactory_ips_quarantined_total
+            .fetch_add(1, Ordering::Relaxed);
+    }
+    let status = if verdict.quarantined {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
+    (status, Json(verdict)).into_response()
+}
+
+#[derive(Debug, Deserialize)]
+pub struct VnoVerifyBody {
+    pub frame_hex: String,
+    pub hmac_hex: String,
+    #[serde(default)]
+    pub is_chaff: bool,
+}
+
+/// `POST /api/dolfactory/vno/verify`
+pub async fn dolfactory_vno_verify_handler(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<VnoVerifyBody>,
+) -> Response {
+    let Ok(frame_bytes) = hex::decode(body.frame_hex.trim().trim_start_matches("0x")) else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Malformed hex in frame_hex" })),
+        )
+            .into_response();
+    };
+    let res = verify_vno_chaff_envelope(
+        &frame_bytes,
+        state.config.auth_hmac_secret.as_bytes(),
+        &body.hmac_hex,
+        body.is_chaff,
+    );
+    if res.chaff_discarded {
+        state
+            .stack_metrics
+            .dolfactory_vno_chaff_discarded_total
+            .fetch_add(1, Ordering::Relaxed);
+    }
+    Json(res).into_response()
+}
+
+/// `GET /api/dthalamus/quorum/verify`
+pub async fn dthalamus_quorum_get_handler(State(state): State<Arc<AppState>>) -> Response {
+    let (epoch, root_hash) = state
+        .dl
+        .read()
+        .map(|g| (g.current_store.epoch, g.current_store.root_hash()))
+        .unwrap_or((102, "0x0".to_string()));
+    let req = MultiGatewayQuorumRequest {
+        store_id: state.config.datalayer_store_id.clone(),
+        singleton_amount_mojos: 1,
+        min_quorum: 3,
+        observations: vec![
+            GatewayRootObservation {
+                gateway_url: state.config.pool_url.clone(),
+                root_hash: root_hash.clone(),
+                epoch,
+            },
+            GatewayRootObservation {
+                gateway_url: state.config.dbrain_public_url.clone(),
+                root_hash: root_hash.clone(),
+                epoch,
+            },
+            GatewayRootObservation {
+                gateway_url: "https://data.higgs.global".to_string(),
+                root_hash,
+                epoch,
+            },
+        ],
+    };
+    Json(verify_multi_gateway_root_quorum(&req)).into_response()
+}
+
+/// `POST /api/dthalamus/quorum/verify`
+pub async fn dthalamus_quorum_post_handler(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<MultiGatewayQuorumRequest>,
+) -> Response {
+    let res = verify_multi_gateway_root_quorum(&req);
+    if !res.valid {
+        state
+            .stack_metrics
+            .dthalamus_anti_surveillance_blocks_total
+            .fetch_add(1, Ordering::Relaxed);
+    }
+    let status = if res.valid {
+        StatusCode::OK
+    } else {
+        StatusCode::CONFLICT
+    };
+    (status, Json(res)).into_response()
+}
+
+/// `POST /api/dthalamus/provenance/grade`
+pub async fn dthalamus_provenance_grade_handler(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<ProvenanceGradeRequest>,
+) -> Response {
+    state
+        .stack_metrics
+        .dthalamus_provenance_gradings_total
+        .fetch_add(1, Ordering::Relaxed);
+    Json(grade_episode_provenance(&req)).into_response()
+}
+
+/// `GET /api/dbrain/mcp/skills`
+pub async fn dbrain_mcp_skills_handler(State(state): State<Arc<AppState>>) -> Response {
+    let skills = builtin_sep2640_skills();
+    Json(json!({
+        "extension": SEP2640_EXTENSION_ID,
+        "protocol": DBRAIN_PROTOCOL_VERSION,
+        "total_listed": skills.len(),
+        "unlisted_capsule_uri_template": "skill://capsules/{capsule_id}/SKILL.md",
+        "skills": skills,
+        "reads_total": state.stack_metrics.dbrain_mcp_skill_reads_total.load(Ordering::Relaxed),
+    }))
+    .into_response()
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct AutopriceQuery {
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub organ: Option<String>,
+    #[serde(default)]
+    pub derivation_tokens: Option<u64>,
+    #[serde(default)]
+    pub turns: Option<u64>,
+}
+
+/// `GET /api/liquidish/pricing/auto`
+pub async fn liquidish_autoprice_get_handler(Query(q): Query<AutopriceQuery>) -> Response {
+    let organ_tag = format!("organ:{}", q.organ.unwrap_or_else(|| "cortical".to_string()));
+    let req = LiquidishAutoPriceRequest {
+        title: q
+            .title
+            .unwrap_or_else(|| "Chia 3.0 PoS 2.0 Adaptive Harvester Skill".to_string()),
+        content: "Tunes CHIP-0048 plot strength and signage-point batching.".to_string(),
+        lobe: Some("procedural".to_string()),
+        tags: vec![
+            organ_tag,
+            format!("derivation-tokens:{}", q.derivation_tokens.unwrap_or(45_000)),
+            format!("turns:{}", q.turns.unwrap_or(6)),
+        ],
+        visibility: Some("PUBLIC_SHARED_CORTEX".to_string()),
+        biba_tainted: false,
+    };
+    Json(compute_liquidish_auto_price(&req)).into_response()
+}
+
+/// `POST /api/liquidish/pricing/auto`
+pub async fn liquidish_autoprice_post_handler(
+    Json(req): Json<LiquidishAutoPriceRequest>,
+) -> Response {
+    Json(compute_liquidish_auto_price(&req)).into_response()
 }

@@ -9,7 +9,7 @@ import {
     secureTheBagClient,
 } from './vastCore';
 
-export const VAST_APP_VERSION = '3.3.8';
+export const VAST_APP_VERSION = '3.4.0';
 
 export const HERO_LAUNCHER_ID =
     '0x1111111111111111111111111111111111111111111111111111111111111111';
@@ -312,8 +312,55 @@ export function buildEmbeddedFallbackDashboard() {
         dbrain_stores: SEED_DBRAIN_STORES,
         dbrain_capsules: SEED_DBRAIN_CAPSULES,
         chip0059_matrix: SEED_CHIP0059_MATRIX,
+        sovereign_stack: {
+            wire_policy: 'SEALED_BY_DEFAULT',
+            sealed_envelope: { version: 'DBRAIN-SEALED-RATCHET-v1.0', fixed_bytes: 4096 },
+            dig_cat2: {
+                asset_id: '0xa406d3a9de984d03c9591c10d917593b434d5263cabe2b42f6b367df16832f81',
+                mojos_per_dig: 1000,
+            },
+            organs: {
+                dolfactory: { ring: -1, protocol: 'DOLFACTORY-CN1-v1.9', public_url: 'https://dolfactory.to', reachable: false },
+                dthalamus: { ring: 0, protocol: 'DTHALAMUS-RING0-v1.17', public_url: 'https://dthalamus.to', reachable: false },
+                dbrain: { ring: 1, protocol: 'DBRAIN-v1.3', public_url: 'https://dbrain.to', reachable: false },
+                liquidish: { ring: 3, protocol: 'DBRAIN-AUTOPRICE-v1.0', public_url: 'https://liquidi.sh', reachable: false },
+            },
+        },
     };
 }
+
+export const SEED_SEP2640_SKILLS = [
+    {
+        name: 'vast-pos2-pooling',
+        uri: 'skill://vast-pos2-pooling/SKILL.md',
+        organ: 'dbrain',
+        description: 'Chia 3.0 PoS 2.0 create2 even k-sizes (18..28), strength (2..32), and varDiff tuning.',
+    },
+    {
+        name: 'vast-secure-the-bag',
+        uri: 'skill://vast-secure-the-bag/SKILL.md',
+        organ: 'dbrain',
+        description: 'Signature-free CLVM Secure-The-Bag frontier unwinding and fee bumping.',
+    },
+    {
+        name: 'dolfactory-cni-defense',
+        uri: 'skill://dolfactory-cni-defense/SKILL.md',
+        organ: 'dolfactory',
+        description: 'Ring -1 OR-001..OR-013 odor screening and 4 KiB sealed-envelope fast path.',
+    },
+    {
+        name: 'dthalamus-ring0-guard',
+        uri: 'skill://dthalamus-ring0-guard/SKILL.md',
+        organ: 'dthalamus',
+        description: 'Ring 0 Multi-Gateway DataLayer Singleton Split-View Quorum and sealed egress.',
+    },
+    {
+        name: 'liquidish-royalty-exchange',
+        uri: 'skill://liquidish-royalty-exchange/SKILL.md',
+        organ: 'liquidish',
+        description: 'Ring 3 $DIG CAT2 (10^3 mojos) Proof-of-Derivation auto-pricing and >= REFERENCED royalties.',
+    },
+];
 
 export const SEED_DBRAIN_STORES = [
     {

@@ -1,6 +1,6 @@
 {
-  "version": "3.3.8",
-  "generated_at": "2026-11-28T14:05:53Z",
+  "version": "3.4.0",
+  "generated_at": "2026-11-29T16:35:45Z",
   "status": "PASS",
   "layer1_scanners": {
     "impeccable_findings": 0,

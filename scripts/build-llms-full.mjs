@@ -23,7 +23,7 @@ export function generateLlmsDocuments(appVersion) {
 ## Core Agent & Developer Entrypoints
 - [Complete Single-File Agent Reference](/llms-full.txt): Full Chia 3.0 pooling, \`Secure-The-Bag\` unwinding, Coinset L1 RPC, MCP tools/resources, and security guardrails.
 - [Verified Consensus Constants JSON](/api/consensus/constants): Machine-readable mojo units, CLVM block/tx cost limits, genesis challenges, condition opcodes, and uncurried puzzle module hashes.
-- [Model Context Protocol (\`2025-03-26\`)](/api/mcp): Streamable HTTP JSON-RPC 2.0 server exposing 10 \`vast_*\` tools and 4 \`vast://*\` resources.
+- [Model Context Protocol (\`2025-03-26\` / \`2026-07-28\` + \`SEP-2640\`)](/api/mcp): Streamable HTTP JSON-RPC 2.0 server exposing 12 \`vast_*\` tools, 4 \`vast://*\` resources, and 5 SHA-256 pinned \`SEP-2640\` \`SKILL.md\` playbooks (\`skills/list\`, \`skills/get\`, \`resources/directory/read\`).
 - [Serverless Air-Gapped DIG dApp](/dApp/index.html): Self-contained browser capsule (\`dig://${storeId.slice(2)}/dApp/index.html\`) with opt-in Coinset L1 verification and human-confirmed \`push_tx\`.
 - [DIG Capsule Asset Manifest](/dApp/dig.json): SHA-256 integrity hashes for \`/dApp/index.html\`, \`/wasm/vast_core.wasm\`, \`/llms.txt\`, and \`/llms-full.txt\`.
 `;
@@ -58,7 +58,7 @@ export function generateLlmsDocuments(appVersion) {
 
 ## 2. Verified Chia Consensus Constants (\`GET /api/consensus/constants\`)
 
-- **Mojo Precision**: \`1 XCH = 1,000,000,000,000\` mojos (\`10^12\`); \`1 CAT = 1,000\` mojos.
+- **Mojo Precision**: \`1 XCH = 1,000,000,000,000\` mojos (\`10^12\`); \`1 $DIG CAT2 = 1,000\` mojos (\`10^3\`, 3 decimal places — never \`10^12\`, canonical Asset ID \`0xa406d3a9de984d03c9591c10d917593b434d5263cabe2b42f6b367df16832f81\`).
 - **Lossless \`uint64\` Invariant**: Values \`> 9,007,199,254,740,991\` (\`Number.MAX_SAFE_INTEGER\`, ~9,007.199 XCH) lose odd-mojo precision in IEEE-754 \`float64\`. Always read \`*_mojos_str\` fields in JSON or parse with \`BigInt\` / \`u64\`.
 - **CLVM Cost Limits**:
   - \`MAX_BLOCK_COST_CLVM = 11,000,000,000\`
@@ -103,12 +103,15 @@ export function generateLlmsDocuments(appVersion) {
 - \`POST /v2/auth\`, \`GET|POST|PUT /v2/farmer\`, \`POST /v2/partial\`: Farmer registration, \`chia-blockchain#21479\` null-signature backcompat \`PUT\`, and PoS 2.0 partial intake (\`k18..k28\` even, strength \`2..32\`).
 - \`GET /api/bags\`, \`GET /api/bags/{bag_id}\`, \`POST /api/bags/unwind\`: Inspect Secure-The-Bag trees and generate signature-free \`SpendBundle\` JSON (\`spent_puzzle_hashes\` supported).
 - \`GET /api/dl/root\`, \`GET /api/dl/snapshot\`, \`GET /api/dl/diff\`, \`GET /api/dl/proof/{*target}\`, \`POST /api/dl/verify\`: Chia DataLayer SHA-256 Merkle store & stateless proof verification.
+- \`GET|POST /api/dolfactory/sniff\` & \`POST /api/dolfactory/vno/verify\`: Ring \`-1\` \`dolfactory\` (\`OR-001..OR-013\`) odor sniffer, \`4,096 B\` \`DBRAIN-SEALED-RATCHET-v1.0\` fast-path exemption, and VNO Poisson chaff drop.
+- \`GET|POST /api/dthalamus/quorum/verify\` & \`POST /api/dthalamus/provenance/grade\`: Ring \`0\` \`dthalamus\` Multi-Gateway DataLayer Singleton Split-View Quorum (\`GATEWAY_SPLIT_VIEW_QUARANTINED\` fraud receipt) and \`RETRIEVED -> REFERENCED -> EXECUTED\` provenance grader.
+- \`GET /api/dbrain/mcp/skills\` & \`GET|POST /api/liquidish/pricing/auto\`: Ring \`1\` \`SEP-2640\` skills catalog and Ring \`3\` \`liquidi.sh\` \`$DIG\` CAT2 (\`10^3\` mojos) Proof-of-Derivation auto-pricing.
 - \`GET /api/consensus/constants\`: Verified Chia & pool consensus JSON bundle.
 - \`GET /api/stream\`: Unbuffered Streamable HTTP NDJSON telemetry (\`?frames=N\` supported).
 
 ---
 
-## 5. Model Context Protocol (\`POST /api/mcp\`, Version \`2025-03-26\`)
+## 5. Model Context Protocol (\`POST /api/mcp\`, Revisions \`2024-11-05\` / \`2025-03-26\` / \`2026-07-28\` + \`SEP-2640\`)
 
 ### Tools (\`tools/list\` / \`tools/call\`)
 1. \`vast_pool_status\`: Live poolspace, PoS 2.0 share, DataLayer Merkle root, and \`network_verified\` status.
@@ -117,10 +120,20 @@ export function generateLlmsDocuments(appVersion) {
 4. \`vast_pos2_simulator\`: \`CHIP-0048\` / \`chia plots create2\` simulator (\`k=18..28\`, \`strength=2..32\`).
 5. \`vast_inspect_bag\`: Inspect bag & build frontier-pruned \`SpendBundle\` (\`bag_id\`, \`target_puzzle_hash\`, \`spent_puzzle_hashes\`).
 6. \`vast_dl_diff\`: Current epoch DataLayer KV diff & DIG manifest.
-7. \`vast_dbrain_status\`: \`DBRAIN-v1.3\` Verifier Quorum & \`CHIP-0059\` decentralization matrix.
+7. \`vast_dbrain_status\`: \`DBRAIN-v1.3\` Verifier Quorum, 4-Organ Sovereign Stack telemetry, & \`CHIP-0059\` decentralization matrix.
 8. \`vast_dbrain_recall\`: Search signed 5-lobe cognitive pooling capsules.
-9. \`vast_dbrain_remember\`: Sanitize, sign, and anchor a \`DBRAIN-v1.3\` capsule.
+9. \`vast_dbrain_remember\`: Screen via Ring \`-1\` \`dolfactory\`, sign, and anchor a \`DBRAIN-v1.3\` capsule.
 10. \`vast_quorum_attest\`: Execute \`<= 120s\` M-of-N \`CHIP-0043\` MIPS + WOTS+ PQC bag attestation.
+11. \`vast_sovereign_stack_audit\`: Execute Ring \`-1\` \`dolfactory\` \`OR-001..OR-013\` odor screening and Ring \`0\` \`dthalamus\` Multi-Gateway Split-View Quorum check.
+12. \`vast_liquidish_autoprice\`: Compute Ring \`3\` \`liquidi.sh\` \`$DIG\` CAT2 (\`10^3\` mojos) Proof-of-Derivation quote and \`>= REFERENCED\` Citation-DAG 60/25/10/5 split.
+
+### Dual-Mode \`SEP-2640\` Skills (\`skills/list\`, \`skills/get\`, \`resources/directory/read\`)
+- \`skill://vast-pos2-pooling/SKILL.md\`
+- \`skill://vast-secure-the-bag/SKILL.md\`
+- \`skill://dolfactory-cni-defense/SKILL.md\`
+- \`skill://dthalamus-ring0-guard/SKILL.md\`
+- \`skill://liquidish-royalty-exchange/SKILL.md\`
+- \`skill://capsules/{capsule_id}/SKILL.md\` (unlisted on-demand synthesis for verified \`procedural\` capsules)
 
 ### Resources (\`resources/list\` / \`resources/read\`)
 - \`vast://guide/pooling-v2\` (\`text/markdown\`)

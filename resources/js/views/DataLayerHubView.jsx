@@ -58,6 +58,24 @@ const MCP_PRESETS = [
         args: {},
     },
     {
+        id: 'vast_sovereign_stack_audit',
+        label: 'vast_sovereign_stack_audit',
+        method: 'tools/call',
+        args: { payload: 'Tune CHIP-0048 PoS 2.0 k28 strength=16 varDiff=120' },
+    },
+    {
+        id: 'vast_liquidish_autoprice',
+        label: 'vast_liquidish_autoprice',
+        method: 'tools/call',
+        args: { organ: 'thalamus', derivation_tokens: 60000, turns: 6, provenance_stage: 'EXECUTED' },
+    },
+    {
+        id: 'skills/list',
+        label: 'skills/list (SEP-2640)',
+        method: 'skills/list',
+        args: {},
+    },
+    {
         id: 'resources/list',
         label: 'resources/list',
         method: 'resources/list',
@@ -503,7 +521,7 @@ export default function DataLayerHubView({
         },
         {
             id: 'mcp',
-            label: '03 // Agentic MCP (2025-03-26)',
+            label: '03 // Agentic MCP (2025-03-26 / SEP-2640)',
             render: () => (
                 <div className="space-y-4 font-mono text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-green-500/25 bg-green-500/[0.05] px-3 py-2">
