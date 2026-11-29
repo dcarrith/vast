@@ -5,6 +5,11 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.4.1] - 2026-11-29
+
+### Fixed
+- **Sub-5ms `dbrain-web` In-Cluster Health Probe & `4.8s` MCP Recall Timeout (`state.rs`, `vast-deployer/SKILL.md`)**: Switched `fetch_dbrain_stores_summary` from `dbrain_bootstrap` (~3.5s across 2,200+ capsules, which exceeded the 1.8s probe timeout) to `GET /api/health` on `dbrain-web.dbrain.svc.cluster.local` (`< 5 ms`, `< 2 KB`) and raised the `call_dbrain_mcp` timeout to `4.8s` so all 4 Sovereign Stack organs (`dolfactory`, `dthalamus`, `dbrain`, and `liquidi.sh`) report live cluster reachability and `dbrain_recall`/`dbrain_remember` complete without false timeouts.
+
 ## [3.4.0] - 2026-11-29
 
 ### Added

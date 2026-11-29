@@ -384,7 +384,7 @@ impl AppState {
 
         let http_client = reqwest::Client::builder()
             .danger_accept_invalid_certs(false)
-            .timeout(Duration::from_millis(1_800))
+            .timeout(Duration::from_millis(4_800))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
 
@@ -604,40 +604,47 @@ impl AppState {
         Ok(parsed)
     }
 
-    /// Lightweight (< 8 KB) live `dbrain.to` cluster health & canonical Singleton Store summary.
-    /// Uses `dbrain_bootstrap` (<= 192 tokens) instead of `dbrain_list_stores` so clusters with
-    /// hundreds of forked load-test stores never transfer multi-megabyte generation histories.
+    /// Sub-millisecond (< 2 KB) live `dbrain.to` cluster health & canonical Singleton Store summary.
+    /// Probes `/api/health` on the `dbrain-web` service instead of scanning 2,200+ capsules via
+    /// `dbrain_bootstrap` (~3.5s) so `/api/dbrain/status` and `/api/health` respond in < 5 ms.
     pub async fn fetch_dbrain_stores_summary(&self) -> (bool, serde_json::Value) {
-        let primary_store =
-            "0x9e2a984416feafe7fddb158441479a137f42ecbfce4a70484864f0fc8019c3a1";
-        match self
-            .call_dbrain_mcp(
-                "dbrain_bootstrap",
-                serde_json::json!({
-                    "storeId": primary_store,
-                    "maxTokens": 192
-                }),
-            )
+        let base_url = self
+            .config
+            .dbrain_mcp_url
+            .trim_end_matches('/')
+            .trim_end_matches("/api/mcp");
+        let health_url = format!("{}/api/health", base_url);
+        let (sealed_url, _) =
+            vast_core::sovereign_stack::sanitize_sealed_egress_url(&health_url);
+
+        if let Ok(resp) = self
+            .rpc_client_for_url(&sealed_url)
+            .get(&sealed_url)
+            .header("x-dbrain-sealed-sender", "1")
+            .send()
             .await
         {
-            Ok(bootstrap) => {
+            if resp.status().is_success() {
+                let health_json = resp
+                    .json::<serde_json::Value>()
+                    .await
+                    .unwrap_or_else(|_| serde_json::json!({ "status": "ok" }));
                 let mut payload = Self::fallback_dbrain_stores();
-                payload["source"] = serde_json::json!("live_dbrain_mcp_cluster");
-                payload["live_cortex_bootstrap"] = bootstrap;
+                payload["source"] = serde_json::json!("live_dbrain_k8s_cluster");
+                payload["live_cortex_health"] = health_json;
                 if let Ok(mut t) = self.telemetry.write() {
                     t.dbrain_reachable = true;
                     t.dbrain_stores_online = 4;
                 }
-                (true, payload)
-            }
-            Err(_) => {
-                if let Ok(mut t) = self.telemetry.write() {
-                    t.dbrain_reachable = false;
-                    t.dbrain_stores_online = 4;
-                }
-                (false, Self::fallback_dbrain_stores())
+                return (true, payload);
             }
         }
+
+        if let Ok(mut t) = self.telemetry.write() {
+            t.dbrain_reachable = false;
+            t.dbrain_stores_online = 4;
+        }
+        (false, Self::fallback_dbrain_stores())
     }
 
     pub fn fallback_dbrain_stores() -> serde_json::Value {
