@@ -58,7 +58,7 @@ RUN node scripts/build-llms-full.mjs && \
 # -----------------------------------------------------------------------------
 FROM alpine:3.21 AS runtime
 
-ARG VAST_VERSION="3.4.1"
+ARG VAST_VERSION="3.5.0"
 ARG VAST_GIT_SHA="dev"
 ARG VAST_BUILD_DATE="unknown"
 

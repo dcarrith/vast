@@ -348,6 +348,14 @@ pub struct SovereignStackMetrics {
     pub dthalamus_anti_surveillance_blocks_total: AtomicU64,
     pub dthalamus_provenance_gradings_total: AtomicU64,
     pub dbrain_mcp_skill_reads_total: AtomicU64,
+    pub http_in_flight_requests: AtomicU64,
+    pub dapp_requests_total: AtomicU64,
+    pub dig_manifest_requests_total: AtomicU64,
+    pub datalayer_proof_requests_total: AtomicU64,
+    pub cors_peer_dapp_requests_total: AtomicU64,
+    pub pool_protocol_requests_total: AtomicU64,
+    pub mcp_requests_total: AtomicU64,
+    pub web_api_requests_total: AtomicU64,
 }
 
 #[derive(Debug, Clone)]

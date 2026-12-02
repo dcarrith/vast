@@ -7,7 +7,7 @@ metadata:
     app: vast
     tier: web
     runtime: rust-axum-v3
-    app.kubernetes.io/version: "3.4.1"
+    app.kubernetes.io/version: "3.5.0"
 spec:
   replicas: 2
   strategy:
@@ -21,15 +21,19 @@ spec:
       tier: web
   template:
     metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
       labels:
         app: vast
         tier: web
         runtime: rust-axum-v3
-        app.kubernetes.io/version: "3.4.1"
+        app.kubernetes.io/version: "3.5.0"
     spec:
       initContainers:
         - name: fix-pvc-ownership
-          image: vast-pool:v3.4.1
+          image: vast-pool:v3.5.0
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 0
@@ -42,7 +46,7 @@ spec:
               mountPath: /var/lib/vast
       containers:
         - name: vast-gateway
-          image: vast-pool:v3.4.1
+          image: vast-pool:v3.5.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -95,6 +99,11 @@ spec:
               readOnly: true
             - name: vast-storage
               mountPath: /var/lib/vast
+          resizePolicy:
+            - resourceName: cpu
+              restartPolicy: NotRequired
+            - resourceName: memory
+              restartPolicy: NotRequired
           resources:
             requests:
               memory: "24Mi"

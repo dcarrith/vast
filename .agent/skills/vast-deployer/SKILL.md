@@ -63,11 +63,15 @@ Every `vast-deployer` rollout MUST follow Semantic Versioning 2.0.0 (`https://se
 ./.agent/skills/vast-deployer/scripts/no-more-slop.sh
 ```
 
-### 5. Build and Deploy Immutable SemVer Release to `kind`
+### 5. Build and Deploy Immutable SemVer Release to `kind` (Includes Grafana Dashboards)
 ```bash
 # Deploy current VERSION (or pass --bump patch|minor|major and --tag)
 ./.agent/skills/vast-deployer/scripts/deploy.sh --tag
+
+# Hot-reload only the vast.farm & Decentralized dApp Grafana dashboards into https://grafana.cerebreal.ai:
+bash /Users/dcarrith/Repositories/vast/observability/provision-dashboards.sh
 ```
+See `observability/OBSERVABILITY.md` for full details on `vast-01-chia-pool-overview.json` and `vast-02-decentralized-dapp-dig.json`.
 
 ### 6. Container Security Scan (`trivy image vast-pool:v<VERSION>`)
 ```bash

@@ -7,6 +7,7 @@ pub mod state;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use axum::extract::{ConnectInfo, Request as AxumRequest, State};
@@ -155,6 +156,88 @@ async fn enforce_mutation_rate_limit(
     next.run(req).await
 }
 
+struct InFlightGuard {
+    state: Arc<AppState>,
+}
+
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        self.state
+            .stack_metrics
+            .http_in_flight_requests
+            .fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+async fn record_gateway_and_dapp_telemetry(
+    State(state): State<Arc<AppState>>,
+    req: AxumRequest,
+    next: Next,
+) -> Response {
+    let path = req.uri().path().to_string();
+    if path == "/metrics" {
+        return next.run(req).await;
+    }
+
+    state
+        .stack_metrics
+        .http_in_flight_requests
+        .fetch_add(1, Ordering::Relaxed);
+    let _inflight = InFlightGuard {
+        state: state.clone(),
+    };
+
+    if let Some(origin) = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
+        let orig = origin.trim();
+        if !orig.is_empty() && !orig.contains("vast.farm") {
+            state
+                .stack_metrics
+                .cors_peer_dapp_requests_total
+                .fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    if path == "/dig.json" || path == "/dApp/dig.json" {
+        state
+            .stack_metrics
+            .dig_manifest_requests_total
+            .fetch_add(1, Ordering::Relaxed);
+    } else if path == "/dApp" || path.starts_with("/dApp/") {
+        state
+            .stack_metrics
+            .dapp_requests_total
+            .fetch_add(1, Ordering::Relaxed);
+    } else if path.starts_with("/api/dl/") {
+        state
+            .stack_metrics
+            .datalayer_proof_requests_total
+            .fetch_add(1, Ordering::Relaxed);
+    } else if path == "/api/mcp" {
+        state
+            .stack_metrics
+            .mcp_requests_total
+            .fetch_add(1, Ordering::Relaxed);
+    } else if path.starts_with("/v2/")
+        || path.starts_with("/api/v2/")
+        || matches!(
+            path.as_str(),
+            "/pool_info" | "/api/pool_info" | "/farmer" | "/api/farmer" | "/partial" | "/api/partial"
+        )
+    {
+        state
+            .stack_metrics
+            .pool_protocol_requests_total
+            .fetch_add(1, Ordering::Relaxed);
+    } else {
+        state
+            .stack_metrics
+            .web_api_requests_total
+            .fetch_add(1, Ordering::Relaxed);
+    }
+
+    next.run(req).await
+}
+
 pub fn build_router(state: Arc<AppState>) -> Router {
     // Open CORS so serverless DIG Network (`dig://`), IPFS, and local file dApp clients can
     // fetch DataLayer roots, Merkle proofs, and MCP tools directly from any origin!
@@ -298,6 +381,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .layer(middleware::from_fn_with_state(
             state.clone(),
             enforce_mutation_rate_limit,
+        ))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            record_gateway_and_dapp_telemetry,
         ))
         .with_state(state);
 

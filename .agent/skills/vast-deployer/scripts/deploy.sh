@@ -188,6 +188,7 @@ if [ "$DEPLOY_SCANNERS" = false ]; then
 fi
 
 echo "Applying Vast.Farm v${VERSION} Kubernetes manifests..."
+kubectl delete hpa vast-web-hpa -n "$NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
 kubectl apply -f "$K8S_DIR"
 
 kubectl annotate deployment/vast-web deployment/vast-engine deployment/vast-engine-v2 \
@@ -210,6 +211,11 @@ kubectl rollout status deployment/vast-web -n "$NAMESPACE" --timeout=120s
 echo "Verifying Chia Pooling Engines (v1 -> ${ENGINE_IMAGE}, PoS 2.0 v2 -> ${ENGINE_V2_IMAGE})..."
 kubectl rollout status deployment/vast-engine -n "$NAMESPACE" --timeout=180s
 kubectl rollout status deployment/vast-engine-v2 -n "$NAMESPACE" --timeout=180s
+
+if kubectl get ns monitoring >/dev/null 2>&1 && [ -f "$REPO_ROOT/observability/provision-dashboards.sh" ]; then
+    echo "Provisioning vast.farm & Decentralized Pool dApp Grafana dashboards into central 'monitoring' stack..."
+    bash "$REPO_ROOT/observability/provision-dashboards.sh"
+fi
 
 if [ "$CREATE_GIT_TAG" = true ]; then
     if git rev-parse "v${VERSION}" >/dev/null 2>&1; then

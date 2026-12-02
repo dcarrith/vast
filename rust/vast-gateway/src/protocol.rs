@@ -243,33 +243,63 @@ pub async fn health_handler(State(state): State<Arc<AppState>>) -> impl IntoResp
 /// `GET /metrics` — Prometheus / OpenMetrics text exposition for SOC & NoMoreSlop verification.
 pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
     let epoch = state.db.current_epoch();
-    let farmers = state.db.list_farmers().map(|f| f.len()).unwrap_or(0);
+    let farmer_list = state.db.list_farmers().unwrap_or_default();
+    let farmers = farmer_list.len();
+    let raw_space_tib: f64 = farmer_list.iter().map(|f| f.raw_tib).sum();
+    let effective_pos2_tib: f64 = farmer_list.iter().map(|f| f.effective_tib).sum();
+    let pos1_pts: u64 = farmer_list.iter().map(|f| f.pos1_points).sum();
+    let pos2_pts: u64 = farmer_list.iter().map(|f| f.pos2_points).sum();
+    let total_pts = (pos1_pts + pos2_pts).max(1);
+    let pos2_share_pct = ((pos2_pts as f64) / (total_pts as f64) * 1000.0).round() / 10.0;
+    let total_blocks: u64 = farmer_list.iter().map(|f| f.blocks_won).sum();
+    let bags_count = state.db.list_bags().map(|b| b.len()).unwrap_or(0);
+    let agents_count = state.db.list_agents().map(|a| a.len()).unwrap_or(0);
+
+    let (dl_kv_entries, dig_tracked_files) = state
+        .dl
+        .read()
+        .map(|g| (g.current_store.entries.len(), g.dig_files.len()))
+        .unwrap_or((0, 0));
+
+    let dapp_index_path = std::path::Path::new(&state.config.static_dapp_dir).join("index.html");
+    let dapp_bundle_bytes = std::fs::metadata(&dapp_index_path)
+        .map(|m| m.len())
+        .unwrap_or(0);
+    let dapp_ready: u8 = if dapp_bundle_bytes > 0 && dig_tracked_files > 0 { 1 } else { 0 };
+
     let rate_blocks = state.rate_limiter.blocked_count();
-    let ips_q = state
-        .stack_metrics
-        .dolfactory_ips_quarantined_total
-        .load(Ordering::Relaxed);
-    let vno_chaff = state
-        .stack_metrics
-        .dolfactory_vno_chaff_discarded_total
-        .load(Ordering::Relaxed);
-    let surv_blocks = state
-        .stack_metrics
-        .dthalamus_anti_surveillance_blocks_total
-        .load(Ordering::Relaxed);
-    let prov_grades = state
-        .stack_metrics
-        .dthalamus_provenance_gradings_total
-        .load(Ordering::Relaxed);
-    let skill_reads = state
-        .stack_metrics
-        .dbrain_mcp_skill_reads_total
-        .load(Ordering::Relaxed);
+    let sm = &state.stack_metrics;
+    let ips_q = sm.dolfactory_ips_quarantined_total.load(Ordering::Relaxed);
+    let vno_chaff = sm.dolfactory_vno_chaff_discarded_total.load(Ordering::Relaxed);
+    let surv_blocks = sm.dthalamus_anti_surveillance_blocks_total.load(Ordering::Relaxed);
+    let prov_grades = sm.dthalamus_provenance_gradings_total.load(Ordering::Relaxed);
+    let skill_reads = sm.dbrain_mcp_skill_reads_total.load(Ordering::Relaxed);
+    let in_flight = sm.http_in_flight_requests.load(Ordering::Relaxed);
+    let sat_ratio = (in_flight as f64) / 64.0;
+    let dapp_reqs = sm.dapp_requests_total.load(Ordering::Relaxed);
+    let dig_reqs = sm.dig_manifest_requests_total.load(Ordering::Relaxed);
+    let dl_reqs = sm.datalayer_proof_requests_total.load(Ordering::Relaxed);
+    let cors_peer_reqs = sm.cors_peer_dapp_requests_total.load(Ordering::Relaxed);
+    let pool_reqs = sm.pool_protocol_requests_total.load(Ordering::Relaxed);
+    let mcp_reqs = sm.mcp_requests_total.load(Ordering::Relaxed);
+    let web_reqs = sm.web_api_requests_total.load(Ordering::Relaxed);
+
     let telemetry = state
         .telemetry
         .read()
         .map(|t| t.clone())
         .unwrap_or_default();
+    let netspace_tib = telemetry.live_netspace_eib * 1_048_576.0;
+    let expected_blocks_day = if netspace_tib > 0.0 {
+        (effective_pos2_tib / netspace_tib) * 4608.0
+    } else {
+        0.0
+    };
+    let etw_hours = if expected_blocks_day > 0.0 {
+        ((24.0 / expected_blocks_day) * 10.0).round() / 10.0
+    } else {
+        999.0
+    };
 
     let body = format!(
         "# HELP vast_gateway_info Vast.Farm Rust Gateway build metadata.\n\
@@ -278,9 +308,76 @@ pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
          # HELP vast_datalayer_epoch Active Chia DataLayer Merkle epoch.\n\
          # TYPE vast_datalayer_epoch gauge\n\
          vast_datalayer_epoch {}\n\
+         # HELP vast_datalayer_kv_entries Total Merkle KV entries in the Chia DataLayer Singleton store.\n\
+         # TYPE vast_datalayer_kv_entries gauge\n\
+         vast_datalayer_kv_entries {}\n\
+         # HELP vast_dapp_capsule_ready Whether the serverless DIG Network Capsule (/dApp/index.html + dig.json) is verified on disk.\n\
+         # TYPE vast_dapp_capsule_ready gauge\n\
+         vast_dapp_capsule_ready {}\n\
+         # HELP vast_dapp_bundle_bytes Byte size of the self-contained /dApp/index.html DIG Network bundle.\n\
+         # TYPE vast_dapp_bundle_bytes gauge\n\
+         vast_dapp_bundle_bytes {}\n\
+         # HELP vast_dapp_tracked_files SHA-256 content-addressed files in the DIG capsule manifest.\n\
+         # TYPE vast_dapp_tracked_files gauge\n\
+         vast_dapp_tracked_files {}\n\
+         # HELP vast_dapp_cors_peer_requests_total Cross-origin requests served to external dig://, IPFS, or offline file:// dApp peers.\n\
+         # TYPE vast_dapp_cors_peer_requests_total counter\n\
+         vast_dapp_cors_peer_requests_total {}\n\
+         # HELP vast_http_in_flight_requests Concurrent in-flight HTTP requests on this vast-web pod.\n\
+         # TYPE vast_http_in_flight_requests gauge\n\
+         vast_http_in_flight_requests {}\n\
+         # HELP vast_hpa_concurrency_saturation_ratio Normalized pod concurrency ratio for KEDA/HPA autoscaling.\n\
+         # TYPE vast_hpa_concurrency_saturation_ratio gauge\n\
+         vast_hpa_concurrency_saturation_ratio {:.6}\n\
+         # HELP vast_http_requests_total Total HTTP requests by Vast plane.\n\
+         # TYPE vast_http_requests_total counter\n\
+         vast_http_requests_total{{plane=\"dapp\"}} {}\n\
+         vast_http_requests_total{{plane=\"dig_manifest\"}} {}\n\
+         vast_http_requests_total{{plane=\"datalayer_proof\"}} {}\n\
+         vast_http_requests_total{{plane=\"pool_protocol\"}} {}\n\
+         vast_http_requests_total{{plane=\"mcp\"}} {}\n\
+         vast_http_requests_total{{plane=\"web_api\"}} {}\n\
          # HELP vast_active_farmers Registered PlotNFT farmers in pool state.\n\
          # TYPE vast_active_farmers gauge\n\
          vast_active_farmers {}\n\
+         # HELP vast_pool_raw_space_tib Total raw farmer plot capacity in TiB.\n\
+         # TYPE vast_pool_raw_space_tib gauge\n\
+         vast_pool_raw_space_tib {:.2}\n\
+         # HELP vast_pool_effective_pos2_space_tib Total effective Chia 3.0 PoS 2.0 plot space in TiB.\n\
+         # TYPE vast_pool_effective_pos2_space_tib gauge\n\
+         vast_pool_effective_pos2_space_tib {:.2}\n\
+         # HELP vast_pool_pos2_share_pct Percentage of pool points earned via Chia 3.0 PoS 2.0 plots.\n\
+         # TYPE vast_pool_pos2_share_pct gauge\n\
+         vast_pool_pos2_share_pct {:.1}\n\
+         # HELP vast_pool_netspace_eib Observed Chia network netspace in EiB.\n\
+         # TYPE vast_pool_netspace_eib gauge\n\
+         vast_pool_netspace_eib {:.4}\n\
+         # HELP vast_pool_blocks_found_total Total Chia blocks farmed by pool members.\n\
+         # TYPE vast_pool_blocks_found_total gauge\n\
+         vast_pool_blocks_found_total {}\n\
+         # HELP vast_pool_etw_hours Estimated time to win a Chia block in hours.\n\
+         # TYPE vast_pool_etw_hours gauge\n\
+         vast_pool_etw_hours {:.1}\n\
+         # HELP vast_pool_points_total Accumulated farmer points by Proof-of-Space protocol.\n\
+         # TYPE vast_pool_points_total gauge\n\
+         vast_pool_points_total{{protocol=\"pos1\"}} {}\n\
+         vast_pool_points_total{{protocol=\"pos2\"}} {}\n\
+         # HELP vast_secure_the_bag_trees Active CLVM Secure-The-Bag permissionless payout coin trees.\n\
+         # TYPE vast_secure_the_bag_trees gauge\n\
+         vast_secure_the_bag_trees {}\n\
+         # HELP vast_registered_did_agents Registered autonomous DID agents in CHIP-0043 MIPS quorum.\n\
+         # TYPE vast_registered_did_agents gauge\n\
+         vast_registered_did_agents {}\n\
+         # HELP vast_upstream_reachable Reachability of upstream Chia consensus engines and Sovereign AI organs (1=up, 0=down).\n\
+         # TYPE vast_upstream_reachable gauge\n\
+         vast_upstream_reachable{{target=\"engine_v1\"}} {}\n\
+         vast_upstream_reachable{{target=\"engine_v2\"}} {}\n\
+         vast_upstream_reachable{{target=\"chia_node\"}} {}\n\
+         vast_upstream_reachable{{target=\"chia_datalayer\"}} {}\n\
+         vast_upstream_reachable{{target=\"dolfactory\"}} {}\n\
+         vast_upstream_reachable{{target=\"dthalamus\"}} {}\n\
+         vast_upstream_reachable{{target=\"dbrain\"}} {}\n\
+         vast_upstream_reachable{{target=\"liquidish\"}} {}\n\
          # HELP vast_live_blockchain_height Latest observed Chia blockchain peak height.\n\
          # TYPE vast_live_blockchain_height gauge\n\
          vast_live_blockchain_height {}\n\
@@ -305,7 +402,38 @@ pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
         VAST_VERSION,
         state.config.network_name,
         epoch,
+        dl_kv_entries,
+        dapp_ready,
+        dapp_bundle_bytes,
+        dig_tracked_files,
+        cors_peer_reqs,
+        in_flight,
+        sat_ratio,
+        dapp_reqs,
+        dig_reqs,
+        dl_reqs,
+        pool_reqs,
+        mcp_reqs,
+        web_reqs,
         farmers,
+        raw_space_tib,
+        effective_pos2_tib,
+        pos2_share_pct,
+        telemetry.live_netspace_eib,
+        total_blocks,
+        etw_hours,
+        pos1_pts,
+        pos2_pts,
+        bags_count,
+        agents_count,
+        u8::from(telemetry.v1_reachable),
+        u8::from(telemetry.v2_reachable),
+        u8::from(telemetry.chia_node_synced),
+        u8::from(telemetry.chia_datalayer_synced),
+        u8::from(telemetry.dolfactory_reachable),
+        u8::from(telemetry.dthalamus_reachable),
+        u8::from(telemetry.dbrain_reachable),
+        u8::from(telemetry.liquidish_reachable),
         telemetry.live_blockchain_height,
         rate_blocks,
         ips_q,
