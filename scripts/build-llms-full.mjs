@@ -23,7 +23,8 @@ export function generateLlmsDocuments(appVersion) {
 ## Core Agent & Developer Entrypoints
 - [Complete Single-File Agent Reference](/llms-full.txt): Full Chia 3.0 pooling, \`Secure-The-Bag\` unwinding, Coinset L1 RPC, MCP tools/resources, and security guardrails.
 - [Verified Consensus Constants JSON](/api/consensus/constants): Machine-readable mojo units, CLVM block/tx cost limits, genesis challenges, condition opcodes, and uncurried puzzle module hashes.
-- [Model Context Protocol (\`2025-03-26\` / \`2026-07-28\` + \`SEP-2640\`)](/api/mcp): Streamable HTTP JSON-RPC 2.0 server exposing 12 \`vast_*\` tools, 4 \`vast://*\` resources, and 5 SHA-256 pinned \`SEP-2640\` \`SKILL.md\` playbooks (\`skills/list\`, \`skills/get\`, \`resources/directory/read\`).
+- [Model Context Protocol (\`2025-03-26\` / \`2026-07-28\` + Two-Tier \`SEP-2640\`)](/api/mcp): Streamable HTTP JSON-RPC 2.0 server (with bounded \`1..=16\` batching) exposing 12 core \`vast_*\` tools, surgical \`dbrain_grep\`/\`dbrain_read\`/\`dolfactory_grep\`/\`dthalamus_lock_checklist\`/\`vast_oss_pr_gate\` aliases, 4 \`vast://*\` resources, and Two-Tier SHA-256 pinned \`SKILL.md\` + \`references/upstream-SKILL.md\` playbooks.
+- [16-Repo Open-Source \`SKILL.md\` Commons (\`DBRAIN-OSS-SKILLS-COMMONS-v1.0\`)](/api/dbrain/oss/commons): 230 DataLayer-notarized OSS skill capsules with \`chia-dao-v1\` \`dao_escrow\` maintainer attribution, \`OPEN_BY_CITATION\` \`0.000 $DIG\` free recall, and 500 bps Citation-DAG royalties.
 - [Serverless Air-Gapped DIG dApp](/dApp/index.html): Self-contained browser capsule (\`dig://${storeId.slice(2)}/dApp/index.html\`) with opt-in Coinset L1 verification and human-confirmed \`push_tx\`.
 - [DIG Capsule Asset Manifest](/dApp/dig.json): SHA-256 integrity hashes for \`/dApp/index.html\`, \`/wasm/vast_core.wasm\`, \`/llms.txt\`, and \`/llms-full.txt\`.
 `;
@@ -103,9 +104,9 @@ export function generateLlmsDocuments(appVersion) {
 - \`POST /v2/auth\`, \`GET|POST|PUT /v2/farmer\`, \`POST /v2/partial\`: Farmer registration, \`chia-blockchain#21479\` null-signature backcompat \`PUT\`, and PoS 2.0 partial intake (\`k18..k28\` even, strength \`2..32\`).
 - \`GET /api/bags\`, \`GET /api/bags/{bag_id}\`, \`POST /api/bags/unwind\`: Inspect Secure-The-Bag trees and generate signature-free \`SpendBundle\` JSON (\`spent_puzzle_hashes\` supported).
 - \`GET /api/dl/root\`, \`GET /api/dl/snapshot\`, \`GET /api/dl/diff\`, \`GET /api/dl/proof/{*target}\`, \`POST /api/dl/verify\`: Chia DataLayer SHA-256 Merkle store & stateless proof verification.
-- \`GET|POST /api/dolfactory/sniff\` & \`POST /api/dolfactory/vno/verify\`: Ring \`-1\` \`dolfactory\` (\`OR-001..OR-013\`) odor sniffer, \`4,096 B\` \`DBRAIN-SEALED-RATCHET-v1.0\` fast-path exemption, and VNO Poisson chaff drop.
-- \`GET|POST /api/dthalamus/quorum/verify\` & \`POST /api/dthalamus/provenance/grade\`: Ring \`0\` \`dthalamus\` Multi-Gateway DataLayer Singleton Split-View Quorum (\`GATEWAY_SPLIT_VIEW_QUARANTINED\` fraud receipt) and \`RETRIEVED -> REFERENCED -> EXECUTED\` provenance grader.
-- \`GET /api/dbrain/mcp/skills\` & \`GET|POST /api/liquidish/pricing/auto\`: Ring \`1\` \`SEP-2640\` skills catalog and Ring \`3\` \`liquidi.sh\` \`$DIG\` CAT2 (\`10^3\` mojos) Proof-of-Derivation auto-pricing.
+- \`GET|POST /api/dolfactory/sniff\`, \`POST /api/dolfactory/vno/verify\`, & \`GET|POST /api/dolfactory/grep\`: Ring \`-1\` \`dolfactory v1.14\` (\`DOLFACTORY-CN1-v1.14\`) 13-receptor (\`OR-001..OR-013\`) odor sniffer with \`OR-009\` fold-summary taint-laundering & confusable homoglyph skeleton detection, \`vno-route-auth-v2\` dual-hour MACs, and ReDoS-safe receptor grep.
+- \`GET|POST /api/dthalamus/quorum/verify\`, \`POST /api/dthalamus/provenance/grade\`, \`GET|POST /api/dthalamus/guard/checklist\`, \`POST /api/dthalamus/oss/pr-gate\`, & \`POST /api/dthalamus/shrincs/verify\`: Ring \`0\` \`dthalamus v1.26\` (\`DTHALAMUS-RING0-v1.26\`) Multi-Gateway Split-View Quorum, \`DTHALAMUS-GUARD-v1.6\` immutable preset checklist lock (\`CAP-OSS-OBRA-*\` / \`CAP-OSS-ADDYOSMA-*\`), 2-layer DLP + Mode A/B/C Clear-Sign (\`-32044\`) upstream PR gate (\`DBRAIN-OSS-UPSTREAM-PR-v1.0\`), and post-quantum \`dao_shrincs_member\` leaf-index reuse guard.
+- \`GET /api/dbrain/mcp/skills\`, \`GET /api/dbrain/oss/commons\`, \`GET|POST /api/dbrain/grep\`, \`GET|POST /api/dbrain/read\`, \`POST /api/dbrain/eval/pass-hat-k\`, & \`GET|POST /api/liquidish/pricing/auto\`: Ring \`1\` \`dbrain v3.38.1\` Two-Tier \`SEP-2640\` skills catalog (\`SKILL.md\` + \`references/upstream-SKILL.md\`), 16-repo / 230-capsule \`DBRAIN-OSS-SKILLS-COMMONS-v1.0\` catalog, surgical line-addressed \`grep\`/\`read\` (\`RETRIEVED -> REFERENCED\` promotion), \`pass@k\` vs \`pass^k\` reliability evaluator (\`AUTOIMMUNE_BENIGN_VETO\`), and Ring \`3\` \`liquidi.sh\` \`$DIG\` CAT2 (\`10^3\` mojos, \`OPEN_BY_CITATION\` \`price-dig:0\` supported) auto-pricing.
 - \`GET /api/consensus/constants\`: Verified Chia & pool consensus JSON bundle.
 - \`GET /api/stream\`: Unbuffered Streamable HTTP NDJSON telemetry (\`?frames=N\` supported).
 
@@ -125,15 +126,16 @@ export function generateLlmsDocuments(appVersion) {
 9. \`vast_dbrain_remember\`: Screen via Ring \`-1\` \`dolfactory\`, sign, and anchor a \`DBRAIN-v1.3\` capsule.
 10. \`vast_quorum_attest\`: Execute \`<= 120s\` M-of-N \`CHIP-0043\` MIPS + WOTS+ PQC bag attestation.
 11. \`vast_sovereign_stack_audit\`: Execute Ring \`-1\` \`dolfactory\` \`OR-001..OR-013\` odor screening and Ring \`0\` \`dthalamus\` Multi-Gateway Split-View Quorum check.
-12. \`vast_liquidish_autoprice\`: Compute Ring \`3\` \`liquidi.sh\` \`$DIG\` CAT2 (\`10^3\` mojos) Proof-of-Derivation quote and \`>= REFERENCED\` Citation-DAG 60/25/10/5 split.
+12. \`vast_liquidish_autoprice\`: Compute Ring \`3\` \`liquidi.sh\` \`$DIG\` CAT2 (\`10^3\` mojos) Proof-of-Derivation quote (including \`OPEN_BY_CITATION\` \`0.000 $DIG\`) and \`>= REFERENCED\` Citation-DAG 60/25/10/5 split.
+- **Zero-Turn-1-Bloat \`tools/call\` Aliases**: \`dbrain_grep\`, \`dbrain_read\`, \`dolfactory_grep\`, \`dthalamus_lock_checklist\`, and \`vast_oss_pr_gate\` (plus bounded \`1..=16\` JSON-RPC batch arrays on \`POST /api/mcp\`).
 
-### Dual-Mode \`SEP-2640\` Skills (\`skills/list\`, \`skills/get\`, \`resources/directory/read\`)
+### Two-Tier Dual-Mode \`SEP-2640\` Skills (\`skills/list\`, \`skills/get\`, \`resources/directory/read\`)
 - \`skill://vast-pos2-pooling/SKILL.md\`
 - \`skill://vast-secure-the-bag/SKILL.md\`
 - \`skill://dolfactory-cni-defense/SKILL.md\`
 - \`skill://dthalamus-ring0-guard/SKILL.md\`
 - \`skill://liquidish-royalty-exchange/SKILL.md\`
-- \`skill://capsules/{capsule_id}/SKILL.md\` (unlisted on-demand synthesis for verified \`procedural\` capsules)
+- \`skill://capsules/{capsule_id}/SKILL.md\` & \`skill://capsules/{capsule_id}/references/upstream-SKILL.md\` (unlisted on-demand Two-Tier synthesis for verified \`procedural\` and \`OPEN_BY_CITATION\` \`semantic\` capsules)
 
 ### Resources (\`resources/list\` / \`resources/read\`)
 - \`vast://guide/pooling-v2\` (\`text/markdown\`)

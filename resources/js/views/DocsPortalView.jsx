@@ -15,6 +15,7 @@ import {
 import AccessibleTabs from '../Components/modern/AccessibleTabs';
 import CopyButton from '../Components/modern/CopyButton';
 import ResponsiveTable from '../Components/modern/ResponsiveTable';
+import { VAST_UI_TOKENS } from '../lib/designTokens';
 import { VAST_APP_VERSION } from '../lib/seedCapsule';
 
 const SCALE_ECONOMICS_SERIES = [
@@ -169,7 +170,7 @@ function CodeSnippet({ id, caption, code, copyLabel = 'Copy Snippet' }) {
 export default function DocsPortalView({
     dashboard,
     onNavigateView,
-    currentTheme = { borderMuted: 'border-green-500/25', accentHex: '#22c55e' },
+    currentTheme = { borderMuted: 'border-green-500/25', accentHex: VAST_UI_TOKENS.accent },
 }) {
     const [activeTab, setActiveTab] = useState('layman');
     const pool = dashboard?.pool || {};
@@ -338,7 +339,7 @@ export default function DocsPortalView({
                                         markerHeight="6"
                                         orient="auto-start-reverse"
                                     >
-                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e" />
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill={VAST_UI_TOKENS.accent} />
                                     </marker>
                                     <marker
                                         id="vast-arrow-cyan"
@@ -349,114 +350,114 @@ export default function DocsPortalView({
                                         markerHeight="6"
                                         orient="auto-start-reverse"
                                     >
-                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#06b6d4" />
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill={VAST_UI_TOKENS.cyan} />
                                     </marker>
                                 </defs>
 
-                                <rect x="16" y="32" width="195" height="186" rx="4" fill="#05130a" stroke="#22c55e" strokeWidth="1.5" />
-                                <text x="28" y="56" fill="#4ade80" fontSize="11" fontWeight="bold" fontFamily="monospace">
+                                <rect x="16" y="32" width="195" height="186" rx="4" fill={VAST_UI_TOKENS.surfaceNodeEmerald} stroke={VAST_UI_TOKENS.accent} strokeWidth="1.5" />
+                                <text x="28" y="56" fill={VAST_UI_TOKENS.accentBright} fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     STAGE 1: YOUR FARM
                                 </text>
-                                <text x="28" y="78" fill="#f3f4f6" fontSize="12" fontWeight="bold" fontFamily="sans-serif">
+                                <text x="28" y="78" fill={VAST_UI_TOKENS.textLight} fontSize="12" fontWeight="bold" fontFamily="sans-serif">
                                     Chia Harvester + PlotNFT
                                 </text>
-                                <text x="28" y="102" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="28" y="102" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • PlotNFT Launcher ID (0x…)
                                 </text>
-                                <text x="28" y="120" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="28" y="120" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • PoS 2.0 k18..k28 / PoS 1 k32
                                 </text>
-                                <text x="28" y="138" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="28" y="138" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • Auto-registers on 1st proof
                                 </text>
-                                <text x="28" y="162" fill="#86efac" fontSize="10" fontFamily="monospace">
+                                <text x="28" y="162" fill={VAST_UI_TOKENS.accentSoft} fontSize="10" fontFamily="monospace">
                                     Keys stay in YOUR wallet
                                 </text>
-                                <text x="28" y="196" fill="#06b6d4" fontSize="9.5" fontFamily="monospace">
+                                <text x="28" y="196" fill={VAST_UI_TOKENS.cyan} fontSize="9.5" fontFamily="monospace">
                                     pool_url: https://vast.farm
                                 </text>
 
-                                <line x1="211" y1="115" x2="245" y2="115" stroke="#22c55e" strokeWidth="2" markerEnd="url(#vast-arrow-green)" />
-                                <text x="214" y="105" fill="#4ade80" fontSize="8.5" fontFamily="monospace">
+                                <line x1="211" y1="115" x2="245" y2="115" stroke={VAST_UI_TOKENS.accent} strokeWidth="2" markerEnd="url(#vast-arrow-green)" />
+                                <text x="214" y="105" fill={VAST_UI_TOKENS.accentBright} fontSize="8.5" fontFamily="monospace">
                                     /v2/partial
                                 </text>
 
-                                <rect x="248" y="32" width="200" height="186" rx="4" fill="#051014" stroke="#06b6d4" strokeWidth="1.5" />
-                                <text x="260" y="56" fill="#22d3ee" fontSize="11" fontWeight="bold" fontFamily="monospace">
+                                <rect x="248" y="32" width="200" height="186" rx="4" fill={VAST_UI_TOKENS.surfaceNodeTeal} stroke={VAST_UI_TOKENS.cyan} strokeWidth="1.5" />
+                                <text x="260" y="56" fill={VAST_UI_TOKENS.cyanBright} fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     STAGE 2: PROOF INTAKE
                                 </text>
-                                <text x="260" y="78" fill="#f3f4f6" fontSize="12" fontWeight="bold" fontFamily="sans-serif">
+                                <text x="260" y="78" fill={VAST_UI_TOKENS.textLight} fontSize="12" fontWeight="bold" fontFamily="sans-serif">
                                     Rust Gateway + Quorum
                                 </text>
-                                <text x="260" y="102" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="260" y="102" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • Checks PoS2 proof &lt;= 28s
                                 </text>
-                                <text x="260" y="120" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="260" y="120" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • Credits farmer points
                                 </text>
-                                <text x="260" y="138" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="260" y="138" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • 3-of-4 dBrain Clear-Sign
                                 </text>
-                                <text x="260" y="162" fill="#67e8f9" fontSize="10" fontFamily="monospace">
+                                <text x="260" y="162" fill={VAST_UI_TOKENS.cyanSoft} fontSize="10" fontFamily="monospace">
                                     Recomputes SHA-256 Root
                                 </text>
-                                <text x="260" y="196" fill="#4ade80" fontSize="9.5" fontFamily="monospace">
+                                <text x="260" y="196" fill={VAST_UI_TOKENS.accentBright} fontSize="9.5" fontFamily="monospace">
                                     7.2 MiB RSS • 0 CVEs
                                 </text>
 
-                                <line x1="448" y1="115" x2="482" y2="115" stroke="#06b6d4" strokeWidth="2" markerEnd="url(#vast-arrow-cyan)" />
-                                <text x="451" y="105" fill="#67e8f9" fontSize="8.5" fontFamily="monospace">
+                                <line x1="448" y1="115" x2="482" y2="115" stroke={VAST_UI_TOKENS.cyan} strokeWidth="2" markerEnd="url(#vast-arrow-cyan)" />
+                                <text x="451" y="105" fill={VAST_UI_TOKENS.cyanSoft} fontSize="8.5" fontFamily="monospace">
                                     KV Diff
                                 </text>
 
-                                <rect x="485" y="32" width="200" height="186" rx="4" fill="#0d1106" stroke="#eab308" strokeWidth="1.5" />
-                                <text x="497" y="56" fill="#fde047" fontSize="11" fontWeight="bold" fontFamily="monospace">
+                                <rect x="485" y="32" width="200" height="186" rx="4" fill={VAST_UI_TOKENS.surfaceNodeOlive} stroke={VAST_UI_TOKENS.yellow} strokeWidth="1.5" />
+                                <text x="497" y="56" fill={VAST_UI_TOKENS.yellowSoft} fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     STAGE 3: PUBLIC RECEIPTS
                                 </text>
-                                <text x="497" y="78" fill="#f3f4f6" fontSize="12" fontWeight="bold" fontFamily="sans-serif">
+                                <text x="497" y="78" fill={VAST_UI_TOKENS.textLight} fontSize="12" fontWeight="bold" fontFamily="sans-serif">
                                     DataLayer + DIG Network
                                 </text>
-                                <text x="497" y="102" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="497" y="102" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • Store: 0x76617374…3031
                                 </text>
-                                <text x="497" y="120" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="497" y="120" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • Mirrors /dApp/index.html
                                 </text>
-                                <text x="497" y="138" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="497" y="138" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • Mirrors farmer/* &amp; bag/*
                                 </text>
-                                <text x="497" y="162" fill="#fde047" fontSize="10" fontFamily="monospace">
+                                <text x="497" y="162" fill={VAST_UI_TOKENS.yellowSoft} fontSize="10" fontFamily="monospace">
                                     Censorship-proof P2P mesh
                                 </text>
-                                <text x="497" y="196" fill="#22d3ee" fontSize="9.5" fontFamily="monospace">
+                                <text x="497" y="196" fill={VAST_UI_TOKENS.cyanBright} fontSize="9.5" fontFamily="monospace">
                                     dig://766173…31/dApp/
                                 </text>
 
-                                <line x1="685" y1="115" x2="719" y2="115" stroke="#22c55e" strokeWidth="2" markerEnd="url(#vast-arrow-green)" />
-                                <text x="688" y="105" fill="#4ade80" fontSize="8.5" fontFamily="monospace">
+                                <line x1="685" y1="115" x2="719" y2="115" stroke={VAST_UI_TOKENS.accent} strokeWidth="2" markerEnd="url(#vast-arrow-green)" />
+                                <text x="688" y="105" fill={VAST_UI_TOKENS.accentBright} fontSize="8.5" fontFamily="monospace">
                                     push_tx
                                 </text>
 
-                                <rect x="722" y="32" width="182" height="186" rx="4" fill="#06150b" stroke="#22c55e" strokeWidth="1.5" />
-                                <text x="734" y="56" fill="#4ade80" fontSize="11" fontWeight="bold" fontFamily="monospace">
+                                <rect x="722" y="32" width="182" height="186" rx="4" fill={VAST_UI_TOKENS.surfaceNodeForest} stroke={VAST_UI_TOKENS.accent} strokeWidth="1.5" />
+                                <text x="734" y="56" fill={VAST_UI_TOKENS.accentBright} fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     STAGE 4: GLASS VAULT
                                 </text>
-                                <text x="734" y="78" fill="#f3f4f6" fontSize="12" fontWeight="bold" fontFamily="sans-serif">
+                                <text x="734" y="78" fill={VAST_UI_TOKENS.textLight} fontSize="12" fontWeight="bold" fontFamily="sans-serif">
                                     Chia L1 Secure-The-Bag
                                 </text>
-                                <text x="734" y="102" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="734" y="102" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • 0.875 XCH locked in CLVM
                                 </text>
-                                <text x="734" y="120" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="734" y="120" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • Zero admin keys exist
                                 </text>
-                                <text x="734" y="138" fill="#9ca3af" fontSize="10" fontFamily="monospace">
+                                <text x="734" y="138" fill={VAST_UI_TOKENS.textMuted} fontSize="10" fontFamily="monospace">
                                     • Unwind from ANY DIG peer
                                 </text>
-                                <text x="734" y="162" fill="#86efac" fontSize="10" fontFamily="monospace">
+                                <text x="734" y="162" fill={VAST_UI_TOKENS.accentSoft} fontSize="10" fontFamily="monospace">
                                     Lands in xch1 / txch1
                                 </text>
-                                <text x="734" y="196" fill="#fde047" fontSize="9.5" fontFamily="monospace">
+                                <text x="734" y="196" fill={VAST_UI_TOKENS.yellowSoft} fontSize="9.5" fontFamily="monospace">
                                     100% Self-Custody
                                 </text>
                             </svg>
@@ -560,10 +561,10 @@ export default function DocsPortalView({
                                 xKey="scale_label"
                                 primaryKey="vast_usd"
                                 primaryLabel="Vast.Farm (Rust + DataLayer + DIG P2P)"
-                                primaryColor="#22c55e"
+                                primaryColor={VAST_UI_TOKENS.accent}
                                 secondaryKey="legacy_usd"
                                 secondaryLabel="Legacy Centralized Pool (PHP/SQL/CDN)"
-                                secondaryColor="#ef4444"
+                                secondaryColor={VAST_UI_TOKENS.danger}
                                 unit=" USD/mo"
                             />
                         </div>
@@ -602,33 +603,33 @@ export default function DocsPortalView({
                                 <polygon
                                     points="180,55 189,119 186,128 180,147 155,138 148,105"
                                     fill="rgba(239,68,68,0.24)"
-                                    stroke="#ef4444"
+                                    stroke={VAST_UI_TOKENS.danger}
                                     strokeWidth="1.8"
                                 />
 
                                 <polygon
                                     points="180,42 251,83 251,165 180,205 110,164 109,83"
                                     fill="rgba(34,197,94,0.24)"
-                                    stroke="#22c55e"
+                                    stroke={VAST_UI_TOKENS.accent}
                                     strokeWidth="2.2"
                                 />
 
-                                <text x="180" y="30" textAnchor="middle" fill="#86efac" fontSize="9.5" fontFamily="monospace">
+                                <text x="180" y="30" textAnchor="middle" fill={VAST_UI_TOKENS.accentSoft} fontSize="9.5" fontFamily="monospace">
                                     100% Uptime (DIG)
                                 </text>
-                                <text x="258" y="84" textAnchor="start" fill="#86efac" fontSize="9.5" fontFamily="monospace">
+                                <text x="258" y="84" textAnchor="start" fill={VAST_UI_TOKENS.accentSoft} fontSize="9.5" fontFamily="monospace">
                                     Merkle Audit
                                 </text>
-                                <text x="258" y="169" textAnchor="start" fill="#86efac" fontSize="9.5" fontFamily="monospace">
+                                <text x="258" y="169" textAnchor="start" fill={VAST_UI_TOKENS.accentSoft} fontSize="9.5" fontFamily="monospace">
                                     Self-Custody
                                 </text>
-                                <text x="180" y="222" textAnchor="middle" fill="#86efac" fontSize="9.5" fontFamily="monospace">
+                                <text x="180" y="222" textAnchor="middle" fill={VAST_UI_TOKENS.accentSoft} fontSize="9.5" fontFamily="monospace">
                                     Cost Efficiency
                                 </text>
-                                <text x="102" y="169" textAnchor="end" fill="#86efac" fontSize="9.5" fontFamily="monospace">
+                                <text x="102" y="169" textAnchor="end" fill={VAST_UI_TOKENS.accentSoft} fontSize="9.5" fontFamily="monospace">
                                     DDoS Shield
                                 </text>
-                                <text x="102" y="84" textAnchor="end" fill="#86efac" fontSize="9.5" fontFamily="monospace">
+                                <text x="102" y="84" textAnchor="end" fill={VAST_UI_TOKENS.accentSoft} fontSize="9.5" fontFamily="monospace">
                                     Zero-Loss Sync
                                 </text>
                             </svg>
@@ -649,10 +650,10 @@ export default function DocsPortalView({
                             labelKey="metric"
                             primaryKey="vast_val"
                             primaryLabel="Vast.Farm (Rust + DataLayer + DIG)"
-                            primaryColor="#22c55e"
+                            primaryColor={VAST_UI_TOKENS.accent}
                             secondaryKey="legacy_val"
                             secondaryLabel="Legacy 6-Pod Centralized Stack"
-                            secondaryColor="#ef4444"
+                            secondaryColor={VAST_UI_TOKENS.danger}
                         />
                     </div>
 
@@ -728,72 +729,72 @@ export default function DocsPortalView({
                                     for sub-second partial deduplication plus local browser theme preferences.
                                 </desc>
 
-                                <rect x="16" y="18" width="280" height="190" rx="4" fill="#06150b" stroke="#22c55e" strokeWidth="1.5" />
-                                <text x="28" y="42" fill="#4ade80" fontSize="11" fontWeight="bold" fontFamily="monospace">
+                                <rect x="16" y="18" width="280" height="190" rx="4" fill={VAST_UI_TOKENS.surfaceNodeForest} stroke={VAST_UI_TOKENS.accent} strokeWidth="1.5" />
+                                <text x="28" y="42" fill={VAST_UI_TOKENS.accentBright} fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     TIER 1 // CHIA L1 BLOCKCHAIN
                                 </text>
-                                <text x="28" y="62" fill="#ffffff" fontSize="11.5" fontWeight="bold" fontFamily="sans-serif">
+                                <text x="28" y="62" fill={VAST_UI_TOKENS.textPrimary} fontSize="11.5" fontWeight="bold" fontFamily="sans-serif">
                                     Ownership &amp; Real Money (Coin Set)
                                 </text>
-                                <text x="28" y="88" fill="#d1d5db" fontSize="10" fontFamily="monospace">
+                                <text x="28" y="88" fill={VAST_UI_TOKENS.textSecondary} fontSize="10" fontFamily="monospace">
                                     • PlotNFT Singleton (1 mojo)
                                 </text>
-                                <text x="28" y="108" fill="#d1d5db" fontSize="10" fontFamily="monospace">
+                                <text x="28" y="108" fill={VAST_UI_TOKENS.textSecondary} fontSize="10" fontFamily="monospace">
                                     • Secure-The-Bag XCH Coin Trees
                                 </text>
-                                <text x="28" y="128" fill="#d1d5db" fontSize="10" fontFamily="monospace">
+                                <text x="28" y="128" fill={VAST_UI_TOKENS.textSecondary} fontSize="10" fontFamily="monospace">
                                     • DataLayer Singleton Root Coin
                                 </text>
-                                <text x="28" y="154" fill="#86efac" fontSize="10" fontFamily="monospace">
+                                <text x="28" y="154" fill={VAST_UI_TOKENS.accentSoft} fontSize="10" fontFamily="monospace">
                                     Immutable L1 Consensus
                                 </text>
-                                <text x="28" y="188" fill="#4ade80" fontSize="9.5" fontFamily="monospace">
+                                <text x="28" y="188" fill={VAST_UI_TOKENS.accentBright} fontSize="9.5" fontFamily="monospace">
                                     Inspect via Coinset / Full Node
                                 </text>
 
-                                <rect x="320" y="18" width="280" height="190" rx="4" fill="#0d1106" stroke="#eab308" strokeWidth="1.5" />
-                                <text x="332" y="42" fill="#fde047" fontSize="11" fontWeight="bold" fontFamily="monospace">
+                                <rect x="320" y="18" width="280" height="190" rx="4" fill={VAST_UI_TOKENS.surfaceNodeOlive} stroke={VAST_UI_TOKENS.yellow} strokeWidth="1.5" />
+                                <text x="332" y="42" fill={VAST_UI_TOKENS.yellowSoft} fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     TIER 2 // DATALAYER + DIG P2P
                                 </text>
-                                <text x="332" y="62" fill="#ffffff" fontSize="11.5" fontWeight="bold" fontFamily="sans-serif">
+                                <text x="332" y="62" fill={VAST_UI_TOKENS.textPrimary} fontSize="11.5" fontWeight="bold" fontFamily="sans-serif">
                                     Public Receipt Book &amp; Serverless UI
                                 </text>
-                                <text x="332" y="88" fill="#d1d5db" fontSize="10" fontFamily="monospace">
+                                <text x="332" y="88" fill={VAST_UI_TOKENS.textSecondary} fontSize="10" fontFamily="monospace">
                                     • farmer/0x&lt;launcher_id&gt; balances
                                 </text>
-                                <text x="332" y="108" fill="#d1d5db" fontSize="10" fontFamily="monospace">
+                                <text x="332" y="108" fill={VAST_UI_TOKENS.textSecondary} fontSize="10" fontFamily="monospace">
                                     • bag/&lt;id&gt; &amp; block/&lt;height&gt; trees
                                 </text>
-                                <text x="332" y="128" fill="#d1d5db" fontSize="10" fontFamily="monospace">
+                                <text x="332" y="128" fill={VAST_UI_TOKENS.textSecondary} fontSize="10" fontFamily="monospace">
                                     • /dApp/index.html + vast_core.wasm
                                 </text>
-                                <text x="332" y="154" fill="#fde047" fontSize="10" fontFamily="monospace">
+                                <text x="332" y="154" fill={VAST_UI_TOKENS.yellowSoft} fontSize="10" fontFamily="monospace">
                                     Mirrored across DIG Peers
                                 </text>
-                                <text x="332" y="188" fill="#22d3ee" fontSize="9.5" fontFamily="monospace">
+                                <text x="332" y="188" fill={VAST_UI_TOKENS.cyanBright} fontSize="9.5" fontFamily="monospace">
                                     Verified in &lt;1ms via SHA-256 Proof
                                 </text>
 
-                                <rect x="624" y="18" width="280" height="190" rx="4" fill="#051014" stroke="#06b6d4" strokeWidth="1.5" />
-                                <text x="636" y="42" fill="#22d3ee" fontSize="11" fontWeight="bold" fontFamily="monospace">
+                                <rect x="624" y="18" width="280" height="190" rx="4" fill={VAST_UI_TOKENS.surfaceNodeTeal} stroke={VAST_UI_TOKENS.cyan} strokeWidth="1.5" />
+                                <text x="636" y="42" fill={VAST_UI_TOKENS.cyanBright} fontSize="11" fontWeight="bold" fontFamily="monospace">
                                     TIER 3 // EDGE INTAKE &amp; CLIENT
                                 </text>
-                                <text x="636" y="62" fill="#ffffff" fontSize="11.5" fontWeight="bold" fontFamily="sans-serif">
+                                <text x="636" y="62" fill={VAST_UI_TOKENS.textPrimary} fontSize="11.5" fontWeight="bold" fontFamily="sans-serif">
                                     Real-Time Telemetry &amp; Preferences
                                 </text>
-                                <text x="636" y="88" fill="#d1d5db" fontSize="10" fontFamily="monospace">
+                                <text x="636" y="88" fill={VAST_UI_TOKENS.textSecondary} fontSize="10" fontFamily="monospace">
                                     • Gateway SQLite WAL (partial cache)
                                 </text>
-                                <text x="636" y="108" fill="#d1d5db" fontSize="10" fontFamily="monospace">
+                                <text x="636" y="108" fill={VAST_UI_TOKENS.textSecondary} fontSize="10" fontFamily="monospace">
                                     • 24h Harvester Latency Histograms
                                 </text>
-                                <text x="636" y="128" fill="#d1d5db" fontSize="10" fontFamily="monospace">
+                                <text x="636" y="128" fill={VAST_UI_TOKENS.textSecondary} fontSize="10" fontFamily="monospace">
                                     • Browser localStorage (theme/ID)
                                 </text>
-                                <text x="636" y="154" fill="#67e8f9" fontSize="10" fontFamily="monospace">
+                                <text x="636" y="154" fill={VAST_UI_TOKENS.cyanSoft} fontSize="10" fontFamily="monospace">
                                     ~7.2 MiB RSS (Non-Custodial)
                                 </text>
-                                <text x="636" y="188" fill="#4ade80" fontSize="9.5" fontFamily="monospace">
+                                <text x="636" y="188" fill={VAST_UI_TOKENS.accentBright} fontSize="9.5" fontFamily="monospace">
                                     Zero seed phrases or private keys
                                 </text>
                             </svg>
@@ -953,16 +954,22 @@ chia plots create2 -k 28 -s 16 -n 4 -t /mnt/nvme0/tmp -d /mnt/jbod0/plots -c <YO
                                     .
                                 </li>
                                 <li>
-                                    <strong>MCP &amp; SEP-2640 Skills</strong>: <code>POST /api/mcp</code> negotiates{' '}
-                                    <code>2024-11-05</code>, <code>2025-03-26</code>, and <code>2026-07-28</code>,
-                                    exposing 12 tools, 4 <code>vast://*</code> resources, and 5 SHA-256 pinned{' '}
-                                    <code>SKILL.md</code> playbooks (<code>skills/list</code> &amp; <code>skills/get</code>).
+                                    <strong>MCP &amp; Two-Tier SEP-2640 Skills</strong>: <code>POST /api/mcp</code>{' '}
+                                    negotiates <code>2024-11-05</code>, <code>2025-03-26</code>, and{' '}
+                                    <code>2026-07-28</code> (with bounded <code>1..=16</code> JSON-RPC batching),
+                                    exposing 12 core tools, surgical <code>dbrain_grep</code>/<code>dbrain_read</code>{' '}
+                                    &amp; <code>dthalamus_lock_checklist</code> aliases, and Two-Tier{' '}
+                                    <code>SKILL.md</code> + <code>references/upstream-SKILL.md</code> playbooks.
                                 </li>
                                 <li>
-                                    <strong>Sovereign Stack Guardrails</strong>: Ring -1 <code>dolfactory</code> CN-I
-                                    screening (<code>/api/dolfactory/sniff</code>), Ring 0 <code>dthalamus</code>{' '}
-                                    Multi-Gateway Split-View Quorum (<code>/api/dthalamus/quorum/verify</code>), and
-                                    Ring 3 <code>liquidi.sh</code> $DIG CAT2 (10^3 mojos) auto-pricing.
+                                    <strong>Sovereign Stack &amp; OSS Commons</strong>: Ring -1{' '}
+                                    <code>dolfactory v1.14</code> 13-receptor CN-I screening (
+                                    <code>/api/dolfactory/sniff</code>, <code>/api/dolfactory/grep</code>), Ring 0{' '}
+                                    <code>dthalamus v1.26</code> GUARD checklist &amp; PR DLP gate (
+                                    <code>/api/dthalamus/guard/checklist</code>, <code>/api/dthalamus/oss/pr-gate</code>
+                                    ), Ring 1 <code>dbrain v3.38.1</code> 16-Repo OSS Skills Commons (
+                                    <code>/api/dbrain/oss/commons</code>), and Ring 3 <code>liquidi.sh</code> $DIG CAT2
+                                    (10^3 mojos) auto-pricing.
                                 </li>
                                 <li>
                                     <strong>64-Bit Mojos</strong>: Parse <code>*_mojos_str</code> with{' '}
@@ -1043,7 +1050,7 @@ curl -sS -X POST https://vast.farm/api/bags/unwind \\
                         tabs={tabs}
                         activeId={activeTab}
                         onChange={setActiveTab}
-                        accentColor={currentTheme.accentHex || '#22c55e'}
+                        accentColor={currentTheme.accentHex || VAST_UI_TOKENS.accent}
                     />
 
                     {/* Compact DID-Gated Audit Callout */}

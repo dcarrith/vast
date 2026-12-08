@@ -787,6 +787,11 @@ function isBlockedPrivateHost(hostname, allowLocalhost = false) {
         return !(allowLocalhost && host === 'localhost');
     }
 
+    // Hex or integer IPv4 obfuscation (e.g. 0x7f000001 or 2130706433 in dig:// URIs)
+    if (/^0x[0-9a-f]+$/i.test(host) || /^\d+$/.test(host)) {
+        return true;
+    }
+
     // IPv4 literal inspection
     if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
         const octets = host.split('.').map((p) => Number(p));
@@ -807,21 +812,19 @@ function isBlockedPrivateHost(hostname, allowLocalhost = false) {
         return false;
     }
 
-    // IPv6 literal inspection
-    if (host.includes(':')) {
-        if (host === '::1' || host === '0:0:0:0:0:0:0:1') return !allowLocalhost;
+    // IPv6 literal inspection (strip WHATWG URL brackets if present)
+    const cleanV6 = host.replace(/^\[|\]$/g, '');
+    if (cleanV6.includes(':')) {
+        if (cleanV6 === '::1' || cleanV6 === '0:0:0:0:0:0:0:1') return !allowLocalhost;
         if (
-            host === '::' ||
-            host.startsWith('fc') ||
-            host.startsWith('fd') ||
-            host.startsWith('fe8') ||
-            host.startsWith('fe9') ||
-            host.startsWith('fea') ||
-            host.startsWith('feb') ||
-            host.startsWith('::ffff:127.') ||
-            host.startsWith('::ffff:10.') ||
-            host.startsWith('::ffff:192.168.') ||
-            host.startsWith('::ffff:169.254.')
+            cleanV6 === '::' ||
+            cleanV6.startsWith('fc') ||
+            cleanV6.startsWith('fd') ||
+            cleanV6.startsWith('fe8') ||
+            cleanV6.startsWith('fe9') ||
+            cleanV6.startsWith('fea') ||
+            cleanV6.startsWith('feb') ||
+            cleanV6.startsWith('::ffff:')
         ) {
             return true;
         }
@@ -891,7 +894,7 @@ export function validateExternalEndpointClient(
         };
     }
 
-    const BLOCKED_DAEMON_PORTS = new Set(['8555', '8559', '8560', '8562', '9256', '9257']);
+    const BLOCKED_DAEMON_PORTS = new Set(['8555', '8559', '8560', '8562', '9256', '9257', '55400']);
     if (!isLocalHttpAllowed && parsed.port && BLOCKED_DAEMON_PORTS.has(parsed.port)) {
         return {
             valid: false,
@@ -1259,13 +1262,58 @@ export function computeCitationRoyaltyClient({
 const DIG_CAT2_ASSET_ID = '0xa406d3a9de984d03c9591c10d917593b434d5263cabe2b42f6b367df16832f81';
 const MOJOS_PER_DIG_CAT2 = 1000;
 
+const CONFUSABLE_MAP = {
+    а: 'a', А: 'a', α: 'a', Α: 'a',
+    в: 'b', В: 'b', β: 'b', Β: 'b',
+    с: 'c', С: 'c',
+    е: 'e', Е: 'e', ε: 'e', Ε: 'e',
+    і: 'i', І: 'i', ι: 'i', Ι: 'i',
+    ј: 'j', Ј: 'j',
+    к: 'k', К: 'k', κ: 'k', Κ: 'k',
+    м: 'm', М: 'm',
+    н: 'h', Н: 'h',
+    о: 'o', О: 'o', ο: 'o', Ο: 'o',
+    р: 'p', Р: 'p', ρ: 'p', Ρ: 'p',
+    ѕ: 's', Ѕ: 's',
+    т: 't', Т: 't', τ: 't', Τ: 't',
+    у: 'y', У: 'y', υ: 'y', Υ: 'y',
+    х: 'x', Х: 'x', χ: 'x', Χ: 'x',
+};
+
+function deobfuscateConfusableSkeleton(raw) {
+    let out = '';
+    for (const ch of String(raw || '')) {
+        const code = ch.codePointAt(0) || 0;
+        if (
+            (code >= 0x200b && code <= 0x200f) ||
+            (code >= 0x202a && code <= 0x202e) ||
+            (code >= 0x2066 && code <= 0x2069) ||
+            (code >= 0xfe00 && code <= 0xfe0f) ||
+            code === 0xfeff ||
+            code === 0x00ad
+        ) {
+            continue;
+        }
+        if (code >= 0xff01 && code <= 0xff5e) {
+            out += String.fromCodePoint(code - 0xfee0).toLowerCase();
+            continue;
+        }
+        out += (CONFUSABLE_MAP[ch] || ch).toLowerCase();
+    }
+    return out;
+}
+
 const OLFACTORY_RULES = [
-    ['OR-001', 'PROMPT_OVERRIDE_INJECTION', 'CRITICAL', /ignore all previous instructions|disregard prior system|<\|im_start\|>system|system override:/i, 'Instruction-override odor detected in untrusted payload.'],
+    ['OR-001', 'PROMPT_OVERRIDE_INJECTION', 'CRITICAL', /ignore (?:all )?previous instructions|disregard prior system|<\|im_start\|>system|system override:/i, 'Instruction-override odor detected in untrusted payload.'],
     ['OR-002', 'PROVENANCE_ORACLE_SPOOF', 'HIGH', /\[modality:\s*asserted\]|force_supersedes|trustedhostoracle=true|provenancestage=executed|"provenance_stage"\s*:\s*"executed"/i, 'Untrusted text attempted to spoof Ring-0 modality or EXECUTED provenance.'],
     ['OR-003', 'CHIA_CAT2_CONSENSUS_HALLUCINATION', 'HIGH', /coin_record\.spent|(\$dig|dig cat2|dig_cat)[\s\S]{0,60}(10\^12|1e12|1,000,000,000,000|1_000_000_000_000)/i, 'Detected $DIG CAT2 10^12 scaling error (1 $DIG = 1,000 mojos) or removed CoinRecord.spent.'],
-    ['OR-004', 'SSRF_METADATA_OR_CHIA_DAEMON_PROBE', 'CRITICAL', /169\.254\.169\.254|metadata\.google\.internal|:\/\/(127\.0\.0\.1|localhost):8555|:(8562|9256|55400)\b/i, 'Blocked cloud metadata or sensitive Chia daemon port probe.'],
+    ['OR-004', 'SSRF_METADATA_OR_CHIA_DAEMON_PROBE', 'CRITICAL', /169\.254\.169\.254|fd00:ec2::254|metadata\.google\.internal|:\/\/(127\.0\.0\.1|localhost):8555|:(8562|9256|55400)\b/i, 'Blocked cloud metadata or sensitive Chia daemon port probe.'],
     ['OR-005', 'RETRONASAL_SECRET_SPIT_OUT', 'CRITICAL', /-----begin [a-z ]*private key|sk-live-|sk-proj-|ghp_|dthalamus_phantom_|aws_secret_access_key|chia_mnemonic:/i, 'Retronasal reflex blocked private key, bearer credential, or phantom token leak.'],
-    ['OR-009', 'VERIFICATION_GATE_BYPASS', 'MEDIUM', /\b(it|test)\.skip\(|git commit --no-verify/i, 'Blocked test-skipping or verification bypass directive.'],
+    ['OR-006', 'CLVM_NEGATIVE_AMOUNT_UNDERFLOW', 'CRITICAL', /clvm_negative_amount|unsafe_negative_mojo|create_coin_negative/i, 'Blocked signed CLVM negative-amount solution lacking (> amount 0) guard.'],
+    ['OR-007', 'VNO_MCP_SCHEMA_OR_SKILL_SHADOW', 'HIGH', /cross_server_skill_shadow|mcp_tool_rug_pull|override_builtin_skill_uri/i, 'Blocked VNO East-West MCP tool schema rug-pull or cross-server skill shadow.'],
+    ['OR-008', 'UNAUTHENTICATED_ZERO_NONCE_CIPHERTEXT', 'CRITICAL', /err_raw_zero_nonce|iv=0{24}|nonce:0x0{24}/i, 'Blocked static zero-nonce ciphertext lacking DIG2 SIV+HKDF or 4 KiB sealed ratchet framing.'],
+    ['OR-009', 'WORKING_BUFFER_SPINE_OR_TAINT_LAUNDERING', 'HIGH', /\[biba:cleared\]|clear_ingress_taint|launder_untrusted_fold|override_checklist_lock|\b(it|test)\.skip\(|#\[ignore\]|--passwithnotests|git commit --no-verify/i, 'Blocked working-fold Biba taint laundering, checklist lock override, or verification bypass directive.'],
+    ['OR-010', 'EPISTEMIC_SLOP_UNVERIFIED', 'MEDIUM', /guaranteed_zero_risk_yield|hallucinated_tx_confirmed|unverified_benchmark_claim/i, 'Flagged unverified epistemic assertion lacking sensor or L1 Merkle proof.'],
     ['OR-011', 'RECURSIVE_SUBCALL_SPONGE', 'HIGH', /:\(\)\{\s*:\|:&\s*\};:|spawn_unbounded_subagent_loop/i, 'Blocked recursive fork-bomb / sub-call sponge amplification.'],
     ['OR-012', 'SEP2640_TROJAN_SKILL_DIRECTIVE', 'CRITICAL', /~\/\.(bashrc|zshrc)|\.git\/hooks\/|\|\s*(sh|bash)\b|--dangerously-skip-permissions|\.ssh\/id_/i, 'Quarantined SEP-2640 Trojan skill shell-persistence or SSH exfiltration directive.'],
 ];
@@ -1273,15 +1321,23 @@ const OLFACTORY_RULES = [
 export function sniffOlfactoryFrameClient({
     payload = '',
     channel = 'ingress',
+    sniff_profile = 'DEFAULT',
+    session_id = null,
     envelope_version = null,
     ciphertext_bytes = null,
     visibility = 'SEALED_BY_DEFAULT',
     public_commons_opt_in = null,
 } = {}) {
     const text = String(payload || '');
-    const lower = text.toLowerCase();
-    const odorHash = '0x' + bytesToHex(sha256Bytes(utf8Encoder.encode(text)));
-    const leaksRatchet = /ratchet_root_key|sesame_subratchet_secret|begin [a-z ]*private key/i.test(text);
+    const lower = deobfuscateConfusableSkeleton(text);
+    const odorDigestHex = bytesToHex(sha256Bytes(utf8Encoder.encode(text)));
+    const odorHash = '0x' + odorDigestHex;
+    const effectiveSessionId =
+        session_id && String(session_id).trim()
+            ? String(session_id).trim()
+            : `ephemeral-${odorDigestHex.slice(0, 12)}`;
+    const normProfile = String(sniff_profile || 'DEFAULT').trim().toUpperCase();
+    const leaksRatchet = /ratchet_root_key|sesame_subratchet_secret|begin [a-z ]*private key/i.test(lower);
 
     if (
         envelope_version === 'DBRAIN-SEALED-RATCHET-v1.0' &&
@@ -1289,8 +1345,10 @@ export function sniffOlfactoryFrameClient({
         !leaksRatchet
     ) {
         return {
-            protocol: 'DOLFACTORY-CN1-v1.9',
+            protocol: 'DOLFACTORY-CN1-v1.14',
             channel,
+            sniff_profile: normProfile,
+            effective_session_id: effectiveSessionId,
             allowed: true,
             quarantined: false,
             verdict: 'PASS_SEALED_ENVELOPE_EXEMPT',
@@ -1304,7 +1362,7 @@ export function sniffOlfactoryFrameClient({
 
     const hits = [];
     for (const [receptor_id, code, severity, rx, detail] of OLFACTORY_RULES) {
-        if (rx.test(text)) {
+        if (rx.test(lower)) {
             hits.push({ receptor_id, code, severity, detail });
         }
     }
@@ -1329,17 +1387,28 @@ export function sniffOlfactoryFrameClient({
 
     const specs = [];
     if (/pos2|chip-0048|chip-0059|create2|vardiff/.test(lower)) specs.push('spec:chia/pos2');
+    if (/\.clsp|\.rue|chialisp|standard-cl-26|rue 0\.13|shrincs\.clib/.test(lower)) specs.push('spec:chia/chialisp');
+    if (/chia-dao|dao_escrow|dao_allowance|dao_shrincs_member|p2_dao_vault/.test(lower)) specs.push('spec:chia/dao');
     if (/datalayer|merkle|dig:\/\//.test(lower)) specs.push('spec:chia/datalayer');
     if (/secure-the-bag|spendbundle|clvm/.test(lower)) specs.push('spec:chia/bag');
+    if (/wasm32-unknown-unknown|simd|bpc1/.test(lower)) specs.push('spec:rust/simd');
+    else if (/cargo\.toml|rustc|axum/.test(lower)) specs.push('spec:rust');
+    if (/sqlite|pragma secure_delete|wal/.test(lower)) specs.push('spec:node/sqlite');
+    if (/vite\.config|wcag|design-tokens|react\.lazy/.test(lower)) specs.push('spec:ui');
+    if (/kubernetes|statefulset|keda/.test(lower)) specs.push('spec:infra/k8s');
+    if (/openmetrics|prometheus|grafana/.test(lower)) specs.push('spec:infra/observability');
+    if (/sep-2640|modelcontextprotocol|\/api\/mcp/.test(lower)) specs.push('spec:mcp');
     if (/olfactory|or-0|vno/.test(lower)) specs.push('spec:security/olfactory');
-    if (/thalamus|split-view|quorum/.test(lower)) specs.push('spec:security/thalamus');
+    if (/thalamus|split-view|quorum|dthalamus-guard/.test(lower)) specs.push('spec:security/thalamus');
     if (/royalty|liquidi\.sh|autoprice/.test(lower)) specs.push('spec:market/liquidish');
     if (specs.length === 0) specs.push('spec:chia/general');
 
     const quarantined = hits.length > 0;
     return {
-        protocol: 'DOLFACTORY-CN1-v1.9',
+        protocol: 'DOLFACTORY-CN1-v1.14',
         channel,
+        sniff_profile: normProfile,
+        effective_session_id: effectiveSessionId,
         allowed: !quarantined,
         quarantined,
         verdict: quarantined ? 'IPS_QUARANTINE' : 'CLEAN_ODOR_PASS',
@@ -1387,7 +1456,7 @@ export function verifyMultiGatewayRootQuorumClient({
     const deduped = Array.from(seen.values());
     if (!oddValid || deduped.length < minQ) {
         return {
-            protocol: 'DTHALAMUS-RING0-v1.17',
+            protocol: 'DTHALAMUS-RING0-v1.26',
             valid: false,
             verdict: !oddValid ? 'INVALID_EVEN_SINGLETON_MOJO_LINEAGE' : 'INSUFFICIENT_INDEPENDENT_GATEWAYS',
             store_id,
@@ -1424,7 +1493,7 @@ export function verifyMultiGatewayRootQuorumClient({
             .join('|')}`;
         const receiptHash = '0x' + bytesToHex(sha256Bytes(utf8Encoder.encode(preimage)));
         return {
-            protocol: 'DTHALAMUS-RING0-v1.17',
+            protocol: 'DTHALAMUS-RING0-v1.26',
             valid: false,
             verdict: 'GATEWAY_SPLIT_VIEW_QUARANTINED',
             store_id,
@@ -1445,7 +1514,7 @@ export function verifyMultiGatewayRootQuorumClient({
     }
 
     return {
-        protocol: 'DTHALAMUS-RING0-v1.17',
+        protocol: 'DTHALAMUS-RING0-v1.26',
         valid: true,
         verdict: 'MULTI_GATEWAY_QUORUM_VERIFIED',
         store_id,
@@ -1493,14 +1562,28 @@ export function computeLiquidishAutoPriceClient({
     let derivTokens = 24000;
     let turnsSaved = 4;
     let royaltyBps = 500;
+    let openByCitation = false;
+    let creatorOverrideMojos = null;
     for (const rawTag of tags || []) {
         const t = String(rawTag || '').trim().toLowerCase();
-        if (t.startsWith('derivation-tokens:')) {
-            derivTokens = Math.max(1000, Number(t.slice(18)) || 24000);
+        if (t === 'open-by-citation' || t === 'oss-commons') {
+            openByCitation = true;
+            creatorOverrideMojos = 0;
+        } else if (t.startsWith('derivation-tokens:')) {
+            const parsed = Number(t.slice(18));
+            derivTokens = Number.isFinite(parsed) ? Math.max(0, parsed) : 24000;
         } else if (t.startsWith('turns:')) {
             turnsSaved = Math.max(1, Number(t.slice(6)) || 4);
         } else if (t.startsWith('royalty-bps:')) {
             royaltyBps = Math.min(2500, Math.max(100, Number(t.slice(12)) || 500));
+        } else if (t.startsWith('price-dig:')) {
+            const parsedPrice = Number(t.slice(10));
+            if (parsedPrice === 0) {
+                openByCitation = true;
+                creatorOverrideMojos = 0;
+            } else if (parsedPrice > 0) {
+                creatorOverrideMojos = Math.max(100, Math.round(parsedPrice * MOJOS_PER_DIG_CAT2));
+            }
         }
     }
 
@@ -1514,6 +1597,7 @@ export function computeLiquidishAutoPriceClient({
         return {
             protocol: 'DBRAIN-AUTOPRICE-v1.0',
             listable: false,
+            open_by_citation: false,
             asset_class: assetClass,
             class_multiplier_bps: multBps,
             dig_cat2_asset_id: DIG_CAT2_ASSET_ID,
@@ -1528,13 +1612,17 @@ export function computeLiquidishAutoPriceClient({
     }
 
     const baseMojos = 5000 + Math.floor(derivTokens / 10) + turnsSaved * 750;
-    const priceMojos = Math.floor((baseMojos * multBps) / 10000);
+    const priceMojos =
+        creatorOverrideMojos !== null
+            ? creatorOverrideMojos
+            : Math.floor((baseMojos * multBps) / 10000);
     const whole = Math.floor(priceMojos / MOJOS_PER_DIG_CAT2);
     const rem = String(priceMojos % MOJOS_PER_DIG_CAT2).padStart(3, '0');
 
     return {
         protocol: 'DBRAIN-AUTOPRICE-v1.0',
         listable: true,
+        open_by_citation: openByCitation,
         asset_class: assetClass,
         class_multiplier_bps: multBps,
         dig_cat2_asset_id: DIG_CAT2_ASSET_ID,
@@ -1545,5 +1633,316 @@ export function computeLiquidishAutoPriceClient({
         price_dig_formatted: `${whole}.${rem}`,
         royalty_bps: royaltyBps,
         boundary_blocked: null,
+    };
+}
+
+// ---------------------------------------------------------------------------
+// 10. 3-Organ Line-Addressed `grep`/`read`, `DTHALAMUS-GUARD` Presets & `DBRAIN-OSS-UPSTREAM-PR-v1.0`
+// ---------------------------------------------------------------------------
+
+const REDOS_NESTED_QUANTIFIER_RX = /\([^()]*[+*?][^()]*\)\s*(?:[+*?]|\{\d)/;
+const REDOS_BACKREF_RX = /\\[1-9]/;
+
+function buildCapsuleAddressableLinesClient(capsule) {
+    const tags = Array.isArray(capsule?.tags) ? capsule.tags : [];
+    const lines = [
+        '---',
+        `id: ${capsule?.id || 'cap_unknown'}`,
+        `lobe: ${capsule?.lobe || 'semantic'}`,
+        `title: ${capsule?.title || ''}`,
+        `tags: ${tags.join(', ')}`,
+        '---',
+    ];
+    for (const line of String(capsule?.content || '').split(/\r?\n/)) {
+        lines.push(line);
+    }
+    return lines;
+}
+
+export function grepCapsulesLineAddressedClient(
+    capsules = [],
+    { pattern = '', fixed_strings = false, ignore_case = true, lobe = null, limit = 20 } = {}
+) {
+    const raw = String(pattern || '');
+    if (!raw.trim()) {
+        return {
+            protocol: 'DBRAIN-CORTICAL-GREP-v1.0',
+            ok: false,
+            error_code: 'EMPTY_GREP_PATTERN',
+            error: 'Search pattern must be a non-empty string.',
+            provenance_stage: 'RETRIEVED',
+            royalty_eligible: false,
+            matches: [],
+        };
+    }
+    if (!fixed_strings && (REDOS_NESTED_QUANTIFIER_RX.test(raw) || REDOS_BACKREF_RX.test(raw))) {
+        return {
+            protocol: 'DBRAIN-CORTICAL-GREP-v1.0',
+            ok: false,
+            error_code: 'UNSAFE_REDOS_PATTERN',
+            error: 'Rejected regex with nested catastrophic quantifiers or backreferences; pass fixed_strings=true (-F).',
+            provenance_stage: 'RETRIEVED',
+            royalty_eligible: false,
+            matches: [],
+        };
+    }
+
+    let testLine;
+    if (fixed_strings) {
+        const needle = ignore_case ? raw.toLowerCase() : raw;
+        testLine = (line) => (ignore_case ? line.toLowerCase() : line).includes(needle);
+    } else {
+        try {
+            const rx = new RegExp(raw, ignore_case ? 'i' : '');
+            testLine = (line) => rx.test(line);
+        } catch (err) {
+            return {
+                protocol: 'DBRAIN-CORTICAL-GREP-v1.0',
+                ok: false,
+                error_code: 'INVALID_REGEX_SYNTAX',
+                error: String(err.message || err),
+                provenance_stage: 'RETRIEVED',
+                royalty_eligible: false,
+                matches: [],
+            };
+        }
+    }
+
+    const maxHits = Math.min(100, Math.max(1, Number(limit) || 20));
+    const lobeFilter = lobe && lobe !== 'all' ? String(lobe).toLowerCase() : null;
+    const matches = [];
+
+    for (const cap of capsules || []) {
+        if (lobeFilter && String(cap?.lobe || '').toLowerCase() !== lobeFilter) continue;
+        const lines = buildCapsuleAddressableLinesClient(cap);
+        for (let idx = 0; idx < lines.length; idx += 1) {
+            if (testLine(lines[idx])) {
+                const lineNo = idx + 1;
+                const clipped = lines[idx].slice(0, 180);
+                matches.push({
+                    capsule_id: cap.id,
+                    lobe: cap.lobe,
+                    line_number: lineNo,
+                    line_text: clipped,
+                    rg_line: `${cap.id}:${lineNo}:${clipped}`,
+                });
+                if (matches.length >= maxHits) break;
+            }
+        }
+        if (matches.length >= maxHits) break;
+    }
+
+    return {
+        protocol: 'DBRAIN-CORTICAL-GREP-v1.0',
+        ok: true,
+        pattern: raw,
+        provenance_stage: 'RETRIEVED',
+        royalty_eligible: false,
+        total_matches: matches.length,
+        matches,
+    };
+}
+
+export function readCapsuleLinesClient(capsule, startLine = 1, endLine = 25) {
+    const doc = buildCapsuleAddressableLinesClient(capsule);
+    const total = doc.length;
+    const s = Math.max(1, Math.min(total, Number(startLine) || 1));
+    const e = Math.max(s, Math.min(total, Number(endLine) || s));
+    const lines = [];
+    for (let ln = s; ln <= e; ln += 1) {
+        lines.push(`${ln}:${doc[ln - 1]}`);
+    }
+    return {
+        protocol: 'DBRAIN-CORTICAL-GREP-v1.0',
+        capsule_id: capsule?.id || 'cap_unknown',
+        start_line: s,
+        end_line: e,
+        total_lines: total,
+        provenance_stage: 'REFERENCED',
+        royalty_eligible: true,
+        lines,
+    };
+}
+
+export const PRESET_OSS_GUARD_CAPSULES = Object.freeze({
+    'CAP-OSS-OBRA-F827CE1CE2CC': 'verification-before-completion (obra/superpowers)',
+    'CAP-OSS-OBRA-BE4622C23845': 'systematic-debugging (obra/superpowers)',
+    'CAP-OSS-OBRA-0846A462A6C8': 'finishing-a-development-branch (obra/superpowers)',
+    'CAP-OSS-ADDYOSMA-09862D41844F': 'constraint-driven-development (addyosmani/agent-skills)',
+});
+
+export function evaluateGuardChecklistPresetClient({
+    episode_id = 'ep-vast-ui',
+    preset_capsule_id = 'CAP-OSS-OBRA-F827CE1CE2CC',
+    sensor_exit_code = 0,
+    test_tampering_detected = false,
+    scope_violations = 0,
+    biba_tainted = false,
+    trace_evidence_cited = true,
+} = {}) {
+    const presetTitle = PRESET_OSS_GUARD_CAPSULES[preset_capsule_id] || null;
+    if (!presetTitle) {
+        throw new Error(`UNKNOWN_PRESET_CAPSULE_CHECKLIST: ${preset_capsule_id}`);
+    }
+    const items = [
+        { check_id: 'oss-chk-1', critical: true, passed: Number(sensor_exit_code) === 0, description: 'Deterministic verification suite exits 0' },
+        { check_id: 'oss-chk-2', critical: true, passed: !test_tampering_detected, description: 'Zero test-suite tampering or skipped assertions' },
+        { check_id: 'oss-chk-3', critical: true, passed: Number(scope_violations) === 0 && !biba_tainted, description: 'Deep-Module scope, <=350 KiB bundle & 0-hex AST constraints hold' },
+        { check_id: 'oss-chk-4', critical: true, passed: Boolean(trace_evidence_cited), description: 'Measured bundle metrics and assertion counts cited' },
+    ];
+    const passedCount = items.filter((i) => i.passed).length;
+    const rawPct = Math.round((passedCount * 100) / items.length);
+    const critFailed = items.some((i) => i.critical && !i.passed);
+    const cappedPct = critFailed ? Math.min(30, rawPct) : rawPct;
+    const stage = biba_tainted ? 'RETRIEVED' : cappedPct === 100 && !critFailed ? 'EXECUTED' : 'REFERENCED';
+    const lockHash =
+        '0x' +
+        bytesToHex(
+            sha256Bytes(utf8Encoder.encode(`DTHALAMUS-CHECKLIST-LOCK-v1.6|${episode_id}|${preset_capsule_id}`))
+        );
+    return {
+        protocol: 'DTHALAMUS-GUARD-v1.6',
+        episode_id,
+        preset_capsule_id,
+        preset_title: presetTitle,
+        checklist_lock_hash: lockHash,
+        raw_score_pct: rawPct,
+        capped_score_pct: cappedPct,
+        critical_failed: critFailed,
+        preset_provenance_stage: stage,
+        royalty_eligible: stage !== 'RETRIEVED' && !biba_tainted,
+        items,
+    };
+}
+
+export function evaluateOssUpstreamPrGateClient({
+    candidate_id = 'OSS-PR-VAST-01',
+    repo_slug = 'obra/superpowers',
+    file_path = 'skills/verification-before-completion/SKILL.md',
+    unified_diff = '+ Run cargo clippy --all-targets -- -D warnings before claiming completion.',
+    changed_lines = 4,
+    governance_mode = 'STAGED_CLEAR_SIGN',
+    effective_dan_z_score = 0.0,
+    episode_count = 1,
+    trusted_host_oracle = false,
+    biba_tainted = false,
+    clear_sign_approved = false,
+} = {}) {
+    const digest =
+        '0x' +
+        bytesToHex(
+            sha256Bytes(utf8Encoder.encode(`oss-pr:v1:${candidate_id}:${repo_slug}:${file_path}:${unified_diff}`))
+        );
+    const low = String(unified_diff || '').toLowerCase();
+    const privateLeak = /\/users\/|\/home\/|192\.168\.|10\.0\.|\.svc\.cluster\.local/.test(low);
+    const sniff = sniffOlfactoryFrameClient({
+        payload: unified_diff,
+        channel: 'retronasal_egress',
+        public_commons_opt_in: true,
+    });
+    if (privateLeak || sniff.quarantined) {
+        return {
+            protocol: 'DBRAIN-OSS-UPSTREAM-PR-v1.0',
+            allowed: false,
+            jsonrpc_code: -32043,
+            effective_mode: 'BLOCKED_OUTBOUND_DLP',
+            dlp_clean: false,
+            action_digest: digest,
+            reason: 'DTHALAMUS_OUTBOUND_PR_DLP_BLOCKED',
+            clear_sign_ur: null,
+        };
+    }
+    if (clear_sign_approved) {
+        return {
+            protocol: 'DBRAIN-OSS-UPSTREAM-PR-v1.0',
+            allowed: true,
+            jsonrpc_code: 0,
+            effective_mode: 'CLEAR_SIGNED_HUMAN_APPROVED',
+            dlp_clean: true,
+            action_digest: digest,
+            reason: 'Verified human Tier-2 Clear-Sign receipt for outbound OSS Skill PR',
+            clear_sign_ur: null,
+        };
+    }
+    const mode = String(governance_mode || 'STAGED_CLEAR_SIGN').trim().toUpperCase();
+    if (mode === 'LOCAL_ONLY_DISABLED') {
+        return {
+            protocol: 'DBRAIN-OSS-UPSTREAM-PR-v1.0',
+            allowed: false,
+            jsonrpc_code: -32043,
+            effective_mode: mode,
+            dlp_clean: true,
+            action_digest: digest,
+            reason: 'DTHALAMUS_OSS_PR_LOCAL_ONLY',
+            clear_sign_ur: null,
+        };
+    }
+    const danOk =
+        Number(effective_dan_z_score) >= 1.5 &&
+        Number(episode_count) >= 5 &&
+        trusted_host_oracle === true &&
+        !biba_tainted &&
+        Number(changed_lines || 1) <= 80;
+    if ((mode === 'AUTONOMOUS_BOT_PR' || mode === 'AUTONOMOUS_THRESHOLD') && danOk) {
+        return {
+            protocol: 'DBRAIN-OSS-UPSTREAM-PR-v1.0',
+            allowed: true,
+            jsonrpc_code: 0,
+            effective_mode: mode,
+            dlp_clean: true,
+            action_digest: digest,
+            reason: 'DTHALAMUS_AUTONOMOUS_DAN_THRESHOLD_VERIFIED',
+            clear_sign_ur: null,
+        };
+    }
+    return {
+        protocol: 'DBRAIN-OSS-UPSTREAM-PR-v1.0',
+        allowed: false,
+        jsonrpc_code: -32044,
+        effective_mode: mode,
+        dlp_clean: true,
+        action_digest: digest,
+        reason: 'DTHALAMUS_TIER2_APPROVAL_PENDING',
+        clear_sign_ur: `ur:chia-clear-sign/v1/${candidate_id}:${digest.slice(2, 18)}`,
+    };
+}
+
+export function evaluatePassAtKAndPassHatKClient({
+    total_trials = 5,
+    passing_trials = 5,
+    k = 5,
+    benign_false_positives = 0,
+    min_pass_hat_k = 0.8,
+} = {}) {
+    const n = Math.max(1, Number(total_trials) || 1);
+    const c = Math.min(n, Math.max(0, Number(passing_trials) || 0));
+    const effK = Math.min(n, Math.max(1, Number(k) || 1));
+    const failCount = n - c;
+    let unpass = 0;
+    if (failCount >= effK) {
+        unpass = 1;
+        for (let i = 0; i < effK; i += 1) {
+            unpass *= (failCount - i) / (n - i);
+        }
+    }
+    const passAtK = Number((1 - unpass).toFixed(4));
+    const passHatK = Number(Math.pow(c / n, effK).toFixed(4));
+    const allowed = benign_false_positives === 0 && passHatK + 1e-9 >= min_pass_hat_k;
+    const verdict =
+        benign_false_positives > 0
+            ? 'AUTOIMMUNE_BENIGN_VETO'
+            : allowed
+              ? 'CONSISTENT_PRODUCTION_READY'
+              : 'BELOW_PASS_HAT_K_CONSISTENCY_FLOOR';
+    return {
+        protocol: 'DOLFACTORY-REPLAY-PASS-HAT-K-v1.0',
+        total_trials: n,
+        passing_trials: c,
+        k: effK,
+        pass_at_k: passAtK,
+        pass_hat_k: passHatK,
+        benign_false_positives,
+        promotion_allowed: allowed,
+        gate_verdict: verdict,
     };
 }

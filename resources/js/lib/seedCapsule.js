@@ -9,7 +9,7 @@ import {
     secureTheBagClient,
 } from './vastCore';
 
-export const VAST_APP_VERSION = '3.5.0';
+export const VAST_APP_VERSION = '3.6.0';
 
 export const HERO_LAUNCHER_ID =
     '0x1111111111111111111111111111111111111111111111111111111111111111';
@@ -314,20 +314,47 @@ export function buildEmbeddedFallbackDashboard() {
         chip0059_matrix: SEED_CHIP0059_MATRIX,
         sovereign_stack: {
             wire_policy: 'SEALED_BY_DEFAULT',
+            freehand_cortical_exactness_floor_bps: 9750,
             sealed_envelope: { version: 'DBRAIN-SEALED-RATCHET-v1.0', fixed_bytes: 4096 },
             dig_cat2: {
                 asset_id: '0xa406d3a9de984d03c9591c10d917593b434d5263cabe2b42f6b367df16832f81',
                 mojos_per_dig: 1000,
             },
+            oss_skills_commons: {
+                protocol: 'DBRAIN-OSS-SKILLS-COMMONS-v1.0',
+                upstream_pr_protocol: 'DBRAIN-OSS-UPSTREAM-PR-v1.0',
+                repositories: 16,
+                capsules: 230,
+                pricing_model: 'OPEN_BY_CITATION',
+            },
             organs: {
-                dolfactory: { ring: -1, protocol: 'DOLFACTORY-CN1-v1.9', public_url: 'https://dolfactory.to', reachable: false },
-                dthalamus: { ring: 0, protocol: 'DTHALAMUS-RING0-v1.17', public_url: 'https://dthalamus.to', reachable: false },
+                dolfactory: { ring: -1, protocol: 'DOLFACTORY-CN1-v1.14', public_url: 'https://dolfactory.to', reachable: false },
+                dthalamus: { ring: 0, protocol: 'DTHALAMUS-RING0-v1.26', public_url: 'https://dthalamus.to', reachable: false },
                 dbrain: { ring: 1, protocol: 'DBRAIN-v1.3', public_url: 'https://dbrain.to', reachable: false },
                 liquidish: { ring: 3, protocol: 'DBRAIN-AUTOPRICE-v1.0', public_url: 'https://liquidi.sh', reachable: false },
             },
         },
     };
 }
+
+export const SEED_OSS_SKILL_REPOS = [
+    { repo_slug: 'obra/superpowers', batch: 1, capsule_count: 14, spdx_license: 'MIT', vast_dogfood_focus: 'Verification-before-completion & systematic debugging GUARD presets' },
+    { repo_slug: 'mattpocock/skills', batch: 1, capsule_count: 12, spdx_license: 'MIT', vast_dogfood_focus: 'Deep-Module decomposition across vast-gateway & React views' },
+    { repo_slug: 'addyosmani/agent-skills', batch: 1, capsule_count: 18, spdx_license: 'MIT', vast_dogfood_focus: 'Constraint-driven <=350 KiB bundle budgets & Core Web Vitals' },
+    { repo_slug: 'Leonxlnx/taste-skill', batch: 1, capsule_count: 22, spdx_license: 'MIT', vast_dogfood_focus: 'Semantic DESIGN.md CSS custom properties & 0-hex AST gate' },
+    { repo_slug: 'affaan-m/everything-claude-code', batch: 1, capsule_count: 20, spdx_license: 'MIT', vast_dogfood_focus: 'Rust SplitMix64 property tests, React testing & pass^k evals' },
+    { repo_slug: 'obsidianmd/obsidian-skills', batch: 2, capsule_count: 10, spdx_license: 'MIT', vast_dogfood_focus: 'Citation-DAG wikilinks & clean callout documentation' },
+    { repo_slug: 'DietrichGebert/ponytail', batch: 2, capsule_count: 5, spdx_license: 'MIT', vast_dogfood_focus: 'Architectural boundary audits & monolith debt reduction' },
+    { repo_slug: 'JuliusBrussee/caveman', batch: 2, capsule_count: 13, spdx_license: 'Apache-2.0', vast_dogfood_focus: 'Surgical patches, investigate-first & lean token builds' },
+    { repo_slug: 'Graphify-Labs/graphify', batch: 2, capsule_count: 4, spdx_license: 'Apache-2.0', vast_dogfood_focus: 'SQLite WAL + MCP graph topology & module summaries' },
+    { repo_slug: 'garrytan/gstack', batch: 2, capsule_count: 24, spdx_license: 'MIT', vast_dogfood_focus: 'Ring-0 guard/freeze safety gates, CI audits & shared-lib deslopping' },
+    { repo_slug: 'seb1n/awesome-ai-agent-skills', batch: 2, capsule_count: 18, spdx_license: 'MIT', vast_dogfood_focus: 'SEP-2640 supply-chain audit & prompt-injection defense' },
+    { repo_slug: 'morluto/rea', batch: 3, capsule_count: 11, spdx_license: 'MIT', vast_dogfood_focus: 'Evidence-backed runtime observation & CI test audits' },
+    { repo_slug: 'paperclipai/paperclip', batch: 3, capsule_count: 21, spdx_license: 'MIT', vast_dogfood_focus: 'Verification-skill maintenance & OpenMetrics trace design' },
+    { repo_slug: 'tt-a1i/archify', batch: 3, capsule_count: 8, spdx_license: 'MIT', vast_dogfood_focus: 'Acyclic module boundaries & high-value test audits' },
+    { repo_slug: 'blader/humanizer', batch: 3, capsule_count: 2, spdx_license: 'MIT', vast_dogfood_focus: 'Plain verb+object UI copy & zero AI-slop prose filler' },
+    { repo_slug: 'coreyhaines31/marketingskills', batch: 3, capsule_count: 28, spdx_license: 'MIT', vast_dogfood_focus: 'AgentReady llms.txt / llms-full.txt GEO & agent discovery' },
+];
 
 export const SEED_SEP2640_SKILLS = [
     {

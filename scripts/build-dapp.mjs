@@ -1,47 +1,88 @@
 /**
  * `scripts/build-dapp.mjs`
  *
- * Packages the Vite production SPA (`dist/`) into a 100% self-contained, zero-server
+ * Packages the Vite production SPA into a 100% self-contained, zero-server
  * Chia DataLayer & DIG Network Capsule (`dApp/index.html` + `dApp/dig.json`).
  *
- * The resulting `dApp/index.html` has all CSS and JS inlined so it executes identically
- * from `https://vast.farm/dApp/`, any DIG Network node (`dig://`), IPFS, or offline `file://`.
+ * While `dist/` uses code-split ES chunks (`<= 350 KiB` per chunk) for fast HTTP/2
+ * web delivery, `dApp/index.html` compiles an isolated `inlineDynamicImports: true`
+ * single-module bundle in `.tmp/dapp-inline` so it executes identically with zero
+ * relative chunk imports from `https://vast.farm/dApp/`, any DIG Network node (`dig://`),
+ * IPFS, or offline `file://`.
  */
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { build as viteBuild } from 'vite';
+import react from '@vitejs/plugin-react';
 
 const rootDir = process.cwd();
 const versionPath = path.join(rootDir, 'VERSION');
 const pkgPath = path.join(rootDir, 'package.json');
 const appVersion = fs.existsSync(versionPath)
     ? fs.readFileSync(versionPath, 'utf8').trim()
-    : JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || '3.2.0';
+    : JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || '3.5.0';
 const distDir = path.join(rootDir, 'dist');
-const assetsDir = path.join(distDir, 'assets');
 const dappDir = path.join(rootDir, 'dApp');
+const inlineOutDir = path.join(rootDir, '.tmp', 'dapp-inline');
 
 fs.mkdirSync(dappDir, { recursive: true });
+fs.mkdirSync(path.dirname(inlineOutDir), { recursive: true });
 
-// Copy favicon into dist if present
+// Build a single-chunk, zero-external-import bundle specifically for air-gapped /dApp/index.html
+await viteBuild({
+    configFile: false,
+    root: rootDir,
+    logLevel: 'warn',
+    plugins: [react()],
+    resolve: {
+        alias: {
+            '@': path.resolve(rootDir, 'resources/js'),
+        },
+    },
+    build: {
+        outDir: inlineOutDir,
+        emptyOutDir: true,
+        assetsDir: 'assets',
+        sourcemap: false,
+        cssCodeSplit: false,
+        chunkSizeWarningLimit: 1024,
+        rollupOptions: {
+            output: {
+                inlineDynamicImports: true,
+            },
+        },
+    },
+});
+
+// Copy favicon into dist and dApp if present
 const pubFavicon = path.join(rootDir, 'public', 'favicon.svg');
 if (fs.existsSync(pubFavicon)) {
+    fs.mkdirSync(distDir, { recursive: true });
     fs.copyFileSync(pubFavicon, path.join(distDir, 'favicon.svg'));
     fs.copyFileSync(pubFavicon, path.join(dappDir, 'favicon.svg'));
 }
 
-const assetFiles = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir) : [];
+const inlineAssetsDir = path.join(inlineOutDir, 'assets');
+const assetFiles = fs.existsSync(inlineAssetsDir) ? fs.readdirSync(inlineAssetsDir) : [];
 const cssContents = assetFiles
     .filter((f) => f.endsWith('.css'))
-    .map((f) => fs.readFileSync(path.join(assetsDir, f), 'utf8'))
+    .map((f) => fs.readFileSync(path.join(inlineAssetsDir, f), 'utf8'))
     .join('\n');
 
-const jsContents = assetFiles
-    .filter((f) => f.endsWith('.js'))
-    .map((f) => fs.readFileSync(path.join(assetsDir, f), 'utf8'))
-    .join('\n;\n')
+const jsFiles = assetFiles.filter((f) => f.endsWith('.js'));
+if (jsFiles.length !== 1) {
+    throw new Error(
+        `Expected exactly 1 self-contained JS bundle in ${inlineAssetsDir}, found ${jsFiles.length}`
+    );
+}
+const jsContents = fs
+    .readFileSync(path.join(inlineAssetsDir, jsFiles[0]), 'utf8')
     .replace(/<\/script/gi, '<\\/script');
+
+// Clean up intermediate inline build directory
+fs.rmSync(inlineOutDir, { recursive: true, force: true });
 
 const serverlessHtml = `<!DOCTYPE html>
 <html lang="en" class="dark">

@@ -255,6 +255,14 @@ export function ThemeProvider({ children, initialTheme }) {
         /* v8 ignore stop */
     }, []);
 
+    useEffect(() => {
+        /* v8 ignore start */
+        if (typeof document !== 'undefined' && document.documentElement) {
+            document.documentElement.dataset.vastTheme = theme;
+        }
+        /* v8 ignore stop */
+    }, [theme]);
+
     const value = {
         theme,
         setTheme,

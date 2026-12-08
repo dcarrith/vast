@@ -15,6 +15,7 @@ pub mod consensus;
 pub mod dbrain;
 pub mod merkle;
 pub mod pos2;
+pub mod sovereign_oss;
 pub mod sovereign_stack;
 
 /// Compact C-ABI / WebAssembly linear-memory exports when compiled for `wasm32-unknown-unknown`.

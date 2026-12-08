@@ -52,7 +52,32 @@ struct RateBucketState {
     windows: HashMap<String, (u64, u32)>,
 }
 
-/// Bounded per-IP `HMAC-SHA256` sliding/fixed-window rate limiter (`NoMoreSlop` Layer 2 Rule #1).
+/// Canonicalizes client IP strings for rate limiting (`WL-06` IPv6 `/64` parity):
+/// - Strips IPv4-mapped IPv6 prefixes (`::ffff:203.0.113.9` -> `203.0.113.9`)
+/// - Collapses 128-bit IPv6 addresses into their `/64` subnet prefix so `/128` interface rotations
+///   inside the same `/64` allocation share a single rate bucket.
+pub fn canonicalize_rate_limit_ip(client_ip: &str) -> String {
+    let trimmed = client_ip.trim();
+    if let Ok(ip) = trimmed.parse::<std::net::IpAddr>() {
+        return match ip {
+            std::net::IpAddr::V4(v4) => v4.to_string(),
+            std::net::IpAddr::V6(v6) => {
+                if let Some(mapped_v4) = v6.to_ipv4_mapped() {
+                    mapped_v4.to_string()
+                } else {
+                    let segs = v6.segments();
+                    format!(
+                        "{:04x}:{:04x}:{:04x}:{:04x}::/64",
+                        segs[0], segs[1], segs[2], segs[3]
+                    )
+                }
+            }
+        };
+    }
+    trimmed.to_ascii_lowercase()
+}
+
+/// Bounded per-IP `/64` `HMAC-SHA256` fixed-window rate limiter (`NoMoreSlop` Layer 2 Rule #1).
 /// Never stores raw client IP addresses in memory; evicts oldest bucket in O(1) at `MAX_RATE_BUCKETS`.
 pub struct MutationRateLimiter {
     salt: [u8; 32],
@@ -72,12 +97,31 @@ impl MutationRateLimiter {
         }
     }
 
-    pub fn is_rate_limited(&self, client_ip: &str, bucket: &str, limit: u32, window_secs: u64) -> bool {
+    pub fn is_rate_limited(
+        &self,
+        client_ip: &str,
+        bucket: &str,
+        limit: u32,
+        window_secs: u64,
+    ) -> bool {
+        self.is_rate_limited_cost(client_ip, bucket, limit, window_secs, 1)
+    }
+
+    pub fn is_rate_limited_cost(
+        &self,
+        client_ip: &str,
+        bucket: &str,
+        limit: u32,
+        window_secs: u64,
+        cost: u32,
+    ) -> bool {
+        let charge = cost.max(1);
+        let canonical_ip = canonicalize_rate_limit_ip(client_ip);
         let mut mac = HmacSha256::new_from_slice(&self.salt)
             .expect("32-byte CSPRNG salt is always valid for HMAC-SHA256");
         mac.update(bucket.as_bytes());
         mac.update(b":");
-        mac.update(client_ip.trim().as_bytes());
+        mac.update(canonical_ip.as_bytes());
         let key = hex::encode(mac.finalize().into_bytes());
 
         let now = now_unix();
@@ -87,16 +131,25 @@ impl MutationRateLimiter {
 
         if let Some((window_start, count)) = guard.windows.get_mut(&key) {
             if now.saturating_sub(*window_start) >= window_secs {
+                if charge > limit {
+                    self.blocked_total.fetch_add(1, Ordering::Relaxed);
+                    return true;
+                }
                 *window_start = now;
-                *count = 1;
+                *count = charge;
                 return false;
             }
-            if *count >= limit {
+            if count.saturating_add(charge) > limit {
                 self.blocked_total.fetch_add(1, Ordering::Relaxed);
                 return true;
             }
-            *count += 1;
+            *count = count.saturating_add(charge);
             return false;
+        }
+
+        if charge > limit {
+            self.blocked_total.fetch_add(1, Ordering::Relaxed);
+            return true;
         }
 
         while guard.windows.len() >= MAX_RATE_BUCKETS {
@@ -108,7 +161,7 @@ impl MutationRateLimiter {
             }
         }
         guard.fifo_keys.push_back(key.clone());
-        guard.windows.insert(key, (now, 1));
+        guard.windows.insert(key, (now, charge));
         false
     }
 
@@ -345,9 +398,13 @@ impl Default for EngineTelemetry {
 pub struct SovereignStackMetrics {
     pub dolfactory_ips_quarantined_total: AtomicU64,
     pub dolfactory_vno_chaff_discarded_total: AtomicU64,
+    pub dolfactory_freehand_skill_sniffs_total: AtomicU64,
+    pub dolfactory_retronasal_fold_quarantines_total: AtomicU64,
     pub dthalamus_anti_surveillance_blocks_total: AtomicU64,
     pub dthalamus_provenance_gradings_total: AtomicU64,
+    pub dthalamus_guard_checklists_total: AtomicU64,
     pub dbrain_mcp_skill_reads_total: AtomicU64,
+    pub dbrain_cortical_greps_total: AtomicU64,
     pub http_in_flight_requests: AtomicU64,
     pub dapp_requests_total: AtomicU64,
     pub dig_manifest_requests_total: AtomicU64,

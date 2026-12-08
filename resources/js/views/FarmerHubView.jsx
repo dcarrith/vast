@@ -26,6 +26,11 @@ import AccessibleTabs from '../Components/modern/AccessibleTabs';
 import CopyButton from '../Components/modern/CopyButton';
 import ModalDialog from '../Components/modern/ModalDialog';
 import ResponsiveTable from '../Components/modern/ResponsiveTable';
+import {
+    PROOF_LATENCY_THRESHOLD_TOKENS,
+    PROOF_LATENCY_ZONE_TOKENS,
+    VAST_UI_TOKENS,
+} from '../lib/designTokens';
 import { buildFallbackFarmerAnalytics, HERO_LAUNCHER_ID } from '../lib/seedCapsule';
 import {
     expectedHrpForNetworkClient,
@@ -398,10 +403,10 @@ export default function FarmerHubView({
                             xKey="hour_label"
                             barKey="pos2"
                             barLabel="PoS 2.0 Partials (CHIP-0048)"
-                            barColor="#22c55e"
+                            barColor={VAST_UI_TOKENS.accent}
                             secondaryBarKey="pos1"
                             secondaryBarLabel="PoS 1.0 Legacy Partials"
-                            secondaryBarColor="#06b6d4"
+                            secondaryBarColor={VAST_UI_TOKENS.cyan}
                         />
                     </MatrixWindow>
 
@@ -437,15 +442,8 @@ export default function FarmerHubView({
                             xKey="bucket"
                             barKey="count"
                             barLabel="Partials in Latency Bucket"
-                            zoneColorMap={{
-                                good: '#22c55e',
-                                warn: '#f59e0b',
-                                crit: '#ef4444',
-                            }}
-                            verticalThresholds={[
-                                { afterBucketIndex: 4, label: '8s WARN', color: '#f59e0b' },
-                                { afterBucketIndex: 6, label: '16s CRIT', color: '#ef4444' },
-                            ]}
+                            zoneColorMap={PROOF_LATENCY_ZONE_TOKENS}
+                            verticalThresholds={PROOF_LATENCY_THRESHOLD_TOKENS}
                         />
                     </MatrixWindow>
 
@@ -507,7 +505,7 @@ export default function FarmerHubView({
                                     xKey="height"
                                     barKey="days_between"
                                     barLabel="Days Between Wins"
-                                    barColor="#22c55e"
+                                    barColor={VAST_UI_TOKENS.accent}
                                     unit="d"
                                 />
                             </MatrixWindow>
@@ -523,10 +521,10 @@ export default function FarmerHubView({
                                     xKey="step"
                                     primaryKey="rolling_effort_pct"
                                     primaryLabel="Rolling Effort %"
-                                    primaryColor="#22c55e"
+                                    primaryColor={VAST_UI_TOKENS.accent}
                                     secondaryKey="effort_pct"
                                     secondaryLabel="Single Block Effort %"
-                                    secondaryColor="#06b6d4"
+                                    secondaryColor={VAST_UI_TOKENS.cyan}
                                     unit="%"
                                     baselineValue={100}
                                     baselineLabel="100% Expected"
@@ -545,7 +543,7 @@ export default function FarmerHubView({
                                 labelKey="band"
                                 primaryKey="blocks"
                                 primaryLabel="Blocks in Effort Band"
-                                primaryColor="#22c55e"
+                                primaryColor={VAST_UI_TOKENS.accent}
                                 unit=" blocks"
                             />
                         </MatrixWindow>
@@ -570,7 +568,7 @@ export default function FarmerHubView({
                             xKey="month"
                             barKey="payout_xch"
                             barLabel="Settled Payout (XCH)"
-                            barColor="#22c55e"
+                            barColor={VAST_UI_TOKENS.accent}
                             unit=" XCH"
                         />
                     </MatrixWindow>
@@ -851,7 +849,7 @@ export default function FarmerHubView({
                     tabs={tabs}
                     activeId={activeTab}
                     onChange={setActiveTab}
-                    accentColor={currentTheme?.chartColor || '#22c55e'}
+                    accentColor={currentTheme?.chartColor || VAST_UI_TOKENS.accent}
                 />
 
                 {/* Always-Reachable Chia 3.0 Pooling v2 Farmer Settings (`PR #21479` `signature: null` back-compat) */}

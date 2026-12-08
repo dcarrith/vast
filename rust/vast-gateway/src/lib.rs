@@ -3,6 +3,7 @@
 pub mod db;
 pub mod mcp;
 pub mod protocol;
+pub mod sovereign_routes;
 pub mod state;
 
 use std::net::SocketAddr;
@@ -25,21 +26,26 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use crate::mcp::{mcp_info_handler, mcp_rpc_handler, stream_handler};
 use crate::protocol::{
     admin_challenge_handler, admin_overview_handler, admin_reports_handler, admin_verify_handler,
-    auth_v2_handler, bag_detail_handler, bag_unwind_handler, consensus_constants_handler,
-    dashboard_handler, dbrain_mcp_skills_handler, dbrain_recall_get_handler,
+    auth_v2_handler, bag_detail_handler, bag_unwind_handler, dashboard_handler,
+    dig_manifest_handler, dl_diff_handler, dl_proof_handler, dl_root_handler, dl_snapshot_handler,
+    dl_verify_handler, farmer_detail_handler, forbidden_reports_handler,
+    get_farmer_protocol_handler, health_handler, leaderboard_handler, list_bags_handler,
+    login_v1_handler, metrics_handler, partial_v1_handler, partial_v2_handler,
+    patch_farmer_handler, pool_info_v1_handler, pool_info_v2_handler, pos2_simulate_get_handler,
+    pos2_simulate_post_handler, reports_summary_handler, upsert_farmer_protocol_handler,
+};
+use crate::sovereign_routes::{
+    consensus_constants_handler, dbrain_grep_get_handler, dbrain_grep_post_handler,
+    dbrain_mcp_skills_handler, dbrain_oss_commons_handler, dbrain_pass_hat_k_get_handler,
+    dbrain_pass_hat_k_post_handler, dbrain_read_get_handler, dbrain_recall_get_handler,
     dbrain_recall_post_handler, dbrain_remember_handler, dbrain_royalty_handler,
-    dbrain_status_handler, dbrain_stores_handler, dig_manifest_handler, dl_diff_handler,
-    dl_proof_handler, dl_root_handler, dl_snapshot_handler, dl_verify_handler,
-    dolfactory_sniff_get_handler, dolfactory_sniff_post_handler, dolfactory_vno_verify_handler,
-    dthalamus_provenance_grade_handler, dthalamus_quorum_get_handler,
-    dthalamus_quorum_post_handler, farmer_detail_handler, forbidden_reports_handler,
-    get_farmer_protocol_handler, health_handler, leaderboard_handler,
+    dbrain_status_handler, dbrain_stores_handler, dolfactory_grep_get_handler,
+    dolfactory_grep_post_handler, dolfactory_sniff_get_handler, dolfactory_sniff_post_handler,
+    dolfactory_vno_verify_handler, dthalamus_guard_checklist_handler,
+    dthalamus_oss_pr_gate_handler, dthalamus_provenance_grade_handler,
+    dthalamus_quorum_get_handler, dthalamus_quorum_post_handler, dthalamus_shrincs_verify_handler,
     liquidish_autoprice_get_handler, liquidish_autoprice_post_handler, list_agents_handler,
-    list_bags_handler, llms_full_txt_handler, llms_txt_handler, login_v1_handler, metrics_handler,
-    partial_v1_handler, partial_v2_handler, patch_farmer_handler, pool_info_v1_handler,
-    pool_info_v2_handler, pos2_simulate_get_handler, pos2_simulate_post_handler,
-    quorum_attest_handler, register_agent_handler, reports_summary_handler,
-    upsert_farmer_protocol_handler,
+    llms_full_txt_handler, llms_txt_handler, quorum_attest_handler, register_agent_handler,
 };
 use crate::state::{AppState, RATE_LIMIT_WINDOW_SECS};
 
@@ -332,12 +338,22 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/api/dl/diff", get(dl_diff_handler))
         .route("/api/dl/proof/{*target}", get(dl_proof_handler))
         .route("/api/dl/verify", post(dl_verify_handler))
-        // Decentralized Agentic Pooling & dbrain.to (`DBRAIN-v1.3`) Cortex Bridge
+        // Decentralized Agentic Pooling & dbrain.to (`DBRAIN-v1.3` + `DBRAIN-OSS-SKILLS-COMMONS-v1.0`) Cortex Bridge
         .route("/api/dbrain/status", get(dbrain_status_handler))
         .route("/api/dbrain/stores", get(dbrain_stores_handler))
+        .route("/api/dbrain/oss/commons", get(dbrain_oss_commons_handler))
         .route(
             "/api/dbrain/recall",
             get(dbrain_recall_get_handler).post(dbrain_recall_post_handler),
+        )
+        .route(
+            "/api/dbrain/grep",
+            get(dbrain_grep_get_handler).post(dbrain_grep_post_handler),
+        )
+        .route("/api/dbrain/read", get(dbrain_read_get_handler))
+        .route(
+            "/api/dbrain/eval/pass-hat-k",
+            get(dbrain_pass_hat_k_get_handler).post(dbrain_pass_hat_k_post_handler),
         )
         .route("/api/dbrain/remember", post(dbrain_remember_handler))
         .route("/api/dbrain/royalty", post(dbrain_royalty_handler))
@@ -345,6 +361,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/dolfactory/sniff",
             get(dolfactory_sniff_get_handler).post(dolfactory_sniff_post_handler),
+        )
+        .route(
+            "/api/dolfactory/grep",
+            get(dolfactory_grep_get_handler).post(dolfactory_grep_post_handler),
         )
         .route("/api/dolfactory/vno/verify", post(dolfactory_vno_verify_handler))
         .route(
@@ -354,6 +374,18 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/api/dthalamus/provenance/grade",
             post(dthalamus_provenance_grade_handler),
+        )
+        .route(
+            "/api/dthalamus/guard/checklist",
+            post(dthalamus_guard_checklist_handler),
+        )
+        .route(
+            "/api/dthalamus/oss/pr-gate",
+            post(dthalamus_oss_pr_gate_handler),
+        )
+        .route(
+            "/api/dthalamus/shrincs/verify",
+            post(dthalamus_shrincs_verify_handler),
         )
         .route(
             "/api/liquidish/pricing/auto",
@@ -1320,5 +1352,156 @@ mod tests {
         assert!(m_txt.contains("dolfactory_ips_quarantined_total 1"));
         assert!(m_txt.contains("dthalamus_anti_surveillance_blocks_total 1"));
         assert!(m_txt.contains("dbrain_mcp_skill_reads_total 1"));
+    }
+
+    #[tokio::test]
+    async fn test_oss_skills_commons_cortical_grep_batch_mcp_and_ipv6_rate_buckets() {
+        let app = test_router();
+
+        // 1. 16-Repo / 230-Capsule OSS Skills Commons catalog & OPEN_BY_CITATION pricing
+        let (st_oss, oss) = json_get(&app, "/api/dbrain/oss/commons").await;
+        assert_eq!(st_oss, StatusCode::OK);
+        assert_eq!(oss["total_repositories"], 16);
+        assert_eq!(oss["total_capsules"], 230);
+        assert_eq!(oss["pricing_model"], "OPEN_BY_CITATION");
+
+        // 2. Anchor an OPEN_BY_CITATION OSS semantic skill capsule and verify Two-Tier SEP-2640 + grep/read parity
+        let (st_rem, rem) = json_send(
+            &app,
+            "POST",
+            "/api/dbrain/remember",
+            json!({
+                "title": "deep-modules (mattpocock/skills)",
+                "content": "Expose narrow module interfaces while hiding complex internal state transitions.",
+                "lobe": "semantic",
+                "tags": ["oss-commons", "open-by-citation", "price-dig:0", "spec:rust"],
+                "public_commons_opt_in": true
+            }),
+        )
+        .await;
+        assert_eq!(st_rem, StatusCode::OK);
+        assert_eq!(rem["liquidish_quote"]["open_by_citation"], true);
+        assert_eq!(rem["liquidish_quote"]["price_dig_mojos"], 0);
+        let oss_cap_id = rem["capsule"]["id"].as_str().unwrap();
+
+        // Catastrophic ReDoS pattern fails closed with 422
+        let (st_redos, redos) = json_send(
+            &app,
+            "POST",
+            "/api/dbrain/grep",
+            json!({ "pattern": "(a+)+$" }),
+        )
+        .await;
+        assert_eq!(st_redos, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(redos["error_code"], "UNSAFE_REDOS_PATTERN");
+
+        // Line-addressed grep -> 1:1 surgical read upgrades provenance RETRIEVED -> REFERENCED
+        let (st_grep, grep_res) = json_get(&app, "/api/dbrain/grep?pattern=narrow%20module&fixed_strings=true").await;
+        assert_eq!(st_grep, StatusCode::OK);
+        assert_eq!(grep_res["provenance_stage"], "RETRIEVED");
+        let hit_line = grep_res["matches"][0]["line_number"].as_u64().unwrap();
+
+        let (st_read, read_res) = json_get(
+            &app,
+            &format!("/api/dbrain/read?target={}:{}-{}", oss_cap_id, hit_line, hit_line),
+        )
+        .await;
+        assert_eq!(st_read, StatusCode::OK);
+        assert_eq!(read_res["provenance_stage"], "REFERENCED");
+        assert_eq!(read_res["royalty_eligible"], true);
+
+        // 3. Ring-0 PRESET_OSS_GUARD_CHECKLISTS, OSS PR Clear-Sign Gate & SHRINCS monotonicity
+        let (st_chk, chk) = json_send(
+            &app,
+            "POST",
+            "/api/dthalamus/guard/checklist",
+            json!({
+                "episode_id": "ep-test-oss",
+                "preset_capsule_id": "CAP-OSS-OBRA-F827CE1CE2CC",
+                "sensor_exit_code": 0,
+                "trace_evidence_cited": true
+            }),
+        )
+        .await;
+        assert_eq!(st_chk, StatusCode::OK);
+        assert_eq!(chk["capped_score_pct"], 100);
+        assert_eq!(chk["preset_provenance_stage"], "EXECUTED");
+
+        let (st_pr, pr_hold) = json_send(
+            &app,
+            "POST",
+            "/api/dthalamus/oss/pr-gate",
+            json!({
+                "candidate_id": "OSS-PR-99",
+                "repo_slug": "obra/superpowers",
+                "file_path": "skills/verification/SKILL.md",
+                "unified_diff": "+ Run cargo clippy --all-targets before release.",
+                "changed_lines": 2
+            }),
+        )
+        .await;
+        assert_eq!(st_pr, StatusCode::ACCEPTED);
+        assert_eq!(pr_hold["jsonrpc_code"], -32044);
+
+        let (st_shrincs, shrincs) = json_send(
+            &app,
+            "POST",
+            "/api/dthalamus/shrincs/verify",
+            json!({
+                "member_did": "did:chia1shrincstest01",
+                "previous_leaf_index": 7,
+                "proposed_leaf_index": 7
+            }),
+        )
+        .await;
+        assert_eq!(st_shrincs, StatusCode::CONFLICT);
+        assert_eq!(shrincs["verdict"], "SHRINCS_LEAF_INDEX_REUSE_BLOCKED");
+
+        // 4. Bounded JSON-RPC batch (<= 16) + Two-Tier upstream-SKILL.md + zero-bloat grep alias on POST /api/mcp
+        let (st_batch, batch_res) = json_send(
+            &app,
+            "POST",
+            "/api/mcp",
+            json!([
+                {
+                    "jsonrpc": "2.0",
+                    "id": 101,
+                    "method": "resources/read",
+                    "params": { "uri": format!("skill://capsules/{}/references/upstream-SKILL.md", oss_cap_id) }
+                },
+                {
+                    "jsonrpc": "2.0",
+                    "id": 102,
+                    "method": "tools/call",
+                    "params": { "name": "dolfactory_grep", "arguments": { "pattern": "WORKING_BUFFER" } }
+                }
+            ]),
+        )
+        .await;
+        assert_eq!(st_batch, StatusCode::OK);
+        let arr = batch_res.as_array().expect("batch response array");
+        assert_eq!(arr.len(), 2);
+        assert!(arr[0]["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("tier: upstream-reference"));
+
+        // Over-limit batch (> 16 items) fails closed with 400 / -32600
+        let oversized: Vec<Value> = (0..17)
+            .map(|i| json!({ "jsonrpc": "2.0", "id": i + 1, "method": "ping" }))
+            .collect();
+        let (st_over, over_res) = json_send(&app, "POST", "/api/mcp", Value::Array(oversized)).await;
+        assert_eq!(st_over, StatusCode::BAD_REQUEST);
+        assert_eq!(over_res["error"]["code"], -32600);
+
+        // 5. IPv6 /64 rate-bucket canonicalization collapses /128 rotations into one /64 prefix
+        assert_eq!(
+            crate::state::canonicalize_rate_limit_ip("2001:db8:abcd:0012::1"),
+            crate::state::canonicalize_rate_limit_ip("2001:db8:abcd:0012:9999:8888:7777:6666")
+        );
+        assert_eq!(
+            crate::state::canonicalize_rate_limit_ip("::ffff:203.0.113.42"),
+            "203.0.113.42"
+        );
     }
 }

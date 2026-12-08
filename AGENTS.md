@@ -94,5 +94,17 @@ Run both layers of the NoMoreSlop Pre-Ship Quality Gate (`npm run slop:check` / 
    - Zero silent `catch {}` swallowing on gateway `4xx`/`429` rejections or malformed `.dig-capsule.json` imports.
    - Plain, actionable verb + object UI button copy without decorative clutter or raw Markdown backticks.
 
+---
+
+## Open-Source SKILL.md Commons Dogfooding (`.agent/skills/oss-skills-dogfooding/SKILL.md`)
+
+Vast.Farm dogfoods the 16-repository (`230`-capsule) Open-Source `SKILL.md` Commons (`DBRAIN-OSS-SKILLS-COMMONS-v1.0`) across `dbrain.to v3.38.1`, `dolfactory.to v1.14.0`, and `dthalamus.to v1.26.0`:
+
+1. **Ring-0 Pre-Mutation Checklist Lock (`obra/superpowers` & `addyosmani/web-quality-skills`)**: Lock `CAP-OSS-OBRA-3A31C5E5A93E` (backend/consensus TDD & verification-before-completion) or `CAP-OSS-ADDYOSMA-09862D41844F` (frontend performance, semantic tokens & WCAG AA) via `dthalamus_lock_checklist` before multi-file edits, and grade against concrete execution traces via `dthalamus_grade_checklist`.
+2. **Surgical Zero-Bloat Recall**: Use `dbrain grep` -> `dbrain read` (`RETRIEVED -> REFERENCED` promotion) and Two-Tier `SEP-2640` (`SKILL.md` wrapper -> on-demand `references/upstream-SKILL.md`) rather than inlining bulk skill markdown into Turn-1 prompts.
+3. **Deep Modules & `<= 350 KiB` Dual-Target Bundles (`mattpocock/skills` & `addyosmani/web-quality-skills`)**: Keep Rust & React view modules `<= 2,250` LOC, maintain `0` hardcoded CSS `#hex` literals in views/modern components (`resources/css/design-tokens.css` + `VAST_UI_TOKENS`), keep every `dist/assets/*.js` chunk `<= 350 KiB`, and keep `dApp/index.html` 100% self-contained (`0` relative chunk imports) — verified via `npm run validate:arch` (included in `npm run slop:check`).
+4. **Statistical Reliability & Upstream OSS PR DLP (`trailofbits/skills` & `DBRAIN-OSS-UPSTREAM-PR-v1.0`)**: Preserve SplitMix64 property tests, evaluate multi-trial `pass^k` (`AUTOIMMUNE_BENIGN_VETO`), keep `public/llms.txt` & `public/llms-full.txt` drift-free (`npm run llms:check`), and screen any upstream OSS PRs through the 2-layer DLP + Mode A Clear-Sign (`-32044`) gate (`/api/dthalamus/oss/pr-gate`).
+
+
 
 

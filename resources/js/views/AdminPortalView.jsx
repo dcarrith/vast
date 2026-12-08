@@ -23,6 +23,7 @@ import {
 import AccessibleTabs from '../Components/modern/AccessibleTabs';
 import CopyButton from '../Components/modern/CopyButton';
 import ResponsiveTable from '../Components/modern/ResponsiveTable';
+import { VAST_UI_TOKENS } from '../lib/designTokens';
 import {
     buildEmbeddedAdminOverview,
     buildEmbeddedAdminReports,
@@ -508,10 +509,10 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                                 xKey="date"
                                 primaryKey="gross_xch"
                                 primaryLabel="Gross Farmed (XCH)"
-                                primaryColor="#22c55e"
+                                primaryColor={VAST_UI_TOKENS.accent}
                                 secondaryKey="farmer_xch"
                                 secondaryLabel="99% Farmer Bag Net (XCH)"
-                                secondaryColor="#06b6d4"
+                                secondaryColor={VAST_UI_TOKENS.cyan}
                                 unit=" XCH"
                             />
                         </MatrixWindow>
@@ -528,10 +529,10 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                                 xKey="date"
                                 primaryKey="effective_tib"
                                 primaryLabel="Effective PoS 2.0 TiB"
-                                primaryColor="#22c55e"
+                                primaryColor={VAST_UI_TOKENS.accent}
                                 secondaryKey="raw_tib"
                                 secondaryLabel="Raw Physical TiB"
-                                secondaryColor="#f59e0b"
+                                secondaryColor={VAST_UI_TOKENS.amber}
                                 unit=" TiB"
                             />
                         </MatrixWindow>
@@ -548,10 +549,10 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                             xKey="hour"
                             barKey="pos2"
                             barLabel="PoS 2.0 Partials"
-                            barColor="#22c55e"
+                            barColor={VAST_UI_TOKENS.accent}
                             secondaryBarKey="pos1"
                             secondaryBarLabel="PoS 1.0 Partials"
-                            secondaryBarColor="#06b6d4"
+                            secondaryBarColor={VAST_UI_TOKENS.cyan}
                         />
                     </MatrixWindow>
 
@@ -676,10 +677,10 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                                 labelKey="tier"
                                 primaryKey="rust_dig_usd"
                                 primaryLabel="Vast v3.2 Rust + DIG ($/mo)"
-                                primaryColor="#22c55e"
+                                primaryColor={VAST_UI_TOKENS.accent}
                                 secondaryKey="legacy_php_usd"
                                 secondaryLabel="Legacy PHP + MariaDB + Redis ($/mo)"
-                                secondaryColor="#ef4444"
+                                secondaryColor={VAST_UI_TOKENS.danger}
                                 unit="$"
                             />
                         </MatrixWindow>
@@ -704,10 +705,10 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                                 xKey="window"
                                 primaryKey="payout_xch"
                                 primaryLabel="Farmer Payouts (XCH)"
-                                primaryColor="#22c55e"
+                                primaryColor={VAST_UI_TOKENS.accent}
                                 secondaryKey="fee_xch"
                                 secondaryLabel="Pool Fee Revenue (XCH)"
-                                secondaryColor="#f59e0b"
+                                secondaryColor={VAST_UI_TOKENS.amber}
                                 unit=" XCH"
                             />
                         </MatrixWindow>
@@ -738,7 +739,7 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                             labelKey="display_name"
                             primaryKey="total_paid_xch"
                             primaryLabel="Total Paid (XCH)"
-                            primaryColor="#22c55e"
+                            primaryColor={VAST_UI_TOKENS.accent}
                             unit=" XCH"
                         />
                     </MatrixWindow>
@@ -1015,7 +1016,7 @@ export default function AdminPortalView({ apiBase = '', dashboard, currentTheme 
                     tabs={adminTabs}
                     activeId={activeTab}
                     onChange={setActiveTab}
-                    accentColor={currentTheme?.chartColor || '#22c55e'}
+                    accentColor={currentTheme?.chartColor || VAST_UI_TOKENS.accent}
                 />
             </MatrixWindow>
         </div>

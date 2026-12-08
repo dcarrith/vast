@@ -1,0 +1,75 @@
+/* ============================================================================
+ * Vast.Farm Semantic Design Tokens (`DESIGN.md` + Modern Web Guidance `css`)
+ * ============================================================================
+ * Centralizes Tier-1 palette & Tier-2 semantic custom properties on `:root`
+ * with low-specificity `:where([data-vast-theme="..."])` theme overrides so
+ * application views and modern components contain zero hardcoded `#hex` colors.
+ */
+
+:root {
+    color-scheme: dark;
+
+    /* Surfaces & Void Backgrounds (`DESIGN.md` §2) */
+    --vast-bg-terminal: #0d0d0d;
+    --vast-bg-void: #040a07;
+    --vast-surface-card: #000000;
+    --vast-surface-elevated: #111827;
+    --vast-surface-node-green: #07150d;
+    --vast-surface-node-emerald: #05130a;
+    --vast-surface-node-forest: #06150b;
+    --vast-surface-node-cyan: #061318;
+    --vast-surface-node-teal: #051014;
+    --vast-surface-node-blue: #091020;
+    --vast-surface-node-slate: #0b131e;
+    --vast-surface-node-amber: #171105;
+    --vast-surface-node-olive: #0d1106;
+    --vast-surface-thead: #09110c;
+
+    /* Primary Matrix Accents */
+    --vast-accent: #22c55e;
+    --vast-accent-bright: #4ade80;
+    --vast-accent-soft: #86efac;
+    --vast-accent-dim: #15803d;
+    --vast-border-matrix: #166534;
+
+    /* Secondary Telemetry & Organ Accents */
+    --vast-cyan: #06b6d4;
+    --vast-cyan-bright: #22d3ee;
+    --vast-cyan-soft: #67e8f9;
+    --vast-sky: #38bdf8;
+    --vast-sky-soft: #7dd3fc;
+    --vast-purple: #a855f7;
+    --vast-pink: #ec4899;
+
+    /* Semantic Status & Threshold Tokens */
+    --vast-amber: #f59e0b;
+    --vast-amber-bright: #fbbf24;
+    --vast-amber-soft: #fcd34d;
+    --vast-yellow: #eab308;
+    --vast-yellow-soft: #fde047;
+    --vast-danger: #ef4444;
+
+    /* Typography Hierarchy */
+    --vast-text-primary: #ffffff;
+    --vast-text-light: #f3f4f6;
+    --vast-text-secondary: #d1d5db;
+    --vast-text-muted: #9ca3af;
+}
+
+:where([data-vast-theme="plasma"]) {
+    --vast-bg-terminal: #0b0e17;
+    --vast-accent: #a855f7;
+    --vast-accent-bright: #c084fc;
+    --vast-accent-soft: #d8b4fe;
+    --vast-accent-dim: #7c3aed;
+    --vast-border-matrix: #581c87;
+}
+
+:where([data-vast-theme="void"]) {
+    --vast-bg-terminal: #09090b;
+    --vast-accent: #f59e0b;
+    --vast-accent-bright: #fbbf24;
+    --vast-accent-soft: #fde68a;
+    --vast-accent-dim: #b45309;
+    --vast-border-matrix: #92400e;
+}

@@ -5,6 +5,25 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.6.0] - 2026-12-08
+
+### Added
+- **4-Organ Sovereign Stack Lockstep (`dolfactory v1.14.0`, `dthalamus v1.26.0`, `dbrain v3.38.1`, `liquidi.sh`)**:
+  - **Ring `-1` `dolfactory` (`DOLFACTORY-CN1-v1.14`)**: Upgraded `sovereign_stack.rs` and `vastCore.js` with NFKC/zero-width/homoglyph confusable skeleton folding, full `13`-receptor `OR-001..OR-013` coverage (including `OR-006..008`, `OR-009` `WORKING_FOLD_SUMMARY` taint-laundering & test-skip guard, and `OR-010`), stateless `ephemeral-*` glomerular session isolation, `OR-SPEC-01..08` child-over-parent domain classification, `vno-route-auth-v2` dual-hour epoch MACs, and ReDoS-safe receptor grep (`GET|POST /api/dolfactory/grep`).
+  - **Ring `0` `dthalamus` (`DTHALAMUS-RING0-v1.26`)**: Added `DTHALAMUS-GUARD-v1.6` immutable preset checklist locking & grading (`CAP-OSS-OBRA-*` & `CAP-OSS-ADDYOSMA-*`, `GET|POST /api/dthalamus/guard/checklist`), `DBRAIN-OSS-UPSTREAM-PR-v1.0` 2-layer outbound DLP + Mode A/B/C Clear-Sign (`-32044` `ur:chia-clear-sign/v1`) PR gate (`POST /api/dthalamus/oss/pr-gate`), and post-quantum `dao_shrincs_member` leaf-index reuse verification (`POST /api/dthalamus/shrincs/verify`).
+  - **Ring `1` `dbrain` & Ring `3` `liquidi.sh`**: Added the 16-repository / `230`-capsule `DBRAIN-OSS-SKILLS-COMMONS-v1.0` catalog (`GET /api/dbrain/oss/commons`, canonical store ranking, curried `chia-dao-v1 v1.1.0` `dao_escrow` maintainer puzzle hashes), surgical line-addressed `GET|POST /api/dbrain/grep` (`RETRIEVED`, `0` mojos) -> `GET|POST /api/dbrain/read` (`1:1` line parity upgrading `RETRIEVED -> REFERENCED`), `pass@k` vs `pass^k` reliability + `AUTOIMMUNE_BENIGN_VETO` (`POST /api/dbrain/eval/pass-hat-k`), Two-Tier `SEP-2640` `SKILL.md` + `references/upstream-SKILL.md`, bounded `1..=16` JSON-RPC batching on `POST /api/mcp`, and `OPEN_BY_CITATION` `price-dig:0` (`0.000 $DIG` + `500` bps royalties).
+- **Open-Source `SKILL.md` Commons Dogfooding, `0`-Hex Design Tokens & Dual-Target `<= 350 KiB` Builds**:
+  - Added `.agent/skills/oss-skills-dogfooding/SKILL.md`, `scripts/validate-architecture.mjs` (`npm run validate:arch`, wired into `no-more-slop.sh` `[6/6]`), `resources/css/design-tokens.css` (`:where([data-vast-theme])` reactivity), and `resources/js/lib/designTokens.js` (`0` hardcoded CSS `#hex` literals across `V3App.jsx`, all `7` views, and modern UI primitives).
+  - Extracted Deep Modules (`sovereign_oss.rs`, `sovereign_routes.rs`, `SovereignStackWorkbench.jsx`, `DualLoopAgentArchitectureSvg.jsx`), split web SPA bundles in `vite.config.js` into `6` acyclic synchronous chunks (`29.4 kB..153.6 kB`, all `<= 350 KiB`), and updated `scripts/build-dapp.mjs` to compile an isolated single-module `inlineDynamicImports: true` bundle for air-gapped `/dApp/index.html`.
+
+### Security
+- **IPv6 `/64` Rate-Limit Canonicalization & Expanded SSRF Guards (`state.rs`, `consensus.rs`, `vastCore.js`)**: Collapsed IPv6 `/128` rotations into `/64` prefixes and `::ffff:` into IPv4 for `MutationRateLimiter` buckets, charged rate-limit tokens per MCP JSON-RPC batch item, and blocked `0x` hex/integer IPv4 bypasses, IPv4-mapped IPv6, and external Chia daemon port `:55400`.
+
+## [3.5.0] - 2026-12-01
+
+### Added
+- **OpenMetrics HPA, Decentralized `/dApp` DIG Capsule Telemetry, Grafana Dashboards & KEDA `ScaledObject`**: Added Prometheus/OpenMetrics autoscaling series on `GET /metrics`, KEDA `ScaledObject` manifest support, and dual Grafana dashboards (`vast-01-chia-pool-overview.json` & `vast-02-decentralized-dapp-dig.json`).
+
 ## [3.4.1] - 2026-11-29
 
 ### Fixed

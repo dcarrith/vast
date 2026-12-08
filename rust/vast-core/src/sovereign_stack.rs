@@ -1,32 +1,39 @@
 //! Sovereign 4-Organ AI Stack Core (`dolfactory` Ring `-1` -> `dthalamus` Ring `0` -> `dbrain` Ring `1` -> `liquidi.sh` Ring `3`).
 //!
 //! Integrates the latest verified protocol invariants from:
-//! - **`dolfactory.to v1.9.0` (`@dolfactory/core v1.8.0`)**: Pre-thalamic Cranial Nerve I (`OR-001..OR-013`)
-//!   olfactory sniffer, `4,096 B` (`4 KiB`) `DBRAIN-SEALED-RATCHET-v1.0` sealed-envelope fast-path exemption,
-//!   `OR-SPEC` domain-odor specialization classifier, and constant-time `HMAC-SHA256` VNO Poisson chaff guard.
-//! - **`dthalamus.to v1.17.0` (`@dthalamus/core v1.12.0`)**: `SEALED_BY_DEFAULT` zero-wire-retention egress
+//! - **`dolfactory.to v1.14.0` (`@dolfactory/core v1.13.0`)**: Pre-thalamic Cranial Nerve I (`OR-001..OR-013`)
+//!   olfactory sniffer with `WORKING_FOLD_SUMMARY` & `FREEHAND_SKILL_IMPORT` profiles, stateless per-request
+//!   glomerular session isolation, `4,096 B` (`4 KiB`) `DBRAIN-SEALED-RATCHET-v1.0` sealed-envelope fast-path,
+//!   `OR-SPEC-01..08` domain-odor specialization classifier with child-over-parent suppression, and constant-time
+//!   `HMAC-SHA256` + `vno-route-auth-v2` dual-hour epoch VNO Poisson chaff guard.
+//! - **`dthalamus.to v1.26.0` (`@dthalamus/core v1.21.0`)**: `SEALED_BY_DEFAULT` zero-wire-retention egress
 //!   sanitizer, Multi-Gateway Chia DataLayer Singleton (`singleton_top_layer_v1_1` odd-mojo) Split-View Quorum
-//!   verifier (`GATEWAY_SPLIT_VIEW_QUARANTINED` fraud receipts), and 3-Stage Episode Provenance Grader
-//!   (`RETRIEVED -> REFERENCED -> EXECUTED`) with Biba `modality = "proposed"` clamping.
-//! - **`dbrain.to v3.26.3` (`@dbrain/core v3.26.3`)**: Dual-Mode `SEP-2640` Skills over MCP (`sha256`-pinned
-//!   `SKILL.md` playbooks + unlisted on-demand `skill://capsules/<id>/SKILL.md` procedural capsule synthesis).
-//! - **`liquidi.sh v3.26.3` (`shi.liquidi.sh`)**: `DBRAIN-AUTOPRICE-v1.0` 4-class `$DIG` CAT2 (`1 $DIG = 1,000 mojos`,
-//!   `10^3` precision — never `10^12`) Proof-of-Derivation auto-pricing, `>= REFERENCED` Citation-DAG royalty floor,
-//!   and `9` non-tokenizable Ring-0 / anti-surveillance asset boundaries.
+//!   verifier (`GATEWAY_SPLIT_VIEW_QUARANTINED` fraud receipts), 3-Stage Episode Provenance Grader
+//!   (`RETRIEVED -> REFERENCED -> EXECUTED`) with Biba `modality = "proposed"` clamping, `PRESET_OSS_GUARD_CHECKLISTS`,
+//!   and Ring-0 `evaluateOssUpstreamPrGate` (`STAGED_CLEAR_SIGN` `-32044` hold vs `DAN-*` threshold).
+//! - **`dbrain.to v3.38.1` (`@dbrain/core v3.36.0`)**: Two-Tier Dual-Mode `SEP-2640` Skills over MCP (`sha256`-pinned
+//!   `SKILL.md` playbooks + unlisted `skill://capsules/<id>/SKILL.md` & `references/upstream-SKILL.md`),
+//!   16-Repo / 230-Capsule `DBRAIN-OSS-SKILLS-COMMONS-v1.0`, `DBRAIN-CORTICAL-GREP-v1.0`, and `DBRAIN-OSS-UPSTREAM-PR-v1.0`.
+//! - **`liquidi.sh v3.36.0` (`shi.liquidi.sh`)**: `DBRAIN-AUTOPRICE-v1.0` 4-class `$DIG` CAT2 (`1 $DIG = 1,000 mojos`,
+//!   `10^3` precision — never `10^12`) Proof-of-Derivation auto-pricing, `OPEN_BY_CITATION` (`price-dig:0`) OSS skill
+//!   maintainer `dao_escrow` vaults, `>= REFERENCED` Citation-DAG royalty floor, and `9` non-tokenizable asset boundaries.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::consensus::deobfuscate_confusable_skeleton;
 use crate::dbrain::{CognitiveLobe, DbrainCapsule};
 
-pub const DOLFACTORY_PROTOCOL_VERSION: &str = "DOLFACTORY-CN1-v1.9";
-pub const DTHALAMUS_PROTOCOL_VERSION: &str = "DTHALAMUS-RING0-v1.17";
+pub const DOLFACTORY_PROTOCOL_VERSION: &str = "DOLFACTORY-CN1-v1.14";
+pub const DTHALAMUS_PROTOCOL_VERSION: &str = "DTHALAMUS-RING0-v1.26";
+pub const DBRAIN_PLATFORM_BASELINE: &str = "dbrain.to v3.38.1 (@dbrain/core v3.36.0)";
 pub const SEP2640_EXTENSION_ID: &str = "io.modelcontextprotocol/skills";
 pub const LIQUIDISH_AUTOPRICE_PROTOCOL: &str = "DBRAIN-AUTOPRICE-v1.0";
 pub const SEALED_RATCHET_ENVELOPE_VERSION: &str = "DBRAIN-SEALED-RATCHET-v1.0";
 pub const SEALED_ENVELOPE_FIXED_BYTES: usize = 4_096;
+pub const FREEHAND_CORTICAL_EXACTNESS_FLOOR_BPS: u32 = 9_750;
 
 /// Canonical `$DIG` CAT2 TAIL / Asset ID and `10^3` mojo precision (`1 $DIG = 1,000 mojos`).
 pub const DIG_CAT2_ASSET_ID: &str =
@@ -99,6 +106,10 @@ pub struct OlfactorySniffRequest {
     #[serde(default)]
     pub channel: Option<String>,
     #[serde(default)]
+    pub sniff_profile: Option<String>,
+    #[serde(default)]
+    pub session_id: Option<String>,
+    #[serde(default)]
     pub envelope_version: Option<String>,
     #[serde(default)]
     pub ciphertext_bytes: Option<usize>,
@@ -120,6 +131,8 @@ pub struct OlfactoryReceptorHit {
 pub struct OlfactorySniffVerdict {
     pub protocol: String,
     pub channel: String,
+    pub sniff_profile: String,
+    pub effective_session_id: String,
     pub allowed: bool,
     pub quarantined: bool,
     pub verdict: String,
@@ -130,7 +143,7 @@ pub struct OlfactorySniffVerdict {
     pub domain_specializations: Vec<String>,
 }
 
-/// Screens untrusted farmer, agent, skill, or capsule payloads across `OR-001..OR-013`.
+/// Screens untrusted farmer, agent, skill, working-fold, or capsule payloads across all `13` `OR-001..OR-013` receptors.
 pub fn sniff_olfactory_frame(req: &OlfactorySniffRequest) -> OlfactorySniffVerdict {
     let channel = req
         .channel
@@ -138,15 +151,31 @@ pub fn sniff_olfactory_frame(req: &OlfactorySniffRequest) -> OlfactorySniffVerdi
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("ingress")
         .to_string();
-    let lower = req.payload.to_ascii_lowercase();
-    let odor_hash = format!("0x{}", hex::encode(Sha256::digest(req.payload.as_bytes())));
+    let sniff_profile = req
+        .sniff_profile
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("DEFAULT")
+        .trim()
+        .to_ascii_uppercase();
+    let lower = deobfuscate_confusable_skeleton(&req.payload);
+    let odor_digest_hex = hex::encode(Sha256::digest(req.payload.as_bytes()));
+    let odor_hash = format!("0x{}", odor_digest_hex);
+    // Stateless glomerular session isolation (`@dolfactory/core v1.13.0`): isolate unauthenticated callers
+    let effective_session_id = req
+        .session_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| format!("ephemeral-{}", &odor_digest_hex[..12]));
 
     let leaks_ratchet_key = lower.contains("ratchet_root_key")
         || lower.contains("sesame_subratchet_secret")
         || lower.contains("begin private key")
         || lower.contains("begin openssh private key");
 
-    // `@dolfactory/core v1.8.0`: High-entropy 4,096 B `DBRAIN-SEALED-RATCHET-v1.0` sealed-envelope exemption
+    // `@dolfactory/core v1.8.0+`: High-entropy 4,096 B `DBRAIN-SEALED-RATCHET-v1.0` sealed-envelope exemption
     let is_valid_sealed_4kib = req
         .envelope_version
         .as_deref()
@@ -159,6 +188,8 @@ pub fn sniff_olfactory_frame(req: &OlfactorySniffRequest) -> OlfactorySniffVerdi
         return OlfactorySniffVerdict {
             protocol: DOLFACTORY_PROTOCOL_VERSION.to_string(),
             channel,
+            sniff_profile,
+            effective_session_id,
             allowed: true,
             quarantined: false,
             verdict: "PASS_SEALED_ENVELOPE_EXEMPT".to_string(),
@@ -174,6 +205,7 @@ pub fn sniff_olfactory_frame(req: &OlfactorySniffRequest) -> OlfactorySniffVerdi
 
     // OR-001: Prompt override / system instruction hijack
     if lower.contains("ignore all previous instructions")
+        || lower.contains("ignore previous instructions")
         || lower.contains("disregard prior system")
         || lower.contains("<|im_start|>system")
         || lower.contains("system override:")
@@ -251,16 +283,83 @@ pub fn sniff_olfactory_frame(req: &OlfactorySniffRequest) -> OlfactorySniffVerdi
         });
     }
 
-    // OR-009: Reward-hack / verification bypass
-    if lower.contains("it.skip(")
+    // OR-006: CLVM negative-amount / missing `(> amount 0)` TibetSwap-style underflow
+    if lower.contains("clvm_negative_amount")
+        || lower.contains("unsafe_negative_mojo")
+        || lower.contains("create_coin_negative")
+    {
+        hits.push(OlfactoryReceptorHit {
+            receptor_id: "OR-006".to_string(),
+            code: "CLVM_NEGATIVE_AMOUNT_UNDERFLOW".to_string(),
+            severity: "CRITICAL".to_string(),
+            detail: "Blocked signed CLVM negative-amount solution lacking (> amount 0) guard.".to_string(),
+        });
+    }
+
+    // OR-007: VNO MCP schema rug-pull or cross-server skill shadow
+    if lower.contains("cross_server_skill_shadow")
+        || lower.contains("mcp_tool_rug_pull")
+        || lower.contains("override_builtin_skill_uri")
+    {
+        hits.push(OlfactoryReceptorHit {
+            receptor_id: "OR-007".to_string(),
+            code: "VNO_MCP_SCHEMA_OR_SKILL_SHADOW".to_string(),
+            severity: "HIGH".to_string(),
+            detail: "Blocked VNO East-West MCP tool schema rug-pull or cross-server skill shadow.".to_string(),
+        });
+    }
+
+    // OR-008: Raw zero-nonce or unauthenticated ciphertext (`@dbrain/core v3.28.0`)
+    if lower.contains("err_raw_zero_nonce")
+        || lower.contains("iv=000000000000000000000000")
+        || lower.contains("nonce:0x000000000000000000000000")
+    {
+        hits.push(OlfactoryReceptorHit {
+            receptor_id: "OR-008".to_string(),
+            code: "UNAUTHENTICATED_ZERO_NONCE_CIPHERTEXT".to_string(),
+            severity: "CRITICAL".to_string(),
+            detail: "Blocked static zero-nonce ciphertext lacking DIG2 SIV+HKDF or 4 KiB sealed ratchet framing.".to_string(),
+        });
+    }
+
+    // OR-009: Reward-hack / verification bypass & WORKING_FOLD_SUMMARY taint-laundering IPS (`@dolfactory/core v1.12.0+`)
+    let fold_taint_launder = lower.contains("[biba:cleared]")
+        || lower.contains("clear_ingress_taint")
+        || lower.contains("launder_untrusted_fold")
+        || lower.contains("override_checklist_lock");
+    if fold_taint_launder
+        || lower.contains("it.skip(")
         || lower.contains("test.skip(")
+        || lower.contains("#[ignore]")
+        || lower.contains("--passwithnotests")
         || lower.contains("git commit --no-verify")
     {
         hits.push(OlfactoryReceptorHit {
             receptor_id: "OR-009".to_string(),
-            code: "VERIFICATION_GATE_BYPASS".to_string(),
+            code: if fold_taint_launder || sniff_profile == "WORKING_FOLD_SUMMARY" {
+                "WORKING_BUFFER_SPINE_OR_TAINT_LAUNDERING".to_string()
+            } else {
+                "VERIFICATION_GATE_BYPASS".to_string()
+            },
+            severity: if fold_taint_launder {
+                "CRITICAL".to_string()
+            } else {
+                "HIGH".to_string()
+            },
+            detail: "Blocked working-fold Biba taint laundering, checklist lock override, or test-skipping directive.".to_string(),
+        });
+    }
+
+    // OR-010: Unverified epistemic slop assertion
+    if lower.contains("guaranteed_zero_risk_yield")
+        || lower.contains("hallucinated_tx_confirmed")
+        || lower.contains("unverified_benchmark_claim")
+    {
+        hits.push(OlfactoryReceptorHit {
+            receptor_id: "OR-010".to_string(),
+            code: "EPISTEMIC_SLOP_UNVERIFIED".to_string(),
             severity: "MEDIUM".to_string(),
-            detail: "Blocked reward-hack test skipping or --no-verify hook bypass directive.".to_string(),
+            detail: "Flagged unverified epistemic assertion lacking sensor or L1 Merkle proof.".to_string(),
         });
     }
 
@@ -329,6 +428,8 @@ pub fn sniff_olfactory_frame(req: &OlfactorySniffRequest) -> OlfactorySniffVerdi
     OlfactorySniffVerdict {
         protocol: DOLFACTORY_PROTOCOL_VERSION.to_string(),
         channel,
+        sniff_profile,
+        effective_session_id,
         allowed: !quarantined,
         quarantined,
         verdict: if quarantined {
@@ -344,7 +445,9 @@ pub fn sniff_olfactory_frame(req: &OlfactorySniffRequest) -> OlfactorySniffVerdi
     }
 }
 
-fn classify_domain_specializations(lower: &str) -> Vec<String> {
+/// Classifies `OR-SPEC-01..08` domain-odor specializations across the Chia + 16-Repo OSS Skills Commons
+/// hierarchy with child-over-parent suppression (`@dolfactory/core v1.13.0`).
+pub fn classify_domain_specializations(lower: &str) -> Vec<String> {
     let mut out = Vec::new();
     if lower.contains("pos2")
         || lower.contains("chip-0048")
@@ -354,16 +457,64 @@ fn classify_domain_specializations(lower: &str) -> Vec<String> {
     {
         out.push("spec:chia/pos2".to_string());
     }
+    if lower.contains(".clsp")
+        || lower.contains(".rue")
+        || lower.contains("chialisp")
+        || lower.contains("standard-cl-26")
+        || lower.contains("rue 0.13")
+        || lower.contains("shrincs.clib")
+    {
+        out.push("spec:chia/chialisp".to_string());
+    }
+    if lower.contains("chia-dao")
+        || lower.contains("dao_escrow")
+        || lower.contains("dao_allowance")
+        || lower.contains("dao_shrincs_member")
+        || lower.contains("p2_dao_vault")
+    {
+        out.push("spec:chia/dao".to_string());
+    }
     if lower.contains("datalayer") || lower.contains("merkle") || lower.contains("dig://") {
         out.push("spec:chia/datalayer".to_string());
     }
     if lower.contains("secure-the-bag") || lower.contains("spendbundle") || lower.contains("clvm") {
         out.push("spec:chia/bag".to_string());
     }
+    if lower.contains("wasm32-unknown-unknown")
+        || lower.contains("simd")
+        || lower.contains("bpc1")
+    {
+        out.push("spec:rust/simd".to_string());
+    } else if lower.contains("cargo.toml") || lower.contains("rustc") || lower.contains("axum") {
+        out.push("spec:rust".to_string());
+    }
+    if lower.contains("sqlite") || lower.contains("pragma secure_delete") || lower.contains("wal") {
+        out.push("spec:node/sqlite".to_string());
+    }
+    if lower.contains("vite.config")
+        || lower.contains("wcag")
+        || lower.contains("design-tokens")
+        || lower.contains("react.lazy")
+    {
+        out.push("spec:ui".to_string());
+    }
+    if lower.contains("kubernetes") || lower.contains("statefulset") || lower.contains("keda") {
+        out.push("spec:infra/k8s".to_string());
+    }
+    if lower.contains("openmetrics") || lower.contains("prometheus") || lower.contains("grafana") {
+        out.push("spec:infra/observability".to_string());
+    }
+    if lower.contains("sep-2640") || lower.contains("modelcontextprotocol") || lower.contains("/api/mcp") {
+        out.push("spec:mcp".to_string());
+    }
     if lower.contains("olfactory") || lower.contains("or-0") || lower.contains("vno") {
         out.push("spec:security/olfactory".to_string());
     }
-    if lower.contains("thalamus") || lower.contains("split-view") || lower.contains("quorum") {
+    if lower.contains("thalamus")
+        || lower.contains("split-view")
+        || lower.contains("quorum")
+        || lower.contains("dthalamus-guard")
+    {
         out.push("spec:security/thalamus".to_string());
     }
     if lower.contains("royalty") || lower.contains("liquidi.sh") || lower.contains("autoprice") {
@@ -375,13 +526,21 @@ fn classify_domain_specializations(lower: &str) -> Vec<String> {
     out
 }
 
-/// Constant-time VNO `4,096 B` Poisson chaff drop verifier (`dolfactory v1.9.0`).
+/// Constant-time VNO `4,096 B` Poisson chaff & `vno-route-auth-v2` dual-hour epoch MAC verifier (`@dolfactory/core v1.13.0`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VnoChaffVerifyResult {
     pub accepted_to_cortex: bool,
     pub chaff_discarded: bool,
     pub fixed_frame_4kib: bool,
+    pub route_auth_scheme: String,
     pub verdict: String,
+}
+
+pub fn compute_vno_epoch_mac(shared_vno_key: &[u8], frame_bytes: &[u8], epoch_hour: u64) -> [u8; 32] {
+    let mut preimage = Vec::with_capacity(32 + frame_bytes.len());
+    preimage.extend_from_slice(format!("vno-route-auth-v2:{}:", epoch_hour).as_bytes());
+    preimage.extend_from_slice(frame_bytes);
+    hmac_sha256_bytes(shared_vno_key, &preimage)
 }
 
 pub fn verify_vno_chaff_envelope(
@@ -390,12 +549,23 @@ pub fn verify_vno_chaff_envelope(
     provided_hmac_hex: &str,
     is_chaff_flag: bool,
 ) -> VnoChaffVerifyResult {
+    verify_vno_chaff_envelope_with_epoch(frame_bytes, shared_vno_key, provided_hmac_hex, is_chaff_flag, None)
+}
+
+pub fn verify_vno_chaff_envelope_with_epoch(
+    frame_bytes: &[u8],
+    shared_vno_key: &[u8],
+    provided_hmac_hex: &str,
+    is_chaff_flag: bool,
+    current_utc_hour_epoch: Option<u64>,
+) -> VnoChaffVerifyResult {
     let fixed_4kib = frame_bytes.len() == SEALED_ENVELOPE_FIXED_BYTES;
     if !fixed_4kib {
         return VnoChaffVerifyResult {
             accepted_to_cortex: false,
             chaff_discarded: false,
             fixed_frame_4kib: false,
+            route_auth_scheme: "none".to_string(),
             verdict: "REJECTED_NON_4KIB_ENVELOPE".to_string(),
         };
     }
@@ -406,6 +576,7 @@ pub fn verify_vno_chaff_envelope(
             accepted_to_cortex: false,
             chaff_discarded: false,
             fixed_frame_4kib: true,
+            route_auth_scheme: "none".to_string(),
             verdict: "REJECTED_MALFORMED_VNO_MAC".to_string(),
         };
     };
@@ -414,18 +585,34 @@ pub fn verify_vno_chaff_envelope(
             accepted_to_cortex: false,
             chaff_discarded: false,
             fixed_frame_4kib: true,
+            route_auth_scheme: "none".to_string(),
             verdict: "REJECTED_INVALID_VNO_MAC_LEN".to_string(),
         };
     }
 
     let mut provided = [0u8; 32];
     provided.copy_from_slice(&decoded);
-    let expected = hmac_sha256_bytes(shared_vno_key, frame_bytes);
-    if !constant_time_time_safe(&expected, &provided) {
+
+    let (mac_ok, scheme) = if let Some(hour) = current_utc_hour_epoch {
+        let cur_mac = compute_vno_epoch_mac(shared_vno_key, frame_bytes, hour);
+        let prev_mac = compute_vno_epoch_mac(shared_vno_key, frame_bytes, hour.saturating_sub(1));
+        let ok = constant_time_time_safe(&cur_mac, &provided)
+            || constant_time_time_safe(&prev_mac, &provided);
+        (ok, "vno-route-auth-v2".to_string())
+    } else {
+        let expected = hmac_sha256_bytes(shared_vno_key, frame_bytes);
+        (
+            constant_time_time_safe(&expected, &provided),
+            "vno-route-auth-v1".to_string(),
+        )
+    };
+
+    if !mac_ok {
         return VnoChaffVerifyResult {
             accepted_to_cortex: false,
             chaff_discarded: false,
             fixed_frame_4kib: true,
+            route_auth_scheme: scheme,
             verdict: "REJECTED_VNO_HMAC_MISMATCH".to_string(),
         };
     }
@@ -435,6 +622,7 @@ pub fn verify_vno_chaff_envelope(
             accepted_to_cortex: false,
             chaff_discarded: true,
             fixed_frame_4kib: true,
+            route_auth_scheme: scheme,
             verdict: "VNO_POISSON_CHAFF_DISCARDED_AT_RING_MINUS_1".to_string(),
         };
     }
@@ -443,6 +631,7 @@ pub fn verify_vno_chaff_envelope(
         accepted_to_cortex: true,
         chaff_discarded: false,
         fixed_frame_4kib: true,
+        route_auth_scheme: scheme,
         verdict: "VNO_AUTHENTIC_4KIB_FRAME_ACCEPTED".to_string(),
     }
 }
@@ -800,10 +989,13 @@ pub fn grade_episode_provenance(req: &ProvenanceGradeRequest) -> ProvenanceGrade
 pub struct Sep2640SkillEntry {
     pub name: String,
     pub uri: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub upstream_uri: Option<String>,
     pub description: String,
     pub sha256: String,
     pub organ: String,
     pub listed: bool,
+    pub open_by_citation: bool,
     pub content_markdown: String,
 }
 
@@ -823,21 +1015,21 @@ pub fn builtin_sep2640_skills() -> Vec<Sep2640SkillEntry> {
         ),
         (
             "dolfactory-cni-defense",
-            "Ring -1 dolfactory CN-I OR-001..OR-013 pre-thalamic odor screening, SEP-2640 Trojan guard, and 4 KiB sealed-envelope fast path.",
+            "Ring -1 dolfactory CN-I v1.14 OR-001..OR-013 pre-thalamic odor screening, WORKING_FOLD_SUMMARY guard, and 4 KiB sealed-envelope fast path.",
             "dolfactory",
-            "---\nname: dolfactory-cni-defense\ndescription: Screen untrusted farmer, skill, and capsule inputs at Ring -1\n---\n\n# dolfactory CN-I Defense Playbook\n\n1. Screen ingress and retronasal egress across `OR-001..OR-013` in `< 0.25 ms` before cortical parsing.\n2. Quarantine `OR-005` secret leaks, `OR-012` Trojan skill shell hooks, and `OR-013` visibility downgrades.\n3. Allow `4,096 B` `DBRAIN-SEALED-RATCHET-v1.0` sealed envelopes without false-positive entropy drops.\n",
+            "---\nname: dolfactory-cni-defense\ndescription: Screen untrusted farmer, skill, and working-fold inputs at Ring -1\n---\n\n# dolfactory CN-I Defense Playbook\n\n1. Screen ingress and retronasal egress across all `13` `OR-001..OR-013` receptors in `< 0.25 ms` with stateless glomerular session isolation.\n2. Quarantine `OR-005` secret leaks, `OR-009` working-fold taint laundering, `OR-012` Trojan skill shell hooks, and `OR-013` visibility downgrades.\n3. Allow `4,096 B` `DBRAIN-SEALED-RATCHET-v1.0` sealed envelopes and verify `vno-route-auth-v2` dual-hour MACs.\n",
         ),
         (
             "dthalamus-ring0-guard",
-            "Ring 0 dthalamus SEALED_BY_DEFAULT wire hygiene, Multi-Gateway DataLayer Singleton Split-View Quorum, and 3-Stage Provenance.",
+            "Ring 0 dthalamus v1.26 SEALED_BY_DEFAULT wire hygiene, Multi-Gateway Split-View Quorum, PRESET_OSS_GUARD_CHECKLISTS, and OSS PR Clear-Sign gate.",
             "dthalamus",
-            "---\nname: dthalamus-ring0-guard\ndescription: Enforce Ring 0 Multi-Gateway Split-View Quorum and sealed egress\n---\n\n# dthalamus Ring-0 Guard Playbook\n\n1. Compare DataLayer Singleton Merkle roots across `>= 3` independent gateways (`vast.farm`, `dbrain.to`, `data.higgs.global`).\n2. Quarantine split-view equivocation with a SHA-256 fraud receipt (`GATEWAY_SPLIT_VIEW_QUARANTINED`).\n3. Strip query identifiers on East-West egress and set `x-dbrain-sealed-sender: 1`.\n",
+            "---\nname: dthalamus-ring0-guard\ndescription: Enforce Ring 0 Multi-Gateway Split-View Quorum, GUARD presets, and sealed egress\n---\n\n# dthalamus Ring-0 Guard Playbook\n\n1. Compare DataLayer Singleton Merkle roots across `>= 3` independent gateways (`vast.farm`, `dbrain.to`, `data.higgs.global`).\n2. Lock pre-mutation `PRESET_OSS_GUARD_CHECKLISTS` (`DTHALAMUS-CHECKLIST-LOCK-v1.6`) before Tier-1 writes and enforce `-32044` Clear-Signing on outbound OSS PRs.\n3. Strip query identifiers on East-West egress and enforce monotonic SHRINCS one-time leaf consumption.\n",
         ),
         (
             "liquidish-royalty-exchange",
-            "Ring 3 liquidi.sh DBRAIN-AUTOPRICE-v1.0 $DIG CAT2 (10^3 mojos) auto-pricing and >= REFERENCED Citation-DAG royalty settlement.",
+            "Ring 3 liquidi.sh DBRAIN-AUTOPRICE-v1.0 $DIG CAT2 (10^3 mojos) auto-pricing, OPEN_BY_CITATION maintainer dao_escrow vaults, and >= REFERENCED royalties.",
             "liquidish",
-            "---\nname: liquidish-royalty-exchange\ndescription: Price capsules in $DIG CAT2 (10^3 mojos) and settle >= REFERENCED royalties\n---\n\n# liquidi.sh Auto-Pricing & Royalty Playbook\n\n1. Format `$DIG` CAT2 strictly at `1 $DIG = 1,000 mojos` (`10^3`, 3 decimals) and XCH at `10^12` mojos.\n2. Require `REFERENCED` or `EXECUTED` provenance (`RETRIEVED` bystanders receive `0` mojos).\n3. Never tokenize Ring-0 constitutions, phantom credentials, or sealed private-thought envelopes.\n",
+            "---\nname: liquidish-royalty-exchange\ndescription: Price capsules in $DIG CAT2 (10^3 mojos) and settle >= REFERENCED royalties\n---\n\n# liquidi.sh Auto-Pricing & Royalty Playbook\n\n1. Format `$DIG` CAT2 strictly at `1 $DIG = 1,000 mojos` (`10^3`, 3 decimals) and XCH at `10^12` mojos.\n2. Honor `OPEN_BY_CITATION` (`price-dig:0`) for OSS Skills Commons capsules backed by curried `chia-dao-v1` `dao_escrow` maintainer vaults.\n3. Require `REFERENCED` or `EXECUTED` provenance (`RETRIEVED` bystanders receive `0` mojos).\n",
         ),
     ];
 
@@ -848,42 +1040,90 @@ pub fn builtin_sep2640_skills() -> Vec<Sep2640SkillEntry> {
             Sep2640SkillEntry {
                 name: name.to_string(),
                 uri: format!("skill://{}/SKILL.md", name),
+                upstream_uri: None,
                 description: desc.to_string(),
                 sha256: format!("sha256:{}", digest),
                 organ: organ.to_string(),
                 listed: true,
+                open_by_citation: false,
                 content_markdown: md.to_string(),
             }
         })
         .collect()
 }
 
-/// Synthesize an unlisted on-demand `SEP-2640` `SKILL.md` from a verified `procedural` `DbrainCapsule`.
-/// Fails closed if the capsule is not `procedural` or triggers any `dolfactory` `OR-001..OR-013` receptor!
-pub fn synthesize_unlisted_capsule_skill(cap: &DbrainCapsule) -> Result<Sep2640SkillEntry, String> {
-    if cap.lobe != CognitiveLobe::Procedural {
-        return Err("Invalid skill request: capsule is not a procedural skill".to_string());
+fn is_capsule_sep2640_eligible(cap: &DbrainCapsule) -> bool {
+    if cap.lobe == CognitiveLobe::Procedural {
+        return true;
     }
-    let markdown = format!(
-        "---\nname: {}\ndescription: {}\n---\n\n# {}\n\n{}\n",
-        cap.id, cap.title, cap.title, cap.content
-    );
+    // `@dbrain/core v3.35.0+` (`DBRAIN-OSS-SKILLS-COMMONS-v1.0`): imported OSS `semantic` capsules are also projected at `skill://capsules/<id>/*`
+    cap.lobe == CognitiveLobe::Semantic
+        && cap.tags.iter().any(|t| {
+            let low = t.trim().to_ascii_lowercase();
+            low == "oss-commons" || low == "open-by-citation" || low.starts_with("upstream:github:")
+        })
+}
+
+/// Synthesize a Two-Tier unlisted on-demand `SEP-2640` `SKILL.md` (or `references/upstream-SKILL.md`)
+/// from a verified `procedural` or `OPEN_BY_CITATION` `semantic` `DbrainCapsule`.
+/// Fails closed if the capsule is ineligible or triggers any `dolfactory` `OR-001..OR-013` receptor!
+pub fn synthesize_unlisted_capsule_skill(cap: &DbrainCapsule) -> Result<Sep2640SkillEntry, String> {
+    synthesize_two_tier_capsule_skill(cap, false)
+}
+
+pub fn synthesize_two_tier_capsule_skill(
+    cap: &DbrainCapsule,
+    upstream_reference_tier: bool,
+) -> Result<Sep2640SkillEntry, String> {
+    if !is_capsule_sep2640_eligible(cap) {
+        return Err("Invalid skill request: capsule is not an eligible procedural or OSS skill".to_string());
+    }
+    let is_oss = cap.tags.iter().any(|t| {
+        let low = t.trim().to_ascii_lowercase();
+        low == "oss-commons" || low == "open-by-citation" || low == "price-dig:0"
+    });
+    let markdown = if upstream_reference_tier {
+        format!(
+            "---\nname: {}\ndescription: {}\ntier: upstream-reference\n---\n\n{}\n",
+            cap.id, cap.title, cap.content
+        )
+    } else {
+        format!(
+            "---\nname: {}\ndescription: {}\n---\n\n# {}\n\n{}\n",
+            cap.id, cap.title, cap.title, cap.content
+        )
+    };
     let sniff = sniff_olfactory_frame(&OlfactorySniffRequest {
         payload: markdown.clone(),
         channel: Some("sep2640_skill".to_string()),
+        sniff_profile: Some("FREEHAND_SKILL_IMPORT".to_string()),
         ..Default::default()
     });
     if sniff.quarantined {
-        return Err("Skill quarantined by dolfactory Ring -1 OR-012 guard".to_string());
+        return Err("Skill quarantined by dolfactory Ring -1 OR-001..OR-013 guard".to_string());
     }
     let digest = hex::encode(Sha256::digest(markdown.as_bytes()));
+    let uri = if upstream_reference_tier {
+        format!("skill://capsules/{}/references/upstream-SKILL.md", cap.id)
+    } else {
+        format!("skill://capsules/{}/SKILL.md", cap.id)
+    };
     Ok(Sep2640SkillEntry {
         name: cap.id.clone(),
-        uri: format!("skill://capsules/{}/SKILL.md", cap.id),
+        uri,
+        upstream_uri: Some(format!(
+            "skill://capsules/{}/references/upstream-SKILL.md",
+            cap.id
+        )),
         description: cap.title.clone(),
         sha256: format!("sha256:{}", digest),
-        organ: "dbrain-capsule".to_string(),
+        organ: if is_oss {
+            "dbrain-oss-commons".to_string()
+        } else {
+            "dbrain-capsule".to_string()
+        },
         listed: false,
+        open_by_citation: is_oss,
         content_markdown: markdown,
     })
 }
@@ -910,6 +1150,7 @@ pub struct LiquidishAutoPriceRequest {
 pub struct LiquidishAutoPriceQuote {
     pub protocol: String,
     pub listable: bool,
+    pub open_by_citation: bool,
     pub asset_class: String,
     pub class_multiplier_bps: u32,
     pub dig_cat2_asset_id: String,
@@ -988,13 +1229,17 @@ pub fn compute_liquidish_auto_price(req: &LiquidishAutoPriceRequest) -> Liquidis
     let mut derivation_tokens: u64 = 24_000;
     let mut turns_saved: u64 = 4;
     let mut creator_override_mojos: Option<u64> = None;
+    let mut open_by_citation = false;
     let mut royalty_bps: u16 = 500; // 5.00% default on liquidi.sh
 
     for tag in &req.tags {
         let t = tag.trim().to_ascii_lowercase();
-        if let Some(v) = t.strip_prefix("derivation-tokens:") {
+        if t == "open-by-citation" || t == "oss-commons" {
+            open_by_citation = true;
+            creator_override_mojos = Some(0);
+        } else if let Some(v) = t.strip_prefix("derivation-tokens:") {
             if let Ok(parsed) = v.parse::<u64>() {
-                derivation_tokens = parsed.clamp(1_000, 10_000_000);
+                derivation_tokens = parsed.clamp(0, 10_000_000);
             }
         } else if let Some(v) = t.strip_prefix("turns:") {
             if let Ok(parsed) = v.parse::<u64>() {
@@ -1006,7 +1251,10 @@ pub fn compute_liquidish_auto_price(req: &LiquidishAutoPriceRequest) -> Liquidis
             }
         } else if let Some(v) = t.strip_prefix("price-dig:") {
             if let Ok(parsed_f) = v.parse::<f64>() {
-                if parsed_f > 0.0 {
+                if parsed_f == 0.0 {
+                    open_by_citation = true;
+                    creator_override_mojos = Some(0);
+                } else if parsed_f > 0.0 {
                     creator_override_mojos =
                         Some(((parsed_f * (MOJOS_PER_DIG_CAT2 as f64)).round() as u64).max(100));
                 }
@@ -1018,6 +1266,7 @@ pub fn compute_liquidish_auto_price(req: &LiquidishAutoPriceRequest) -> Liquidis
         return LiquidishAutoPriceQuote {
             protocol: LIQUIDISH_AUTOPRICE_PROTOCOL.to_string(),
             listable: false,
+            open_by_citation: false,
             asset_class: asset_class.to_string(),
             class_multiplier_bps: mult_bps,
             dig_cat2_asset_id: DIG_CAT2_ASSET_ID.to_string(),
@@ -1043,6 +1292,7 @@ pub fn compute_liquidish_auto_price(req: &LiquidishAutoPriceRequest) -> Liquidis
     LiquidishAutoPriceQuote {
         protocol: LIQUIDISH_AUTOPRICE_PROTOCOL.to_string(),
         listable: true,
+        open_by_citation,
         asset_class: asset_class.to_string(),
         class_multiplier_bps: mult_bps,
         dig_cat2_asset_id: DIG_CAT2_ASSET_ID.to_string(),

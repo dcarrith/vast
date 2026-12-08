@@ -89,8 +89,8 @@ pub fn expected_hrp_for_network(network: &str) -> &'static str {
 }
 
 /// Strips Unicode bidirectional override codepoints (`U+202A..=U+202E`, `U+2066..=U+2069`),
-/// zero-width format characters (`U+200B..=U+200F`, `U+FEFF`), and ASCII/C1 control characters
-/// (preserving `\n` and `\t` when `allow_multiline` is true) per `chia-for-agents/SECURITY.md`.
+/// zero-width format characters (`U+200B..=U+200F`, `U+FEFF`, `U+00AD`, `U+FE00..=U+FE0F`),
+/// and ASCII/C1 control characters (preserving `\n` and `\t`) per `chia-for-agents/SECURITY.md`.
 pub fn sanitize_untrusted_text(raw: &str, max_chars: usize) -> String {
     let mut out = String::with_capacity(raw.len().min(max_chars));
     for ch in raw.chars() {
@@ -102,8 +102,12 @@ pub fn sanitize_untrusted_text(raw: &str, max_chars: usize) -> String {
         if (0x202A..=0x202E).contains(&code) || (0x2066..=0x2069).contains(&code) {
             continue;
         }
-        // Strip zero-width spaces / joiners / BOM / directional marks
-        if (0x200B..=0x200F).contains(&code) || code == 0xFEFF {
+        // Strip zero-width spaces / joiners / BOM / soft hyphen / variation selectors
+        if (0x200B..=0x200F).contains(&code)
+            || (0xFE00..=0xFE0F).contains(&code)
+            || code == 0xFEFF
+            || code == 0x00AD
+        {
             continue;
         }
         // Strip non-whitespace control characters (allow newline & tab)
@@ -113,6 +117,51 @@ pub fn sanitize_untrusted_text(raw: &str, max_chars: usize) -> String {
         out.push(ch);
     }
     out.trim().to_string()
+}
+
+/// Normalizes zero-width characters, fullwidth ASCII (`U+FF01..=U+FF5E`), and Cyrillic/Greek
+/// confusable homoglyphs into lowercase ASCII skeleton text before Ring `-1` (`dolfactory`)
+/// and Gate-D cortical antibody screening (`@dbrain/core v3.28.0+`).
+pub fn deobfuscate_confusable_skeleton(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        let code = ch as u32;
+        if (0x200B..=0x200F).contains(&code)
+            || (0x202A..=0x202E).contains(&code)
+            || (0x2066..=0x2069).contains(&code)
+            || (0xFE00..=0xFE0F).contains(&code)
+            || code == 0xFEFF
+            || code == 0x00AD
+        {
+            continue;
+        }
+        if (0xFF01..=0xFF5E).contains(&code) {
+            if let Some(ascii_ch) = char::from_u32(code - 0xFEE0) {
+                out.push(ascii_ch.to_ascii_lowercase());
+                continue;
+            }
+        }
+        let mapped = match ch {
+            'а' | 'А' | 'α' | 'Α' => 'a',
+            'в' | 'В' | 'β' | 'Β' => 'b',
+            'с' | 'С' => 'c',
+            'е' | 'Е' | 'ε' | 'Ε' => 'e',
+            'і' | 'І' | 'ι' | 'Ι' => 'i',
+            'ј' | 'Ј' => 'j',
+            'к' | 'К' | 'κ' | 'Κ' => 'k',
+            'м' | 'М' => 'm',
+            'н' | 'Н' => 'h',
+            'о' | 'О' | 'ο' | 'Ο' => 'o',
+            'р' | 'Р' | 'ρ' | 'Ρ' => 'p',
+            'ѕ' | 'Ѕ' => 's',
+            'т' | 'Т' | 'τ' | 'Τ' => 't',
+            'у' | 'У' | 'υ' | 'Υ' => 'y',
+            'х' | 'Х' | 'χ' | 'Χ' => 'x',
+            other => other.to_ascii_lowercase(),
+        };
+        out.push(mapped);
+    }
+    out
 }
 
 /// Validates an external peer/RPC/agent URI against SSRF, cloud-metadata endpoints, private LAN ranges,
@@ -212,7 +261,7 @@ pub fn validate_external_endpoint(
 
     if !allow_localhost_http {
         if let Some(port) = explicit_port {
-            if matches!(port, 8555 | 8559 | 8560 | 8562 | 9256 | 9257) {
+            if matches!(port, 8555 | 8559 | 8560 | 8562 | 9256 | 9257 | 55400) {
                 return Err(format!(
                     "Chia daemon/RPC port :{} is blocked on external endpoints",
                     port
@@ -271,7 +320,9 @@ fn is_blocked_ssrf_host(host: &str, allow_localhost: bool) -> bool {
     }
 
     // Check IPv4 dotted-quad (and block octal/hex numeric IP bypasses like `0x7f000001` or `2130706433`)
-    if h.chars().all(|c| c.is_ascii_digit()) {
+    if h.chars().all(|c| c.is_ascii_digit())
+        || (h.starts_with("0x") && h.len() > 2 && h[2..].chars().all(|c| c.is_ascii_hexdigit()))
+    {
         return true;
     }
     let parts: Vec<&str> = h.split('.').collect();
@@ -361,6 +412,12 @@ pub fn consensus_constants_json() -> Value {
             "singleton_launcher": SINGLETON_LAUNCHER_PUZZLE_HASH,
             "nft_state_layer": NFT_STATE_LAYER_MOD_HASH,
             "settlement_payments": SETTLEMENT_PAYMENTS_MOD_HASH
+        },
+        "sovereign_ecosystem": {
+            "dig_cat2_asset_id": "0xa406d3a9de984d03c9591c10d917593b434d5263cabe2b42f6b367df16832f81",
+            "mojos_per_dig_cat2": MOJOS_PER_CAT,
+            "chia_dao_standard": "CHIP-dcarrith-chia-dao-standard v1.1.0 (13 Chialisp 26 + 13 Rue 0.13.1 puzzles incl. dao_shrincs_member & dao_escrow)",
+            "pqc_suites": ["WOTS+-SHA256+Ed25519-Hybrid", "FIPS-204-ML-DSA-65", "SHRINCS-Stateful-HBS"]
         }
     })
 }

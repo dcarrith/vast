@@ -15,28 +15,24 @@ use sha2::Sha256;
 
 use vast_core::bag::{build_frontier_unwind_plan, secure_the_bag, BagTarget};
 use vast_core::bech32m::{parse_payout_instructions, parse_payout_instructions_for_network};
-use vast_core::consensus::{
-    consensus_constants_json, sanitize_untrusted_text, validate_external_endpoint,
-};
+use vast_core::consensus::sanitize_untrusted_text;
 use vast_core::dbrain::{
-    attest_quorum_epoch, chip0059_decentralization_matrix, compute_agent_royalty_split,
-    compute_agent_royalty_split_with_provenance, derive_mips_vault_puzzle_hash,
-    mint_dbrain_capsule, CognitiveLobe, DbrainCapsule, PoolAgentRecord, QuorumAttestationRequest,
-    DBRAIN_PROTOCOL_VERSION,
+    compute_agent_royalty_split, derive_mips_vault_puzzle_hash, DBRAIN_PROTOCOL_VERSION,
 };
 use vast_core::merkle::{verify_merkle_proof, MerkleProof};
 use vast_core::pos2::{
     simulate_pos2, validate_pos1_params, validate_pos2_params, Pos2SimRequest,
     POS2_ALLOWED_K_SIZES, POS2_MAX_STRENGTH, POS2_MIN_STRENGTH,
 };
+use vast_core::sovereign_oss::{
+    DBRAIN_CORTICAL_GREP_PROTOCOL, DOLFACTORY_GREP_PROTOCOL, DTHALAMUS_GREP_PROTOCOL,
+    OSS_SKILLS_COMMONS_PROTOCOL, OSS_UPSTREAM_PR_PROTOCOL,
+};
 use vast_core::sovereign_stack::{
-    builtin_sep2640_skills, compute_liquidish_auto_price, grade_episode_provenance,
-    sniff_olfactory_frame, verify_multi_gateway_root_quorum, verify_vno_chaff_envelope,
-    GatewayRootObservation, LiquidishAutoPriceRequest, MultiGatewayQuorumRequest,
-    OlfactorySniffRequest, ProvenanceGradeRequest, ProvenanceStage, DIG_CAT2_ASSET_ID,
-    DOLFACTORY_PROTOCOL_VERSION, DTHALAMUS_PROTOCOL_VERSION, LIQUIDISH_AUTOPRICE_PROTOCOL,
-    MOJOS_PER_DIG_CAT2, NON_TOKENIZABLE_BOUNDARIES, SEALED_ENVELOPE_FIXED_BYTES,
-    SEALED_RATCHET_ENVELOPE_VERSION, SEP2640_EXTENSION_ID,
+    DBRAIN_PLATFORM_BASELINE, DIG_CAT2_ASSET_ID, DOLFACTORY_PROTOCOL_VERSION,
+    DTHALAMUS_PROTOCOL_VERSION, FREEHAND_CORTICAL_EXACTNESS_FLOOR_BPS,
+    LIQUIDISH_AUTOPRICE_PROTOCOL, MOJOS_PER_DIG_CAT2, NON_TOKENIZABLE_BOUNDARIES,
+    SEALED_ENVELOPE_FIXED_BYTES, SEALED_RATCHET_ENVELOPE_VERSION, SEP2640_EXTENSION_ID,
 };
 
 use crate::db::{normalize_launcher_id, now_unix};
@@ -156,6 +152,7 @@ fn read_report_file(state: &AppState, filename: &str) -> Option<String> {
 pub fn build_sovereign_stack_summary(state: &AppState, telemetry: &EngineTelemetry) -> Value {
     json!({
         "wire_policy": "SEALED_BY_DEFAULT",
+        "freehand_cortical_exactness_floor_bps": FREEHAND_CORTICAL_EXACTNESS_FLOOR_BPS,
         "sealed_envelope": {
             "version": SEALED_RATCHET_ENVELOPE_VERSION,
             "fixed_bytes": SEALED_ENVELOPE_FIXED_BYTES,
@@ -164,30 +161,45 @@ pub fn build_sovereign_stack_summary(state: &AppState, telemetry: &EngineTelemet
             "asset_id": DIG_CAT2_ASSET_ID,
             "mojos_per_dig": MOJOS_PER_DIG_CAT2,
         },
+        "oss_skills_commons": {
+            "protocol": OSS_SKILLS_COMMONS_PROTOCOL,
+            "upstream_pr_protocol": OSS_UPSTREAM_PR_PROTOCOL,
+            "repositories": 16,
+            "capsules": 230,
+            "pricing_model": "OPEN_BY_CITATION",
+        },
         "organs": {
             "dolfactory": {
                 "ring": -1,
                 "protocol": DOLFACTORY_PROTOCOL_VERSION,
+                "grep_protocol": DOLFACTORY_GREP_PROTOCOL,
                 "public_url": state.config.dolfactory_public_url,
                 "reachable": telemetry.dolfactory_reachable,
                 "ips_quarantined_total": state.stack_metrics.dolfactory_ips_quarantined_total.load(Ordering::Relaxed),
                 "vno_chaff_discarded_total": state.stack_metrics.dolfactory_vno_chaff_discarded_total.load(Ordering::Relaxed),
+                "freehand_skill_sniffs_total": state.stack_metrics.dolfactory_freehand_skill_sniffs_total.load(Ordering::Relaxed),
+                "retronasal_fold_quarantines_total": state.stack_metrics.dolfactory_retronasal_fold_quarantines_total.load(Ordering::Relaxed),
             },
             "dthalamus": {
                 "ring": 0,
                 "protocol": DTHALAMUS_PROTOCOL_VERSION,
+                "grep_protocol": DTHALAMUS_GREP_PROTOCOL,
                 "public_url": state.config.dthalamus_public_url,
                 "reachable": telemetry.dthalamus_reachable,
                 "anti_surveillance_blocks_total": state.stack_metrics.dthalamus_anti_surveillance_blocks_total.load(Ordering::Relaxed),
                 "provenance_gradings_total": state.stack_metrics.dthalamus_provenance_gradings_total.load(Ordering::Relaxed),
+                "guard_checklists_total": state.stack_metrics.dthalamus_guard_checklists_total.load(Ordering::Relaxed),
             },
             "dbrain": {
                 "ring": 1,
                 "protocol": DBRAIN_PROTOCOL_VERSION,
+                "platform_baseline": DBRAIN_PLATFORM_BASELINE,
+                "grep_protocol": DBRAIN_CORTICAL_GREP_PROTOCOL,
                 "public_url": state.config.dbrain_public_url,
                 "reachable": telemetry.dbrain_reachable,
                 "sep2640_extension": SEP2640_EXTENSION_ID,
                 "mcp_skill_reads_total": state.stack_metrics.dbrain_mcp_skill_reads_total.load(Ordering::Relaxed),
+                "cortical_greps_total": state.stack_metrics.dbrain_cortical_greps_total.load(Ordering::Relaxed),
             },
             "liquidish": {
                 "ring": 3,
@@ -271,9 +283,13 @@ pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
     let sm = &state.stack_metrics;
     let ips_q = sm.dolfactory_ips_quarantined_total.load(Ordering::Relaxed);
     let vno_chaff = sm.dolfactory_vno_chaff_discarded_total.load(Ordering::Relaxed);
+    let freehand_sniffs = sm.dolfactory_freehand_skill_sniffs_total.load(Ordering::Relaxed);
+    let fold_quarantines = sm.dolfactory_retronasal_fold_quarantines_total.load(Ordering::Relaxed);
     let surv_blocks = sm.dthalamus_anti_surveillance_blocks_total.load(Ordering::Relaxed);
     let prov_grades = sm.dthalamus_provenance_gradings_total.load(Ordering::Relaxed);
+    let guard_checks = sm.dthalamus_guard_checklists_total.load(Ordering::Relaxed);
     let skill_reads = sm.dbrain_mcp_skill_reads_total.load(Ordering::Relaxed);
+    let cortical_greps = sm.dbrain_cortical_greps_total.load(Ordering::Relaxed);
     let in_flight = sm.http_in_flight_requests.load(Ordering::Relaxed);
     let sat_ratio = (in_flight as f64) / 64.0;
     let dapp_reqs = sm.dapp_requests_total.load(Ordering::Relaxed);
@@ -398,7 +414,19 @@ pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
          dthalamus_provenance_gradings_total {}\n\
          # HELP dbrain_mcp_skill_reads_total SEP-2640 SKILL.md reads served over MCP.\n\
          # TYPE dbrain_mcp_skill_reads_total counter\n\
-         dbrain_mcp_skill_reads_total {}\n",
+         dbrain_mcp_skill_reads_total {}\n\
+         # HELP dolfactory_freehand_skill_sniffs_total SEP-2640 & Freehand SKILL.md payloads screened at Ring -1.\n\
+         # TYPE dolfactory_freehand_skill_sniffs_total counter\n\
+         dolfactory_freehand_skill_sniffs_total {}\n\
+         # HELP dolfactory_retronasal_fold_quarantines_total Working-fold & retronasal egress payloads quarantined at Ring -1.\n\
+         # TYPE dolfactory_retronasal_fold_quarantines_total counter\n\
+         dolfactory_retronasal_fold_quarantines_total {}\n\
+         # HELP dthalamus_guard_checklists_total Capsule-backed DTHALAMUS-GUARD pre-mutation checklists evaluated at Ring 0.\n\
+         # TYPE dthalamus_guard_checklists_total counter\n\
+         dthalamus_guard_checklists_total {}\n\
+         # HELP dbrain_cortical_greps_total Line-addressed DBRAIN-CORTICAL-GREP-v1.0 searches served.\n\
+         # TYPE dbrain_cortical_greps_total counter\n\
+         dbrain_cortical_greps_total {}\n",
         VAST_VERSION,
         state.config.network_name,
         epoch,
@@ -440,7 +468,11 @@ pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
         vno_chaff,
         surv_blocks,
         prov_grades,
-        skill_reads
+        skill_reads,
+        freehand_sniffs,
+        fold_quarantines,
+        guard_checks,
+        cortical_greps
     );
 
     (
@@ -2062,997 +2094,4 @@ pub async fn admin_reports_handler(
         }
     }))
     .into_response()
-}
-
-// ============================================================================
-// Decentralized Agentic Pooling & `dbrain.to` (`DBRAIN-v1.3`) Cortex Bridge
-// ============================================================================
-
-/// `GET /api/dbrain/status`
-pub async fn dbrain_status_handler(State(state): State<Arc<AppState>>) -> Response {
-    let (live_ok, stores_payload) = state.fetch_dbrain_stores_summary().await;
-
-    let agents = state.db.list_agents().unwrap_or_default();
-    let verifier_agents: Vec<PoolAgentRecord> = agents
-        .iter()
-        .filter(|a| a.status == "ACTIVE_QUORUM")
-        .cloned()
-        .collect();
-    let dids: Vec<String> = verifier_agents.iter().map(|a| a.did.clone()).collect();
-    let mips_vault_hash = derive_mips_vault_puzzle_hash(3, &dids);
-    let local_capsules = state
-        .db
-        .list_dbrain_capsules(None, None, 20)
-        .unwrap_or_default();
-
-    let telemetry = state
-        .telemetry
-        .read()
-        .map(|t| t.clone())
-        .unwrap_or_default();
-
-    Json(json!({
-        "protocol": DBRAIN_PROTOCOL_VERSION,
-        "dbrain_reachable": live_ok,
-        "dbrain_public_url": state.config.dbrain_public_url,
-        "dbrain_mcp_url": state.config.dbrain_mcp_url,
-        "quorum_threshold": 3,
-        "total_verifier_agents": verifier_agents.len(),
-        "mips_custody_vault_hash": mips_vault_hash,
-        "local_anchored_capsules": local_capsules.len(),
-        "sovereign_stack": build_sovereign_stack_summary(&state, &telemetry),
-        "sep2640_skills_count": builtin_sep2640_skills().len(),
-        "stores": stores_payload.get("stores").cloned().unwrap_or_else(|| json!([])),
-        "agents": agents,
-        "chip0059_decentralization_matrix": chip0059_decentralization_matrix(),
-    }))
-    .into_response()
-}
-
-/// `GET /api/dbrain/stores`
-pub async fn dbrain_stores_handler(State(state): State<Arc<AppState>>) -> Response {
-    let (live_ok, val) = state.fetch_dbrain_stores_summary().await;
-    Json(json!({
-        "live_dbrain": live_ok,
-        "protocol": DBRAIN_PROTOCOL_VERSION,
-        "data": val,
-    }))
-    .into_response()
-}
-
-#[derive(Debug, Deserialize, Default)]
-pub struct DbrainRecallParams {
-    #[serde(default)]
-    pub query: Option<String>,
-    #[serde(default)]
-    pub lobe: Option<String>,
-    #[serde(default)]
-    pub store_id: Option<String>,
-    #[serde(default)]
-    pub limit: Option<usize>,
-}
-
-/// `GET /api/dbrain/recall`
-pub async fn dbrain_recall_get_handler(
-    State(state): State<Arc<AppState>>,
-    Query(params): Query<DbrainRecallParams>,
-) -> Response {
-    execute_dbrain_recall(state, params).await
-}
-
-/// `POST /api/dbrain/recall`
-pub async fn dbrain_recall_post_handler(
-    State(state): State<Arc<AppState>>,
-    Json(params): Json<DbrainRecallParams>,
-) -> Response {
-    execute_dbrain_recall(state, params).await
-}
-
-fn summarize_plain_capsule_text(raw: &str, max_chars: usize) -> String {
-    let stripped = raw
-        .replace(['`', '*'], "")
-        .replace("[[", "")
-        .replace("]]", "");
-    let lines: Vec<String> = stripped
-        .lines()
-        .map(|l| l.trim().trim_start_matches('#').trim())
-        .filter(|l| !l.is_empty() && !l.starts_with("Status::") && !l.starts_with("Next_Milestone::"))
-        .map(|l| {
-            if let Some(idx) = l.find("SKILL PROCEDURE") {
-                if let Some(colon) = l[idx..].find(':') {
-                    return l[idx + colon + 1..].trim().to_string();
-                }
-            }
-            l.to_string()
-        })
-        .filter(|l| !l.is_empty())
-        .collect();
-
-    let collapsed = lines
-        .join(" ")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-
-    let char_count = collapsed.chars().count();
-    if char_count <= max_chars {
-        return collapsed;
-    }
-    let slice: String = collapsed.chars().take(max_chars.saturating_sub(1)).collect();
-    if let Some(space_idx) = slice.rfind(' ') {
-        if space_idx > max_chars / 2 {
-            return format!(
-                "{}…",
-                slice[..space_idx].trim_end_matches([',', ';', '.', ':', '-'])
-            );
-        }
-    }
-    format!("{}…", slice.trim_end())
-}
-
-fn normalize_remote_dbrain_capsule(raw: &Value) -> Value {
-    let raw_id = raw
-        .get("id")
-        .or_else(|| raw.get("capsuleId"))
-        .or_else(|| raw.get("digCapsuleId"))
-        .and_then(Value::as_str)
-        .unwrap_or("cap_remote");
-    let short_id: String = raw_id.chars().take(28).collect();
-    let lobe = raw
-        .get("lobe")
-        .and_then(Value::as_str)
-        .unwrap_or("semantic");
-    let title = summarize_plain_capsule_text(
-        raw.get("title")
-            .and_then(Value::as_str)
-            .unwrap_or("dBrain Capsule"),
-        76,
-    );
-    let body_src = raw
-        .get("content")
-        .and_then(Value::as_str)
-        .filter(|s| !s.trim().is_empty())
-        .or_else(|| raw.get("summary").and_then(Value::as_str))
-        .unwrap_or("");
-    let clean_body = summarize_plain_capsule_text(body_src, 136);
-    let dig_urn = raw
-        .get("digCapsuleUri")
-        .or_else(|| raw.get("dig_urn"))
-        .or_else(|| raw.get("chiaUri"))
-        .and_then(Value::as_str)
-        .unwrap_or("");
-
-    json!({
-        "id": short_id,
-        "lobe": lobe,
-        "title": title,
-        "summary": clean_body,
-        "content": clean_body,
-        "dig_urn": dig_urn,
-    })
-}
-
-async fn execute_dbrain_recall(state: Arc<AppState>, params: DbrainRecallParams) -> Response {
-    let limit = params.limit.unwrap_or(6).clamp(1, 20);
-    let parsed_lobe = match params.lobe.as_deref() {
-        Some(raw) if !raw.trim().is_empty() && raw.trim() != "all" => {
-            match CognitiveLobe::parse_lobe(raw) {
-                Ok(l) => Some(l),
-                Err(e) => {
-                    return (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))).into_response();
-                }
-            }
-        }
-        _ => None,
-    };
-
-    let query_str = params
-        .query
-        .clone()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "pos2 chip-0059 datalayer".to_string());
-
-    let local_caps: Vec<DbrainCapsule> = state
-        .db
-        .list_dbrain_capsules(parsed_lobe, params.query.as_deref(), limit)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|mut c| {
-            c.title = summarize_plain_capsule_text(&c.title, 76);
-            c.content = summarize_plain_capsule_text(&c.content, 136);
-            c
-        })
-        .collect();
-
-    let mut mcp_args = json!({
-        "query": query_str,
-        "limit": limit.min(4),
-    });
-    if let Some(l) = parsed_lobe {
-        mcp_args["lobe"] = json!(l.as_str());
-    }
-    if let Some(sid) = params.store_id.as_deref().filter(|s| !s.trim().is_empty()) {
-        mcp_args["storeId"] = json!(sid);
-    }
-
-    let (live_dbrain, remote_capsules) = match state.call_dbrain_mcp("dbrain_recall", mcp_args).await
-    {
-        Ok(val) => {
-            let caps: Vec<Value> = val
-                .get("capsules")
-                .or_else(|| val.get("results"))
-                .and_then(|v| v.as_array())
-                .map(|arr| {
-                    arr.iter()
-                        .take(3)
-                        .map(normalize_remote_dbrain_capsule)
-                        .collect()
-                })
-                .unwrap_or_default();
-            (true, caps)
-        }
-        Err(_) => (false, Vec::new()),
-    };
-
-    Json(json!({
-        "protocol": DBRAIN_PROTOCOL_VERSION,
-        "live_dbrain": live_dbrain,
-        "query": query_str,
-        "lobe": parsed_lobe.map(|l| l.as_str()).unwrap_or("all"),
-        "pool_capsules": local_caps,
-        "remote_dbrain_capsules": remote_capsules,
-    }))
-    .into_response()
-}
-
-#[derive(Debug, Deserialize)]
-pub struct DbrainRememberBody {
-    pub title: String,
-    pub content: String,
-    pub lobe: String,
-    #[serde(default)]
-    pub store_id: Option<String>,
-    #[serde(default)]
-    pub author_did: Option<String>,
-    #[serde(default)]
-    pub tags: Option<Vec<String>>,
-    #[serde(default)]
-    pub visibility: Option<String>,
-    #[serde(default)]
-    pub public_commons_opt_in: Option<bool>,
-    #[serde(default)]
-    pub envelope_version: Option<String>,
-    #[serde(default)]
-    pub ciphertext_bytes: Option<usize>,
-}
-
-/// `POST /api/dbrain/remember`
-pub async fn dbrain_remember_handler(
-    State(state): State<Arc<AppState>>,
-    Json(body): Json<DbrainRememberBody>,
-) -> Response {
-    let sniff = sniff_olfactory_frame(&OlfactorySniffRequest {
-        payload: format!("{}\n{}", body.title, body.content),
-        channel: Some("ingress".to_string()),
-        envelope_version: body.envelope_version.clone(),
-        ciphertext_bytes: body.ciphertext_bytes,
-        visibility: body.visibility.clone(),
-        public_commons_opt_in: body.public_commons_opt_in,
-    });
-    if sniff.quarantined {
-        state
-            .stack_metrics
-            .dolfactory_ips_quarantined_total
-            .fetch_add(1, Ordering::Relaxed);
-        if sniff
-            .triggered_receptors
-            .iter()
-            .any(|r| r.receptor_id == "OR-013")
-        {
-            state
-                .stack_metrics
-                .dthalamus_anti_surveillance_blocks_total
-                .fetch_add(1, Ordering::Relaxed);
-        }
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({
-                "error": format!(
-                    "Quarantined by Ring -1 dolfactory ({}): {}",
-                    sniff.triggered_receptors.first().map(|r| r.receptor_id.as_str()).unwrap_or("CN-I"),
-                    sniff.triggered_receptors.first().map(|r| r.detail.as_str()).unwrap_or("adversarial or secret odor detected")
-                ),
-                "code": "DOLFACTORY_IPS_QUARANTINED",
-                "olfactory_sniff": sniff,
-            })),
-        )
-            .into_response();
-    }
-
-    let clean_title = sanitize_untrusted_text(&body.title, 160);
-    let clean_content = sanitize_untrusted_text(&body.content, 8_192);
-    if clean_title.len() < 3 {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Capsule title must be at least 3 characters." })),
-        )
-            .into_response();
-    }
-    if clean_content.len() < 8 {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Capsule content must be at least 8 characters." })),
-        )
-            .into_response();
-    }
-    let lobe = match CognitiveLobe::parse_lobe(&body.lobe) {
-        Ok(l) => l,
-        Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))).into_response(),
-    };
-
-    let store_id = body.store_id.unwrap_or_else(|| {
-        "0x9e2a984416feafe7fddb158441479a137f42ecbfce4a70484864f0fc8019c3a1".to_string()
-    });
-    let author_did = body.author_did.unwrap_or_else(|| {
-        "did:chia109d7zvka4n9y7na0c6n5u3aa3srz67fa267eht6h2af4jun4k07qst9eyx".to_string()
-    });
-    let mut tags = body
-        .tags
-        .unwrap_or_else(|| vec!["vast-farm".to_string(), "pos2".to_string()]);
-    for spec in &sniff.domain_specializations {
-        if !tags.contains(spec) {
-            tags.push(spec.clone());
-        }
-    }
-
-    let eff_visibility = body
-        .visibility
-        .clone()
-        .unwrap_or_else(|| "PUBLIC_SHARED_CORTEX".to_string());
-    let liquidish_quote = compute_liquidish_auto_price(&LiquidishAutoPriceRequest {
-        title: clean_title.clone(),
-        content: clean_content.clone(),
-        lobe: Some(lobe.as_str().to_string()),
-        tags: tags.clone(),
-        visibility: Some(eff_visibility),
-        biba_tainted: false,
-    });
-
-    let remote_res = state
-        .call_dbrain_mcp(
-            "dbrain_remember",
-            json!({
-                "title": &clean_title,
-                "content": &clean_content,
-                "lobe": lobe.as_str(),
-                "storeId": store_id,
-                "tags": tags,
-            }),
-        )
-        .await;
-    let live_anchored = remote_res.is_ok();
-
-    let capsule = mint_dbrain_capsule(
-        &store_id,
-        lobe,
-        &clean_title,
-        &clean_content,
-        &author_did,
-        tags,
-        now_unix(),
-        live_anchored,
-    );
-
-    if let Err(e) = state.db.insert_dbrain_capsule(&capsule) {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": e })),
-        )
-            .into_response();
-    }
-
-    state.db.bump_epoch();
-    let root = state.refresh_datalayer().unwrap_or_default();
-    let dl_key = format!("dbrain/{}", capsule.id);
-    let merkle_proof = state
-        .dl
-        .read()
-        .ok()
-        .and_then(|g| g.current_store.generate_proof(&dl_key));
-
-    let _ = state.events_tx.send(json!({
-        "event": "dbrain_capsule_anchored",
-        "capsule_id": capsule.id,
-        "lobe": capsule.lobe.as_str(),
-        "live_anchored": live_anchored,
-        "datalayer_root": root,
-        "timestamp_unix": now_unix(),
-    }));
-
-    Json(json!({
-        "anchored": true,
-        "live_dbrain_anchored": live_anchored,
-        "capsule": capsule,
-        "olfactory_sniff": sniff,
-        "liquidish_quote": liquidish_quote,
-        "datalayer_root": root,
-        "merkle_proof": merkle_proof,
-        "remote_receipt": remote_res.ok(),
-    }))
-    .into_response()
-}
-
-#[derive(Debug, Deserialize)]
-pub struct DbrainRoyaltyBody {
-    #[serde(default)]
-    pub capsule_id: Option<String>,
-    #[serde(default)]
-    pub author_did: Option<String>,
-    #[serde(default)]
-    pub invocation_count: Option<u64>,
-    #[serde(default)]
-    pub gross_pool_reward_mojos: Option<u64>,
-    #[serde(default)]
-    pub agent_royalty_bps: Option<u16>,
-    #[serde(default)]
-    pub provenance_stage: Option<String>,
-    #[serde(default)]
-    pub dig_cat2_gross_mojos: Option<u64>,
-}
-
-/// `POST /api/dbrain/royalty`
-pub async fn dbrain_royalty_handler(
-    State(state): State<Arc<AppState>>,
-    Json(body): Json<DbrainRoyaltyBody>,
-) -> Response {
-    let cap_id = body
-        .capsule_id
-        .unwrap_or_else(|| "cap_chip0048_strength_tuner".to_string());
-    let did = body.author_did.unwrap_or_else(|| {
-        "did:chia109d7zvka4n9y7na0c6n5u3aa3srz67fa267eht6h2af4jun4k07qst9eyx".to_string()
-    });
-    let invocations = body.invocation_count.unwrap_or(128);
-    let gross_mojos = body.gross_pool_reward_mojos.unwrap_or(875_000_000_000);
-    let bps = body.agent_royalty_bps.unwrap_or(50);
-    let stage = body
-        .provenance_stage
-        .as_deref()
-        .map(ProvenanceStage::parse_stage)
-        .unwrap_or(ProvenanceStage::Executed);
-    let dig_pool_mojos = body.dig_cat2_gross_mojos.unwrap_or(25_000);
-
-    let split = compute_agent_royalty_split_with_provenance(
-        &cap_id,
-        &did,
-        invocations,
-        gross_mojos,
-        bps,
-        stage,
-        dig_pool_mojos,
-    );
-    let remote = state
-        .call_dbrain_mcp(
-            "dbrain_royalty_stream",
-            json!({
-                "capsuleId": cap_id,
-                "authorDid": did,
-                "invocationCount": invocations,
-                "provenanceStage": stage.as_str(),
-            }),
-        )
-        .await
-        .ok();
-
-    Json(json!({
-        "protocol": DBRAIN_PROTOCOL_VERSION,
-        "dig_cat2_asset_id": DIG_CAT2_ASSET_ID,
-        "mojos_per_dig": MOJOS_PER_DIG_CAT2,
-        "split": split,
-        "dbrain_stream": remote,
-    }))
-    .into_response()
-}
-
-/// `GET /api/agents`
-pub async fn list_agents_handler(State(state): State<Arc<AppState>>) -> Response {
-    match state.db.list_agents() {
-        Ok(agents) => {
-            let dids: Vec<String> = agents.iter().map(|a| a.did.clone()).collect();
-            let mips_hash = derive_mips_vault_puzzle_hash(3, &dids);
-            Json(json!({
-                "protocol": DBRAIN_PROTOCOL_VERSION,
-                "quorum_threshold": 3,
-                "mips_custody_vault_hash": mips_hash,
-                "agents": agents,
-            }))
-            .into_response()
-        }
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": e })),
-        )
-            .into_response(),
-    }
-}
-
-#[derive(Debug, Deserialize)]
-pub struct RegisterAgentBody {
-    pub did: String,
-    pub name: String,
-    #[serde(default)]
-    pub role: Option<String>,
-    #[serde(default)]
-    pub launcher_id: Option<String>,
-    #[serde(default)]
-    pub dbrain_store_id: Option<String>,
-    #[serde(default)]
-    pub procedural_capsule_id: Option<String>,
-    #[serde(default)]
-    pub endpoint_uri: Option<String>,
-    #[serde(default)]
-    pub royalty_bps: Option<u16>,
-}
-
-/// `POST /api/agents/register`
-pub async fn register_agent_handler(
-    State(state): State<Arc<AppState>>,
-    Json(body): Json<RegisterAgentBody>,
-) -> Response {
-    let did = body.did.trim();
-    if !did.starts_with("did:chia1") || did.len() < 18 {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Agent DID must start with 'did:chia1' and be at least 18 characters." })),
-        )
-            .into_response();
-    }
-    let sniff = sniff_olfactory_frame(&OlfactorySniffRequest {
-        payload: format!(
-            "{} {}",
-            body.name,
-            body.procedural_capsule_id.as_deref().unwrap_or("")
-        ),
-        channel: Some("agent_register".to_string()),
-        ..Default::default()
-    });
-    if sniff.quarantined {
-        state
-            .stack_metrics
-            .dolfactory_ips_quarantined_total
-            .fetch_add(1, Ordering::Relaxed);
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(json!({
-                "error": "Agent registration quarantined by Ring -1 dolfactory CN-I sniffer.",
-                "code": "DOLFACTORY_IPS_QUARANTINED",
-                "olfactory_sniff": sniff,
-            })),
-        )
-            .into_response();
-    }
-    let clean_name = sanitize_untrusted_text(&body.name, 80);
-    if clean_name.len() < 3 {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Agent name must be at least 3 characters." })),
-        )
-            .into_response();
-    }
-
-    let now = now_unix();
-    let did_suffix = &did[did.len().saturating_sub(8)..];
-    let agent_id = format!("agent-{}", did_suffix.to_ascii_lowercase());
-    let store_id = body.dbrain_store_id.unwrap_or_else(|| {
-        "0x9e2a984416feafe7fddb158441479a137f42ecbfce4a70484864f0fc8019c3a1".to_string()
-    });
-    let lid = normalize_launcher_id(
-        body.launcher_id
-            .as_deref()
-            .unwrap_or(crate::db::HERO_LAUNCHER_ID),
-    );
-    let candidate_endpoint = body
-        .endpoint_uri
-        .unwrap_or_else(|| format!("dig://{}/agent", store_id.trim_start_matches("0x")));
-    let validated_endpoint = match validate_external_endpoint(&candidate_endpoint, true, false) {
-        Ok(uri) => uri,
-        Err(e) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(json!({ "error": format!("Invalid endpoint_uri: {}", e) })),
-            )
-                .into_response()
-        }
-    };
-
-    let record = PoolAgentRecord {
-        agent_id: agent_id.clone(),
-        did: did.to_string(),
-        name: clean_name,
-        role: body.role.unwrap_or_else(|| "pos2_verifier".to_string()),
-        launcher_id: lid,
-        dbrain_store_id: store_id.clone(),
-        procedural_capsule_id: body
-            .procedural_capsule_id
-            .unwrap_or_else(|| "cap_chip0048_strength_tuner".to_string()),
-        endpoint_uri: validated_endpoint,
-        public_key_hex: format!("0x89{:094x}", now),
-        pqc_public_key_hex: format!("0x{:064x}", now),
-        partials_witnessed: 1,
-        royalty_bps: body.royalty_bps.unwrap_or(25).min(1_000),
-        status: "ACTIVE_QUORUM".to_string(),
-        registered_at_unix: now,
-    };
-
-    match state.db.upsert_agent(&record) {
-        Ok(saved) => {
-            state.db.bump_epoch();
-            let root = state.refresh_datalayer().unwrap_or_default();
-            let key = format!("agent/{}", saved.agent_id);
-            let proof = state
-                .dl
-                .read()
-                .ok()
-                .and_then(|g| g.current_store.generate_proof(&key));
-            Json(json!({
-                "agent": saved,
-                "datalayer_root": root,
-                "merkle_proof": proof,
-            }))
-            .into_response()
-        }
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({ "error": e })),
-        )
-            .into_response(),
-    }
-}
-
-#[derive(Debug, Deserialize)]
-pub struct QuorumAttestBody {
-    #[serde(default)]
-    pub bag_id: Option<String>,
-    #[serde(default)]
-    pub signage_point_hash: Option<String>,
-    #[serde(default)]
-    pub signage_point_age_secs: Option<u64>,
-    #[serde(default)]
-    pub quorum_threshold: Option<usize>,
-    #[serde(default)]
-    pub expected_bag_root_hash: Option<String>,
-    #[serde(default)]
-    pub targets: Option<Vec<BagTarget>>,
-    #[serde(default)]
-    pub leaf_width: Option<usize>,
-}
-
-/// `POST /api/agents/quorum-attest`
-pub async fn quorum_attest_handler(
-    State(state): State<Arc<AppState>>,
-    Json(body): Json<QuorumAttestBody>,
-) -> Response {
-    let (epoch, targets, leaf_width) = if let Some(custom_targets) = body.targets {
-        (
-            state.db.current_epoch(),
-            custom_targets,
-            body.leaf_width.unwrap_or(2),
-        )
-    } else {
-        let bag_id = body
-            .bag_id
-            .unwrap_or_else(|| "bag-epoch-101".to_string());
-        let Ok(Some((summary, _))) = state.db.get_bag_detail(&bag_id) else {
-            return (
-                StatusCode::NOT_FOUND,
-                Json(json!({ "error": format!("Bag {} not found", bag_id) })),
-            )
-                .into_response();
-        };
-        (summary.epoch, summary.targets, summary.leaf_width)
-    };
-
-    let dl_root = state
-        .dl
-        .read()
-        .map(|g| g.current_store.root_hash())
-        .unwrap_or_default();
-
-    let agents = state.db.list_agents().unwrap_or_default();
-    let verifiers: Vec<PoolAgentRecord> = agents
-        .into_iter()
-        .filter(|a| a.status == "ACTIVE_QUORUM")
-        .collect();
-
-    let req = QuorumAttestationRequest {
-        epoch,
-        signage_point_hash: body
-            .signage_point_hash
-            .unwrap_or_else(|| state.config.genesis_challenge.clone()),
-        signage_point_age_secs: body.signage_point_age_secs.unwrap_or(14),
-        datalayer_root_hash: dl_root,
-        targets,
-        leaf_width,
-        expected_bag_root_hash: body.expected_bag_root_hash,
-        quorum_threshold: body.quorum_threshold.unwrap_or(3),
-    };
-
-    match attest_quorum_epoch(&req, &verifiers) {
-        Ok(bundle) => Json(bundle).into_response(),
-        Err(err) => (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "valid": false, "error": err })),
-        )
-            .into_response(),
-    }
-}
-
-/// `GET /api/consensus/constants` — Machine-readable Chia & Vast Pool consensus constants (`chia-for-agents` compatible).
-pub async fn consensus_constants_handler(State(state): State<Arc<AppState>>) -> impl IntoResponse {
-    let mut base = consensus_constants_json();
-    if let Some(obj) = base.as_object_mut() {
-        obj.insert(
-            "pool_config".to_string(),
-            json!({
-                "pool_name": state.config.pool_name,
-                "version": VAST_VERSION,
-                "active_network": state.config.network_name,
-                "datalayer_store_id": state.config.datalayer_store_id,
-                "target_puzzle_hash": state.config.target_puzzle_hash,
-                "pool_claim_hash": state.config.pool_claim_hash,
-                "fee_basis_points": state.config.pool_fee_bps,
-                "minimum_difficulty": state.config.pool_min_difficulty,
-                "relative_lock_height": state.config.relative_lock_height,
-                "pos2_allowed_k_sizes": POS2_ALLOWED_K_SIZES,
-                "pos2_strength_range": [POS2_MIN_STRENGTH, POS2_MAX_STRENGTH],
-            }),
-        );
-    }
-    Json(base)
-}
-
-fn read_llms_doc(state: &AppState, filename: &str) -> Option<String> {
-    let dist_path = Path::new(&state.config.static_dist_dir).join(filename);
-    if let Ok(text) = std::fs::read_to_string(&dist_path) {
-        return Some(text);
-    }
-    let public_path = Path::new("public").join(filename);
-    std::fs::read_to_string(&public_path).ok()
-}
-
-/// `GET /llms.txt` — Concise LLM & Autonomous Agent Discovery Index (`llmstxt.org` / `chia-for-agents`).
-pub async fn llms_txt_handler(State(state): State<Arc<AppState>>) -> Response {
-    let body = read_llms_doc(&state, "llms.txt").unwrap_or_else(|| {
-        format!(
-            "# Vast.Farm Decentralized Chia 3.0 Pool (v{})\n\n> Verifiable Chia 3.0 PoS 2.0 (`CHIP-0048` / `CHIP-0059`), Secure-The-Bag permissionless CLVM payout escrow, Chia DataLayer + DIG Network (`/dApp/`), and Model Context Protocol (`2025-03-26`) at `/api/mcp`.\n\n- [Full Agent Reference](/llms-full.txt)\n- [Consensus Constants JSON](/api/consensus/constants)\n- [MCP Server](/api/mcp)\n- [Serverless DIG dApp](/dApp/index.html)\n",
-            VAST_VERSION
-        )
-    });
-    (
-        StatusCode::OK,
-        [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
-        body,
-    )
-        .into_response()
-}
-
-/// `GET /llms-full.txt` — Single-file self-contained Chia 3.0 Pooling, Secure-The-Bag, MCP & Guardrails Reference.
-pub async fn llms_full_txt_handler(State(state): State<Arc<AppState>>) -> Response {
-    let body = read_llms_doc(&state, "llms-full.txt").unwrap_or_else(|| {
-        format!(
-            "# Vast.Farm — Complete Agent & Farmer Reference (v{})\n\nNetwork: `{}` | DataLayer Store: `{}`\n\n## Core Endpoints\n- `POST /api/mcp`: MCP `2025-03-26` (`tools/list`, `tools/call`, `resources/list`, `resources/read`)\n- `GET /api/consensus/constants`: Machine-readable Chia consensus constants & puzzle mod hashes\n- `POST /api/bags/unwind`: Permissionless Secure-The-Bag `SpendBundle` builder with `spent_puzzle_hashes` frontier pruning\n- `GET /dApp/index.html`: Air-gapped DIG capsule with opt-in Coinset L1 verification & human-confirmed `push_tx`\n",
-            VAST_VERSION, state.config.network_name, state.config.datalayer_store_id
-        )
-    });
-    (
-        StatusCode::OK,
-        [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
-        body,
-    )
-        .into_response()
-}
-
-// ============================================================================
-// Sovereign 4-Organ AI Stack Endpoints (`dolfactory` · `dthalamus` · `dbrain` · `liquidi.sh`)
-// ============================================================================
-
-#[derive(Debug, Deserialize, Default)]
-pub struct SniffQuery {
-    #[serde(default)]
-    pub payload: Option<String>,
-    #[serde(default)]
-    pub channel: Option<String>,
-}
-
-/// `GET /api/dolfactory/sniff`
-pub async fn dolfactory_sniff_get_handler(
-    State(state): State<Arc<AppState>>,
-    Query(q): Query<SniffQuery>,
-) -> Response {
-    let req = OlfactorySniffRequest {
-        payload: q
-            .payload
-            .unwrap_or_else(|| "Tune CHIP-0048 PoS 2.0 k28 strength=16 varDiff=120".to_string()),
-        channel: q.channel,
-        ..Default::default()
-    };
-    let verdict = sniff_olfactory_frame(&req);
-    if verdict.quarantined {
-        state
-            .stack_metrics
-            .dolfactory_ips_quarantined_total
-            .fetch_add(1, Ordering::Relaxed);
-    }
-    Json(verdict).into_response()
-}
-
-/// `POST /api/dolfactory/sniff`
-pub async fn dolfactory_sniff_post_handler(
-    State(state): State<Arc<AppState>>,
-    Json(req): Json<OlfactorySniffRequest>,
-) -> Response {
-    let verdict = sniff_olfactory_frame(&req);
-    if verdict.quarantined {
-        state
-            .stack_metrics
-            .dolfactory_ips_quarantined_total
-            .fetch_add(1, Ordering::Relaxed);
-    }
-    let status = if verdict.quarantined {
-        StatusCode::UNPROCESSABLE_ENTITY
-    } else {
-        StatusCode::OK
-    };
-    (status, Json(verdict)).into_response()
-}
-
-#[derive(Debug, Deserialize)]
-pub struct VnoVerifyBody {
-    pub frame_hex: String,
-    pub hmac_hex: String,
-    #[serde(default)]
-    pub is_chaff: bool,
-}
-
-/// `POST /api/dolfactory/vno/verify`
-pub async fn dolfactory_vno_verify_handler(
-    State(state): State<Arc<AppState>>,
-    Json(body): Json<VnoVerifyBody>,
-) -> Response {
-    let Ok(frame_bytes) = hex::decode(body.frame_hex.trim().trim_start_matches("0x")) else {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "Malformed hex in frame_hex" })),
-        )
-            .into_response();
-    };
-    let res = verify_vno_chaff_envelope(
-        &frame_bytes,
-        state.config.auth_hmac_secret.as_bytes(),
-        &body.hmac_hex,
-        body.is_chaff,
-    );
-    if res.chaff_discarded {
-        state
-            .stack_metrics
-            .dolfactory_vno_chaff_discarded_total
-            .fetch_add(1, Ordering::Relaxed);
-    }
-    Json(res).into_response()
-}
-
-/// `GET /api/dthalamus/quorum/verify`
-pub async fn dthalamus_quorum_get_handler(State(state): State<Arc<AppState>>) -> Response {
-    let (epoch, root_hash) = state
-        .dl
-        .read()
-        .map(|g| (g.current_store.epoch, g.current_store.root_hash()))
-        .unwrap_or((102, "0x0".to_string()));
-    let req = MultiGatewayQuorumRequest {
-        store_id: state.config.datalayer_store_id.clone(),
-        singleton_amount_mojos: 1,
-        min_quorum: 3,
-        observations: vec![
-            GatewayRootObservation {
-                gateway_url: state.config.pool_url.clone(),
-                root_hash: root_hash.clone(),
-                epoch,
-            },
-            GatewayRootObservation {
-                gateway_url: state.config.dbrain_public_url.clone(),
-                root_hash: root_hash.clone(),
-                epoch,
-            },
-            GatewayRootObservation {
-                gateway_url: "https://data.higgs.global".to_string(),
-                root_hash,
-                epoch,
-            },
-        ],
-    };
-    Json(verify_multi_gateway_root_quorum(&req)).into_response()
-}
-
-/// `POST /api/dthalamus/quorum/verify`
-pub async fn dthalamus_quorum_post_handler(
-    State(state): State<Arc<AppState>>,
-    Json(req): Json<MultiGatewayQuorumRequest>,
-) -> Response {
-    let res = verify_multi_gateway_root_quorum(&req);
-    if !res.valid {
-        state
-            .stack_metrics
-            .dthalamus_anti_surveillance_blocks_total
-            .fetch_add(1, Ordering::Relaxed);
-    }
-    let status = if res.valid {
-        StatusCode::OK
-    } else {
-        StatusCode::CONFLICT
-    };
-    (status, Json(res)).into_response()
-}
-
-/// `POST /api/dthalamus/provenance/grade`
-pub async fn dthalamus_provenance_grade_handler(
-    State(state): State<Arc<AppState>>,
-    Json(req): Json<ProvenanceGradeRequest>,
-) -> Response {
-    state
-        .stack_metrics
-        .dthalamus_provenance_gradings_total
-        .fetch_add(1, Ordering::Relaxed);
-    Json(grade_episode_provenance(&req)).into_response()
-}
-
-/// `GET /api/dbrain/mcp/skills`
-pub async fn dbrain_mcp_skills_handler(State(state): State<Arc<AppState>>) -> Response {
-    let skills = builtin_sep2640_skills();
-    Json(json!({
-        "extension": SEP2640_EXTENSION_ID,
-        "protocol": DBRAIN_PROTOCOL_VERSION,
-        "total_listed": skills.len(),
-        "unlisted_capsule_uri_template": "skill://capsules/{capsule_id}/SKILL.md",
-        "skills": skills,
-        "reads_total": state.stack_metrics.dbrain_mcp_skill_reads_total.load(Ordering::Relaxed),
-    }))
-    .into_response()
-}
-
-#[derive(Debug, Deserialize, Default)]
-pub struct AutopriceQuery {
-    #[serde(default)]
-    pub title: Option<String>,
-    #[serde(default)]
-    pub organ: Option<String>,
-    #[serde(default)]
-    pub derivation_tokens: Option<u64>,
-    #[serde(default)]
-    pub turns: Option<u64>,
-}
-
-/// `GET /api/liquidish/pricing/auto`
-pub async fn liquidish_autoprice_get_handler(Query(q): Query<AutopriceQuery>) -> Response {
-    let organ_tag = format!("organ:{}", q.organ.unwrap_or_else(|| "cortical".to_string()));
-    let req = LiquidishAutoPriceRequest {
-        title: q
-            .title
-            .unwrap_or_else(|| "Chia 3.0 PoS 2.0 Adaptive Harvester Skill".to_string()),
-        content: "Tunes CHIP-0048 plot strength and signage-point batching.".to_string(),
-        lobe: Some("procedural".to_string()),
-        tags: vec![
-            organ_tag,
-            format!("derivation-tokens:{}", q.derivation_tokens.unwrap_or(45_000)),
-            format!("turns:{}", q.turns.unwrap_or(6)),
-        ],
-        visibility: Some("PUBLIC_SHARED_CORTEX".to_string()),
-        biba_tainted: false,
-    };
-    Json(compute_liquidish_auto_price(&req)).into_response()
-}
-
-/// `POST /api/liquidish/pricing/auto`
-pub async fn liquidish_autoprice_post_handler(
-    Json(req): Json<LiquidishAutoPriceRequest>,
-) -> Response {
-    Json(compute_liquidish_auto_price(&req)).into_response()
 }

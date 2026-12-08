@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { VAST_UI_TOKENS } from '../../lib/designTokens';
 
 /**
  * Accessible Single-Row Tabs implementing `modern-web-guidance` `tabs`:
@@ -7,7 +8,7 @@ import { useEffect, useId, useRef } from 'react';
  * - Inactive panels use `hidden="until-found"` with `beforematch` auto-switching
  * - Zero styling on `[role="tabpanel"]`; layout lives on `.vast-tabpanel-inner`
  */
-export default function AccessibleTabs({ label, tabs, activeId, onChange, accentColor = '#22c55e' }) {
+export default function AccessibleTabs({ label, tabs, activeId, onChange, accentColor = VAST_UI_TOKENS.accent }) {
     const baseId = useId().replace(/:/g, '');
     const tabRefs = useRef({});
     const panelRefs = useRef({});
@@ -63,8 +64,13 @@ export default function AccessibleTabs({ label, tabs, activeId, onChange, accent
         }
     };
 
+    const inlineStyle =
+        accentColor && accentColor !== VAST_UI_TOKENS.accent
+            ? { '--vast-accent': accentColor }
+            : undefined;
+
     return (
-        <div style={{ '--vast-accent': accentColor }}>
+        <div style={inlineStyle}>
             <div role="tablist" aria-label={label} className="vast-tablist">
                 {tabs.map((tab, idx) => {
                     const selected = tab.id === activeId;

@@ -38,6 +38,7 @@ import CopyButton from './Components/modern/CopyButton';
 import ModalDialog from './Components/modern/ModalDialog';
 import ResponsiveTable from './Components/modern/ResponsiveTable';
 import { ThemeProvider, useTheme } from './Contexts/ThemeContext';
+import { VAST_UI_TOKENS } from './lib/designTokens';
 import { buildEmbeddedFallbackDashboard, HERO_LAUNCHER_ID, VAST_APP_VERSION } from './lib/seedCapsule';
 import {
     buildWalletConnectChip0002Uri,
@@ -862,10 +863,10 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                 xKey="day_label"
                                 primaryKey="effective_pos2_tib"
                                 primaryLabel="Effective PoS 2.0 Space (TiB)"
-                                primaryColor="#22c55e"
+                                primaryColor={VAST_UI_TOKENS.accent}
                                 secondaryKey="raw_space_tib"
                                 secondaryLabel="Raw Physical Space (TiB)"
-                                secondaryColor="#06b6d4"
+                                secondaryColor={VAST_UI_TOKENS.cyan}
                                 unit=" TiB"
                             />
 
@@ -899,7 +900,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                     xKey="day_label"
                                     valueKey="avg_difficulty"
                                     label="Sub-Slot Difficulty"
-                                    color="#22c55e"
+                                    color={VAST_UI_TOKENS.accent}
                                 />
                             </MatrixWindow>
 
@@ -916,7 +917,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                     xKey="day_label"
                                     valueKey="etw_hours"
                                     label="Pool ETW Estimate"
-                                    color="#06b6d4"
+                                    color={VAST_UI_TOKENS.cyan}
                                     unit="h"
                                 />
                             </MatrixWindow>
@@ -937,7 +938,7 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                     xKey="label"
                                     barKey="effective_tib"
                                     barLabel="Effective PoS 2.0 TiB"
-                                    barColor="#22c55e"
+                                    barColor={VAST_UI_TOKENS.accent}
                                     unit=" TiB"
                                 />
                             </MatrixWindow>
@@ -1058,10 +1059,10 @@ function VastTerminalShell({ serverlessBanner = false }) {
                                 labelKey="display_name"
                                 primaryKey="effective_tib"
                                 primaryLabel="Effective PoS 2.0 Space (TiB)"
-                                primaryColor="#22c55e"
+                                primaryColor={VAST_UI_TOKENS.accent}
                                 secondaryKey="raw_tib"
                                 secondaryLabel="Raw Physical Space (TiB)"
-                                secondaryColor="#06b6d4"
+                                secondaryColor={VAST_UI_TOKENS.cyan}
                                 unit=" TiB"
                             />
 

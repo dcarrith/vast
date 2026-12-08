@@ -15,16 +15,18 @@ mkdir -p public/reports
 
 echo "=== Running NoMoreSlop Dual-Layer Quality Gate for Vast.Farm v${VERSION} ==="
 
-# [1/5] Skill, AGENTS.md & .gitignore enforcement parity
-echo "[1/5] Verifying NoMoreSlop skill, AGENTS.md & .gitignore guardrails..."
+# [1/6] Skill, AGENTS.md & .gitignore enforcement parity
+echo "[1/6] Verifying NoMoreSlop & OSS Skills Dogfooding skills, AGENTS.md & .gitignore guardrails..."
 test -f "$REPO_ROOT/.agent/skills/no-more-slop-gate/SKILL.md"
+test -f "$REPO_ROOT/.agent/skills/oss-skills-dogfooding/SKILL.md"
 grep -q "NoMoreSlop Pre-Ship Quality Gate" "$REPO_ROOT/AGENTS.md"
+grep -q "Open-Source SKILL.md Commons Dogfooding" "$REPO_ROOT/AGENTS.md"
 grep -q "\.fallow/" "$REPO_ROOT/.gitignore"
 grep -q "^\.env$" "$REPO_ROOT/.gitignore"
-echo "  ✓ .agent/skills/no-more-slop-gate/SKILL.md, AGENTS.md & .gitignore verified"
+echo "  ✓ NoMoreSlop + OSS Dogfooding skills, AGENTS.md & .gitignore verified"
 
-# [2/5] Secret & .env git hygiene
-echo "[2/5] Checking secret & .env Git tracking hygiene..."
+# [2/6] Secret & .env git hygiene
+echo "[2/6] Checking secret & .env Git tracking hygiene..."
 TRACKED_ENV="$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '(^|/)\.env\.example$' || true)"
 if [ -n "$TRACKED_ENV" ]; then
     echo "✗ Tracked .env file(s) detected in Git index: $TRACKED_ENV" >&2
@@ -32,10 +34,10 @@ if [ -n "$TRACKED_ENV" ]; then
 fi
 echo "  ✓ Secret & .env Git hygiene verified (0 tracked .env secret files)"
 
-# [3/5] Frontend UI & AI-tell detector (`impeccable`)
+# [3/6] Frontend UI & AI-tell detector (`impeccable`)
 IMPECCABLE_STATUS="SKIPPED"
 IMPECCABLE_COUNT=0
-echo "[3/5] Running impeccable UI & accessibility anti-pattern detector..."
+echo "[3/6] Running impeccable UI & accessibility anti-pattern detector..."
 if command -v impeccable >/dev/null 2>&1; then
     IMPECCABLE_JSON="$(impeccable detect --json resources/js/)"
     IMPECCABLE_COUNT="$(printf '%s' "$IMPECCABLE_JSON" | node -e 'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{const arr=JSON.parse(d||"[]");console.log(Array.isArray(arr)?arr.length:0);});')"
@@ -51,17 +53,21 @@ else
     exit 1
 fi
 
-# [4/5] Dead code, unused exports & dependency drift (`fallow` & `knip`)
-echo "[4/5] Running fallow dead-code & knip unused-export / dependency analyzers..."
+# [4/6] Dead code, unused exports & dependency drift (`fallow` & `knip`)
+echo "[4/6] Running fallow dead-code & knip unused-export / dependency analyzers..."
 NO_COLOR=1 fallow dead-code --quiet
 knip --no-progress
 echo "  ✓ fallow dead-code & knip verified (0 dead files, 0 unused exports, 0 stray dependencies)"
 
-# [5/5] Copy/paste structural clone detector (`jscpd`)
-echo "[5/5] Running jscpd structural clone detector across JS, JSX, Python & Rust..."
+# [5/6] Copy/paste structural clone detector (`jscpd`)
+echo "[5/6] Running jscpd structural clone detector across JS, JSX, Python & Rust..."
 jscpd --min-lines 12 --min-tokens 90 --threshold 0 --exit-code 1 --silent \
     resources/js rust/vast-core/src rust/vast-gateway/src scripts
 echo "  ✓ jscpd structural clone check verified (0 clones across resources/js, rust/, scripts/)"
+
+# [6/6] OSS Skills Dogfooding architecture, 0-hex token, Deep-Module & <=350 KiB bundle validator
+echo "[6/6] Running OSS Skills Dogfooding architecture, 0-hex token & bundle validator..."
+node "$REPO_ROOT/scripts/validate-architecture.mjs"
 
 VAST_REL_VERSION="$VERSION" IMPECCABLE_STATUS="$IMPECCABLE_STATUS" python3 -c '
 import json, os

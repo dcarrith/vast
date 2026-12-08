@@ -24,7 +24,7 @@ export default function ResponsiveTable({ caption, columns, rows, getRowKey, emp
                 <caption id={captionId} className="sr-only">
                     {caption}
                 </caption>
-                <thead className="bg-[#09110c] text-[10px] uppercase tracking-widest text-gray-400 border-b border-white/15">
+                <thead className="vast-thead-surface text-[10px] uppercase tracking-widest text-gray-400 border-b border-white/15">
                     <tr>
                         {columns.map((col) => (
                             <th

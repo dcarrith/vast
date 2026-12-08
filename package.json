@@ -1,6 +1,6 @@
 {
     "name": "vast-farm",
-    "version": "3.5.0",
+    "version": "3.6.0",
     "private": true,
     "type": "module",
     "scripts": {
@@ -11,6 +11,7 @@
         "slop:check": "bash .agent/skills/vast-deployer/scripts/no-more-slop.sh",
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
+        "validate:arch": "node scripts/validate-architecture.mjs",
         "version:check": "node scripts/version.mjs --check",
         "version:patch": "node scripts/version.mjs --bump patch",
         "version:minor": "node scripts/version.mjs --bump minor",
