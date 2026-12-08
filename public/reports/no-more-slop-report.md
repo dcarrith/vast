@@ -1,7 +1,7 @@
-# NoMoreSlop Pre-Ship Quality Gate Report — Vast.Farm v3.6.0
+# NoMoreSlop Pre-Ship Quality Gate Report — Vast.Farm v3.7.0
 
-**Generated**: 2026-12-08T18:17:49Z
-**Release**: `v3.6.0`
+**Generated**: 2026-12-08T20:35:37Z
+**Release**: `v3.7.0`
 **Status**: ✅ **ALL LAYER-1 SCANNERS & LAYER-2 SECURITY CONTROLS PASSED**
 
 ## Layer 1 — Deterministic Anti-Slop Scanners (30% Floor)

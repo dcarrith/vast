@@ -8,6 +8,7 @@
 //! - BIP-350 `bech32m` (`xch1` / `txch1`) <-> `bytes32` puzzle hash codec (`bech32m`)
 //! - Decentralized Agentic Pooling & `dbrain.to` (`DBRAIN-v1.3`) Verifier Quorum (`dbrain`)
 
+pub mod autonomic_heal;
 pub mod bag;
 pub mod bech32m;
 pub mod clvm;

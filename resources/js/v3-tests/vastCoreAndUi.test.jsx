@@ -1,11 +1,41 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateLlmsDocuments } from '../../../scripts/build-llms-full.mjs';
 import { validateArchitecture } from '../../../scripts/validate-architecture.mjs';
+import {
+    applyIntegerOnlyHarvesterYaml,
+    buildSafeChiaArgv,
+    defaultMedicStateDir,
+    engageLocalKillSwitch,
+    evaluateLocalCircuitBreaker,
+    G2_INFINITY_HEX,
+    handleMedicStdioRpc,
+    isLocalKillSwitchEngaged,
+    MEDIC_PROTOCOL,
+    parseGuardedMedicJson,
+    runChiaSubcommandSafe,
+    verifyKeylessBagUnwindLocal,
+    verifyMorphicPulseQuorum,
+    verifySafeChiaBinary,
+} from '../../../scripts/vast-medic.mjs';
 import { bumpSemver, checkAllFiles, parseSemver } from '../../../scripts/version.mjs';
 import V3App from '../V3App';
+import {
+    AUTOHEAL_RECIPE_PROTOCOL,
+    buildFarmerOnboardingBundleClient,
+    evaluateAutoHealPromotionClient,
+    FARMER_ALLOWED_SPECIALIZATIONS,
+    FARMER_AUTONOMY_MODES,
+    scrubTelemetryForCommonsClient,
+    SEED_AUTOHEAL_RECIPES,
+    validateActuatorBoundsClient,
+    validateKeylessAutoUnwindPlanClient,
+    validateSafeAutonomicJsonClient,
+} from '../lib/autonomicHeal';
 import {
     attachWalletConnectFeeCompanion,
     classifyConfirmationDepthClient,
@@ -1127,5 +1157,263 @@ describe('V3App — Terminal SPA, Serverless DIG Capsule & Modern Web Guidance P
             (v) => !v.includes('public/llms')
         );
         expect(nonLlmsViolations).toEqual([]);
+    });
+
+    it('enforces MCP 2.0 1-click onboarding, hard AUTONOMIC_DISABLED kill switch, vast-medic.mjs 12-vector exploit guards, and UI workbenches', async () => {
+        // 1. Default AUTONOMIC_DISABLED policy & bundle fail-closed check
+        expect(AUTOHEAL_RECIPE_PROTOCOL).toBe(MEDIC_PROTOCOL);
+        expect(FARMER_AUTONOMY_MODES[0].id).toBe('AUTONOMIC_DISABLED');
+        expect(FARMER_ALLOWED_SPECIALIZATIONS).toHaveLength(4);
+        expect(SEED_AUTOHEAL_RECIPES).toHaveLength(4);
+
+        const disabledBundle = buildFarmerOnboardingBundleClient({
+            launcher_id: HERO_LAUNCHER_ID,
+            mode: 'AUTONOMIC_DISABLED',
+        });
+        expect(disabledBundle.ok).toBe(false);
+        expect(disabledBundle.error).toContain('AUTONOMIC_DISABLED_BY_FARMER');
+
+        const activeBundle = buildFarmerOnboardingBundleClient({
+            launcher_id: HERO_LAUNCHER_ID,
+            mode: 'PRIVATE_CONSUME_ONLY',
+            lease_epoch: 2,
+        });
+        expect(activeBundle.ok).toBe(true);
+        expect(activeBundle.dthalamus_toml).toContain('publicCommonsOptIn = false');
+
+        // 2. JSON prototype-pollution, custody-key injection, & actuator bounds guards
+        expect(validateSafeAutonomicJsonClient('{"__proto__":{"admin":true}}').ok).toBe(false);
+        expect(validateSafeAutonomicJsonClient('{"xch_target_address":"txch1evil"}').ok).toBe(false);
+        expect(() => parseGuardedMedicJson('{"__proto__":{"pwn":1}}')).toThrow();
+        expect(() => parseGuardedMedicJson('{"payout_instructions":"0xdead"}')).toThrow();
+        expect(() => parseGuardedMedicJson(' '.repeat(33_000))).toThrow();
+
+        expect(
+            validateActuatorBoundsClient({
+                verb: 'set_harvester_config_allowlist',
+                num_threads: 999,
+            }).valid
+        ).toBe(false);
+        expect(
+            validateActuatorBoundsClient({
+                verb: 'unwind_keyless_secure_bag',
+                min_unclaimed_mojos: 250_000_000_000,
+                required_fee_mojos: 100,
+            }).error
+        ).toContain('TIER2_CLEAR_SIGN_REQUIRED_32044');
+
+        // 3. vast-medic.mjs filesystem sandbox: integer-only YAML mutator, symlink block, binary verifier, & local Kill Switch shredder
+        const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vast-medic-test-'));
+        try {
+            const stateDir = path.join(tmpRoot, 'medic-state');
+            expect(defaultMedicStateDir(tmpRoot)).toContain('.chia');
+            expect(isLocalKillSwitchEngaged(stateDir, {})).toBe(false);
+
+            const cfgPath = path.join(tmpRoot, 'config.yaml');
+            const initialYaml = [
+                'farmer:',
+                '  xch_target_address: txch1legitimatefarmeraddress000000',
+                'harvester:',
+                '  num_threads: 4',
+                '  parallel_decompressor_count: 1',
+                '  plots_refresh_parameter:',
+                '    interval_seconds: 300',
+                'pool:',
+                '  payout_instructions: 4bc6435b409bcbabe53870dae0f03755f6aabb4594c5915ec983acf12a5d1fba',
+            ].join('\n');
+            fs.writeFileSync(cfgPath, initialYaml, { mode: 0o600 });
+
+            // Symlink attack MUST fail closed
+            const symlinkPath = path.join(tmpRoot, 'symlink-config.yaml');
+            fs.symlinkSync(cfgPath, symlinkPath);
+            expect(() =>
+                applyIntegerOnlyHarvesterYaml(symlinkPath, { num_threads: 16 })
+            ).toThrow(/SYMLINK/);
+
+            // YAML string / newline / unknown key injection MUST fail closed
+            expect(() =>
+                applyIntegerOnlyHarvesterYaml(cfgPath, {
+                    num_threads: '16\n  xch_target_address: txch1evil',
+                })
+            ).toThrow(/NON_INTEGER/);
+            expect(() =>
+                applyIntegerOnlyHarvesterYaml(cfgPath, { xch_target_address: 1 })
+            ).toThrow(/KEY_DISALLOWED/);
+
+            // Valid integer patch updates ONLY harvester integers and keeps 0o600 permissions + farmer/pool untouched
+            const yamlRes = applyIntegerOnlyHarvesterYaml(cfgPath, {
+                num_threads: 16,
+                parallel_decompressor_count: 4,
+                plots_refresh_interval_secs: 120,
+            });
+            expect(yamlRes.appliedKeys).toEqual([
+                'num_threads',
+                'parallel_decompressor_count',
+                'interval_seconds',
+            ]);
+            const mutatedYaml = fs.readFileSync(cfgPath, 'utf8');
+            expect(mutatedYaml).toContain('num_threads: 16');
+            expect(mutatedYaml).toContain('txch1legitimatefarmeraddress000000');
+            expect(fs.statSync(cfgPath).mode & 0o777).toBe(0o600);
+
+            // Binary permissions & argv whitelist check (`chmodSync` bypasses process umask 0o022)
+            const fakeBin = path.join(tmpRoot, 'chia');
+            fs.writeFileSync(fakeBin, '#!/bin/sh\nexit 0\n');
+            fs.chmodSync(fakeBin, 0o777);
+            expect(() => verifySafeChiaBinary(fakeBin)).toThrow(/GROUP_OR_WORLD_WRITABLE/);
+            fs.chmodSync(fakeBin, 0o700);
+            expect(verifySafeChiaBinary(fakeBin)).toBe(fs.realpathSync(fakeBin));
+            expect(() => buildSafeChiaArgv('shell_exec')).toThrow(/DISALLOWED_ACTION/);
+            expect(() => buildSafeChiaArgv('subscribe_datalayer', '0x123;rm -rf /')).toThrow();
+
+            const execSpy = vi.fn((_bin, argv, opts, cb) => {
+                expect(opts.shell).toBe(false);
+                cb(null, 'restarted', '');
+            });
+            const execOut = await runChiaSubcommandSafe(fakeBin, 'restart_harvester', null, execSpy);
+            expect(execOut.argv).toEqual(['start', 'harvester', '-r']);
+
+            // Local Kill Switch shreds lease.token, writes 0o600 AUTONOMIC_DISABLED, restores .bak, and locks --stdio MCP with -32043
+            fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+            fs.writeFileSync(path.join(stateDir, 'lease.token'), 'vast_lease_v1.secret', { mode: 0o600 });
+            const killOut = engageLocalKillSwitch(stateDir, cfgPath);
+            expect(killOut.disabled).toBe(true);
+            expect(killOut.leaseShredded).toBe(true);
+            expect(killOut.backupRestored).toBe(true);
+            expect(fs.existsSync(path.join(stateDir, 'lease.token'))).toBe(false);
+            expect(fs.readFileSync(cfgPath, 'utf8')).toContain('num_threads: 4');
+            expect(isLocalKillSwitchEngaged(stateDir, {})).toBe(true);
+
+            const stdioBlocked = handleMedicStdioRpc(
+                JSON.stringify({
+                    jsonrpc: '2.0',
+                    id: 7,
+                    method: 'tools/call',
+                    params: { name: 'medic_status' },
+                }),
+                { stateDir, mode: 'COLLECTIVE_AUTONOMIC_EARN' }
+            );
+            expect(stdioBlocked.error.code).toBe(-32043);
+        } finally {
+            fs.rmSync(tmpRoot, { recursive: true, force: true });
+        }
+
+        // 4. Split-View quorum, HMAC pulse signature, circuit breaker, & keyless Secure-The-Bag diversion checks
+        const secret = 'vast-medic-hmac-unit-key';
+        const digest = '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef';
+        const sig = `0x${crypto
+            .createHmac('sha256', secret)
+            .update(`${MEDIC_PROTOCOL}:sig:${digest}:AUTONOMOUS_TIER1_ELIGIBLE:125`)
+            .digest('hex')}`;
+        const pulse = {
+            protocol: MEDIC_PROTOCOL,
+            status: 'AUTONOMOUS_TIER1_ELIGIBLE',
+            distinct_pos_farms: 2,
+            distinct_subnets: 2,
+            pass_hat_5: 1.0,
+            epoch: 125,
+            recipe_digest: digest,
+            gateway_signature_hex: sig,
+            datalayer_root: '0xaaaa',
+        };
+        expect(
+            verifyMorphicPulseQuorum(pulse, ['0xaaaa', '0xaaaa', '0xbbbb'], secret).reason
+        ).toBe('GATEWAY_SPLIT_VIEW_EQUIVOCATION');
+        expect(
+            verifyMorphicPulseQuorum(pulse, ['0xaaaa', '0xaaaa', '0xaaaa'], 'wrong-secret').reason
+        ).toBe('SIGNATURE_HMAC_MISMATCH');
+        expect(
+            verifyMorphicPulseQuorum(pulse, ['0xaaaa', '0xaaaa', '0xaaaa'], secret).trusted
+        ).toBe(true);
+
+        expect(
+            evaluateLocalCircuitBreaker(
+                { rolledBackRecipes: ['heal-bad'] },
+                'heal-bad',
+                false,
+                1_000_000
+            ).reason
+        ).toBe('RECIPE_BLOCKLISTED_AFTER_ROLLBACK');
+
+        expect(
+            verifyKeylessBagUnwindLocal(
+                {
+                    target_puzzle_hash: `0x${'9'.repeat(64)}`,
+                    target_amount_mojos_str: '500000000000',
+                    value_conserved: true,
+                    within_tx_block_cost_limit: true,
+                    spend_bundle: { aggregated_signature: G2_INFINITY_HEX },
+                },
+                `0x${T1_PH}`,
+                250_000_000_000
+            ).code
+        ).toBe('DIVERSION_BLOCKED_PUZZLE_HASH_MISMATCH');
+
+        // 5. UI Verification: /farmer Kill-Switch & Setup Modal + /agents Tab 05 (0 literal backticks)
+        expect(
+            evaluateAutoHealPromotionClient({
+                spec: SEED_AUTOHEAL_RECIPES[2].spec,
+                executions: [
+                    {
+                        launcher_id: HERO_LAUNCHER_ID,
+                        canonical_subnet: '198.51.100.0/24',
+                        pos_partial_verified: true,
+                        canary_passed: true,
+                    },
+                ],
+            }).status
+        ).toBe('ADVISORY_ONLY');
+        expect(
+            validateKeylessAutoUnwindPlanClient(
+                {
+                    target_puzzle_hash: `0x${T1_PH}`,
+                    target_amount_mojos: 500_000_000_000,
+                    value_conserved: true,
+                    within_tx_block_cost_limit: true,
+                    spend_bundle: {
+                        aggregated_signature: G2_INFINITY_SIGNATURE,
+                        coin_spends: [{}],
+                    },
+                },
+                `0x${T1_PH}`,
+                250_000_000_000
+            ).valid
+        ).toBe(true);
+        expect(scrubTelemetryForCommonsClient('/Users/alice/.chia/mainnet 192.168.1.9')).not.toContain(
+            '/Users/alice'
+        );
+
+        render(<V3App serverlessBanner={true} />);
+        await waitFor(() => {
+            expect(screen.getByRole('button', { name: /Farmer Hub/i })).toBeInTheDocument();
+        });
+
+        // Open Autonomic MCP 2.0 Modal on /farmer -> verify default AUTONOMIC_DISABLED -> opt in -> engage Kill Switch
+        fireEvent.click(screen.getByRole('button', { name: /Farmer Hub/i }));
+        fireEvent.click(screen.getByRole('button', { name: /Autonomic MCP 2\.0 \(Off\)/i }));
+        expect(screen.getByText(/Active Policy: AUTONOMIC_DISABLED/i)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByLabelText(/Private Consume-Only/i));
+        fireEvent.click(screen.getByRole('button', { name: /Save Autonomy Policy/i }));
+        expect(await screen.findByText(/One-Click MCP 2\.0 & Zero-Dependency Sidecar Bundle/i)).toBeInTheDocument();
+
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: /Disable All Autonomic Functionality & Revoke Leases/i,
+            })
+        );
+        expect(await screen.findByText(/Autonomic functionality disabled/i)).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
+
+        // Navigate to /agents Tab 05 and verify Distinct-Subnet promotion & Sybil block simulator
+        fireEvent.click(screen.getByRole('button', { name: /dBrain Agents/i }));
+        fireEvent.click(screen.getByRole('tab', { name: /Autonomic Auto-Heal & Morphic Pulse/i }));
+        expect(screen.getByText(/100% Opt-Out Default & O\(1\) Lease Kill Switch/i)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: /Promote 2\/2 Distinct Subnets/i }));
+        expect(
+            screen.getByText(/2 distinct PoS farms · 2 distinct subnets · 0 rollbacks · AUTONOMOUS_TIER1_ELIGIBLE/i)
+        ).toBeInTheDocument();
+        expect(document.body.textContent).not.toContain('`');
     });
 });

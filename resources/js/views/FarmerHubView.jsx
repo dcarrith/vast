@@ -14,6 +14,7 @@ import {
     Wallet,
     Zap,
 } from 'lucide-react';
+import AutonomicOnboardingModal from '../Components/AutonomicOnboardingModal';
 import PixelAvatar from '../Components/PixelAvatar';
 import {
     FarmerTopologyMap,
@@ -63,6 +64,7 @@ export default function FarmerHubView({
     onOpenWalletModal,
     onNavigateBags,
     onNavigateAgents,
+    apiBase = '',
     activeNetwork = 'testnet11',
     announceFieldError,
     motionPaused = false,
@@ -92,6 +94,8 @@ export default function FarmerHubView({
     const [directoryOpen, setDirectoryOpen] = useState(false);
     const [directoryFilter, setDirectoryFilter] = useState('all');
     const [directorySearch, setDirectorySearch] = useState('');
+    const [autonomicModalOpen, setAutonomicModalOpen] = useState(false);
+    const [autonomicMode, setAutonomicMode] = useState('AUTONOMIC_DISABLED');
 
     const togglePinFarm = (launcherId) => {
         if (!launcherId) return;
@@ -764,6 +768,23 @@ export default function FarmerHubView({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setAutonomicModalOpen(true)}
+                            className={`inline-flex items-center gap-1.5 rounded-xs border px-3.5 py-2 font-mono text-xs font-bold ${
+                                autonomicMode === 'AUTONOMIC_DISABLED'
+                                    ? 'border-white/25 bg-white/5 text-gray-200 hover:bg-white/10'
+                                    : 'border-green-400/70 bg-green-500/20 text-green-200 hover:bg-green-500/30'
+                            }`}
+                        >
+                            <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>
+                                {autonomicMode === 'AUTONOMIC_DISABLED'
+                                    ? 'Autonomic MCP 2.0 (Off)'
+                                    : `Autonomic MCP 2.0 (${autonomicMode})`}
+                            </span>
+                        </button>
+
                         {onNavigateAgents && (
                             <button
                                 type="button"
@@ -1038,6 +1059,15 @@ export default function FarmerHubView({
                     </div>
                 </div>
             </ModalDialog>
+
+            <AutonomicOnboardingModal
+                open={autonomicModalOpen}
+                onClose={() => setAutonomicModalOpen(false)}
+                farmer={farmer}
+                apiBase={apiBase}
+                activeNetwork={activeNetwork}
+                onPolicyUpdated={(pol) => setAutonomicMode(pol?.mode || 'AUTONOMIC_DISABLED')}
+            />
         </div>
     );
 }

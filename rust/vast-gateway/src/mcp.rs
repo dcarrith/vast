@@ -15,6 +15,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio_stream::wrappers::BroadcastStream;
 
+use vast_core::autonomic_heal::{
+    build_farmer_onboarding_bundle, FarmSymptomObservation, AUTOHEAL_RECIPE_PROTOCOL,
+};
 use vast_core::bag::build_frontier_unwind_plan;
 use vast_core::consensus::{consensus_constants_json, sanitize_untrusted_text};
 use vast_core::dbrain::{
@@ -37,6 +40,10 @@ use vast_core::sovereign_stack::{
     Sep2640SkillEntry, SEP2640_EXTENSION_ID,
 };
 
+use crate::autonomic_routes::{
+    apply_autonomy_policy_change, match_recipes_for_leased_farmer, process_autoheal_outcome_report,
+    verify_live_farmer_lease,
+};
 use crate::db::now_unix;
 use crate::protocol::build_sovereign_stack_summary;
 use crate::state::{AppState, RATE_LIMIT_WINDOW_SECS, VAST_VERSION};
@@ -46,15 +53,21 @@ pub const MAX_MCP_BATCH_LEN: usize = 16;
 #[derive(Debug, Deserialize)]
 pub struct StreamQuery {
     pub frames: Option<usize>,
+    pub channel: Option<String>,
 }
 
 /// Unbuffered Streamable HTTP NDJSON telemetry (`GET /api/stream`).
-/// Supports `?frames=N` so automated tests and CLI tools can deterministically consume `N` frames.
+/// Supports `?frames=N` and `?channel=morphic` for signed Morphic Pulse auto-heal broadcasts.
 pub async fn stream_handler(
     State(state): State<Arc<AppState>>,
     Query(query): Query<StreamQuery>,
 ) -> Response {
     let max_frames = query.frames.unwrap_or(usize::MAX).max(1);
+    let morphic_only = query
+        .channel
+        .as_deref()
+        .map(|c| c.trim().eq_ignore_ascii_case("morphic"))
+        .unwrap_or(false);
     let root_hash = state
         .dl
         .read()
@@ -68,20 +81,37 @@ pub async fn stream_handler(
         .map(|t| t.live_blockchain_height)
         .unwrap_or(5_413_218);
 
-    let hello_frame = json!({
-        "event": "hello",
-        "service": "vast-gateway",
-        "version": VAST_VERSION,
-        "protocol": "streamable-ndjson",
-        "epoch": epoch,
-        "datalayer_root": root_hash,
-        "blockchain_height": height,
-        "recent_partials": recent,
-        "timestamp_unix": now_unix(),
-    });
+    let hello_frame = if morphic_only {
+        let recipes = state
+            .db
+            .list_autoheal_recipes(state.config.auth_hmac_secret.as_bytes())
+            .unwrap_or_default();
+        json!({
+            "event": "morphic_field_hello",
+            "service": "vast-gateway",
+            "version": VAST_VERSION,
+            "protocol": AUTOHEAL_RECIPE_PROTOCOL,
+            "epoch": epoch,
+            "datalayer_root": root_hash,
+            "recipes": recipes,
+            "timestamp_unix": now_unix(),
+        })
+    } else {
+        json!({
+            "event": "hello",
+            "service": "vast-gateway",
+            "version": VAST_VERSION,
+            "protocol": "streamable-ndjson",
+            "epoch": epoch,
+            "datalayer_root": root_hash,
+            "blockchain_height": height,
+            "recent_partials": recent,
+            "timestamp_unix": now_unix(),
+        })
+    };
 
     let mut initial_frames = vec![format!("{}\n", hello_frame)];
-    if max_frames > 1 && query.frames.is_some() {
+    if max_frames > 1 && query.frames.is_some() && !morphic_only {
         // When `?frames=N` is explicitly requested, emit immediate deterministic telemetry frames
         // so callers do not block waiting on background intervals.
         for idx in 1..max_frames.min(5) {
@@ -107,9 +137,17 @@ pub async fn stream_handler(
         let remaining = max_frames - initial_len;
         let rx = state.events_tx.subscribe();
         let live_stream = BroadcastStream::new(rx)
-            .filter_map(|msg| async move {
+            .filter_map(move |msg| async move {
                 match msg {
-                    Ok(val) => Some(Ok::<String, Infallible>(format!("{}\n", val))),
+                    Ok(val) => {
+                        if morphic_only {
+                            let ev = val.get("event").and_then(Value::as_str).unwrap_or("");
+                            if ev != "morphic_pulse" && ev != "autonomy_kill_switch" {
+                                return None;
+                            }
+                        }
+                        Some(Ok::<String, Infallible>(format!("{}\n", val)))
+                    }
                     Err(_) => None,
                 }
             })
@@ -198,6 +236,26 @@ pub async fn mcp_rpc_handler(
     headers: axum::http::HeaderMap,
     Json(payload): Json<Value>,
 ) -> Response {
+    let client_ip = if state.config.trust_proxy {
+        headers
+            .get("x-forwarded-for")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.split(',').map(str::trim).find(|x| !x.is_empty()))
+            .unwrap_or("127.0.0.1")
+    } else {
+        "127.0.0.1"
+    };
+    let bearer_opt = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|raw| {
+            raw.trim()
+                .strip_prefix("Bearer ")
+                .or_else(|| raw.trim().strip_prefix("bearer "))
+        })
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
     if let Some(batch) = payload.as_array() {
         if batch.is_empty() || batch.len() > MAX_MCP_BATCH_LEN {
             return (
@@ -214,42 +272,33 @@ pub async fn mcp_rpc_handler(
                 .into_response();
         }
         // Middleware already charged 1 token for the HTTP POST; charge remaining (len - 1) tokens
-        if batch.len() > 1 {
-            let client_ip = if state.config.trust_proxy {
-                headers
-                    .get("x-forwarded-for")
-                    .and_then(|v| v.to_str().ok())
-                    .and_then(|s| s.split(',').map(str::trim).find(|x| !x.is_empty()))
-                    .unwrap_or("127.0.0.1")
-            } else {
-                "127.0.0.1"
-            };
-            if state.rate_limiter.is_rate_limited_cost(
+        if batch.len() > 1
+            && state.rate_limiter.is_rate_limited_cost(
                 client_ip,
                 "api-mutation-global",
                 state.config.rate_limit_max,
                 RATE_LIMIT_WINDOW_SECS,
                 (batch.len() - 1) as u32,
-            ) {
-                return (
-                    StatusCode::TOO_MANY_REQUESTS,
-                    [(header::RETRY_AFTER, "60")],
-                    Json(json!({
-                        "jsonrpc": "2.0",
-                        "id": null,
-                        "code": "RATE_LIMITED",
-                        "error": {
-                            "code": -32029,
-                            "message": "Rate limit exceeded for batched MCP requests. Retry after 60 seconds."
-                        }
-                    })),
-                )
-                    .into_response();
-            }
+            )
+        {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                [(header::RETRY_AFTER, "60")],
+                Json(json!({
+                    "jsonrpc": "2.0",
+                    "id": null,
+                    "code": "RATE_LIMITED",
+                    "error": {
+                        "code": -32029,
+                        "message": "Rate limit exceeded for batched MCP requests. Retry after 60 seconds."
+                    }
+                })),
+            )
+                .into_response();
         }
         let mut responses = Vec::with_capacity(batch.len());
         for item in batch {
-            if let Some(val) = dispatch_single_mcp_rpc(&state, item).await {
+            if let Some(val) = dispatch_single_mcp_rpc(&state, item, bearer_opt, client_ip).await {
                 responses.push(val);
             }
         }
@@ -259,13 +308,18 @@ pub async fn mcp_rpc_handler(
         return Json(Value::Array(responses)).into_response();
     }
 
-    match dispatch_single_mcp_rpc(&state, &payload).await {
+    match dispatch_single_mcp_rpc(&state, &payload, bearer_opt, client_ip).await {
         Some(val) => Json(val).into_response(),
         None => StatusCode::NO_CONTENT.into_response(),
     }
 }
 
-async fn dispatch_single_mcp_rpc(state: &Arc<AppState>, payload: &Value) -> Option<Value> {
+async fn dispatch_single_mcp_rpc(
+    state: &Arc<AppState>,
+    payload: &Value,
+    bearer_opt: Option<&str>,
+    client_ip: &str,
+) -> Option<Value> {
     if !payload.is_object() {
         return Some(json!({
             "jsonrpc": "2.0",
@@ -320,7 +374,7 @@ async fn dispatch_single_mcp_rpc(state: &Arc<AppState>, payload: &Value) -> Opti
         "tools/list" => Ok(json!({
             "tools": mcp_tools_schema()
         })),
-        "tools/call" => execute_mcp_tool(state, &params).await,
+        "tools/call" => execute_mcp_tool(state, &params, bearer_opt, client_ip).await,
         "resources/list" => Ok(json!({
             "resources": mcp_resources_schema()
         })),
@@ -498,11 +552,68 @@ fn mcp_tools_schema() -> Value {
                     "agent_royalty_bps": { "type": "integer" }
                 }
             }
+        },
+        {
+            "name": "vast_set_autonomy_policy",
+            "description": "Configure farmer MCP 2.0 autonomy mode (AUTONOMIC_DISABLED default, ADVISORY_COPILOT, PRIVATE_CONSUME_ONLY, COLLECTIVE_AUTONOMIC_EARN) or immediately engage the AUTONOMIC_DISABLED Kill Switch to revoke all leases in O(1).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "launcher_id": { "type": "string", "description": "32-byte Plot NFT launcher_id hex" },
+                    "mode": { "type": "string", "enum": ["AUTONOMIC_DISABLED", "ADVISORY_COPILOT", "PRIVATE_CONSUME_ONLY", "COLLECTIVE_AUTONOMIC_EARN"] },
+                    "challenge_nonce": { "type": "string", "description": "Single-use nonce from /api/agents/autonomy-challenge (required when enabling autonomy; never required to disable)" },
+                    "auto_unwind_threshold_mojos": { "type": "integer" }
+                },
+                "required": ["launcher_id", "mode"]
+            }
+        },
+        {
+            "name": "vast_generate_farmer_bundle",
+            "description": "Generate the 1-Click MCP 2.0 vast-farmer-mcp.json + Ring-0 dthalamus.toml contract bundle for an opted-in PlotNFT lease (fails closed with -32043 when AUTONOMIC_DISABLED).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "launcher_id": { "type": "string" },
+                    "lease_token": { "type": "string" }
+                }
+            }
+        },
+        {
+            "name": "vast_match_autoheal_recipe",
+            "description": "Match harvester proof-time, mount-stall, varDiff, or Secure-The-Bag symptoms against signed VAST-AUTOHEAL-RECIPE-v1.0 collective playbooks (fails closed with -32043 when AUTONOMIC_DISABLED).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "launcher_id": { "type": "string" },
+                    "lease_token": { "type": "string" },
+                    "observation": { "type": "object" }
+                }
+            }
+        },
+        {
+            "name": "vast_report_autoheal_outcome",
+            "description": "Report a PoS-verified 120s canary auto-heal execution or rollback, evaluate distinct-subnet promotion quorum, and emit a signed Morphic Pulse.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "recipe_id": { "type": "string" },
+                    "canary_passed": { "type": "boolean" },
+                    "rolled_back": { "type": "boolean" },
+                    "diagnostic_note": { "type": "string" },
+                    "lease_token": { "type": "string" }
+                },
+                "required": ["recipe_id", "canary_passed"]
+            }
         }
     ])
 }
 
-async fn execute_mcp_tool(state: &Arc<AppState>, params: &Value) -> Result<Value, (i32, String)> {
+async fn execute_mcp_tool(
+    state: &Arc<AppState>,
+    params: &Value,
+    bearer_opt: Option<&str>,
+    client_ip: &str,
+) -> Result<Value, (i32, String)> {
     let name = params
         .get("name")
         .and_then(Value::as_str)
@@ -1060,6 +1171,60 @@ async fn execute_mcp_tool(state: &Arc<AppState>, params: &Value) -> Result<Value
                 ));
             }
             serde_json::to_value(dec).map_err(|e| (-32603, e.to_string()))?
+        }
+        "vast_set_autonomy_policy" => {
+            apply_autonomy_policy_change(state, &args).map_err(|(_, code, msg)| {
+                let rpc_code = if code == "AUTONOMIC_DISABLED_BY_FARMER" {
+                    -32043
+                } else {
+                    -32602
+                };
+                (rpc_code, format!("{}: {}", code, msg))
+            })?
+        }
+        "vast_generate_farmer_bundle" => {
+            let tok = args
+                .get("lease_token")
+                .and_then(Value::as_str)
+                .or(bearer_opt);
+            let lid_opt = args.get("launcher_id").and_then(Value::as_str);
+            let (_verified, policy, active_tok) =
+                verify_live_farmer_lease(state, tok, lid_opt)
+                    .map_err(|(_, code, msg)| (-32043, format!("{}: {}", code, msg)))?;
+            let bundle = build_farmer_onboarding_bundle(
+                &policy,
+                &state.config.network_name,
+                &state.config.pool_url,
+                &active_tok,
+            )
+            .map_err(|e| (-32043, e))?;
+            serde_json::to_value(bundle).map_err(|e| (-32603, e.to_string()))?
+        }
+        "vast_match_autoheal_recipe" => {
+            let tok = args
+                .get("lease_token")
+                .and_then(Value::as_str)
+                .or(bearer_opt);
+            let lid_opt = args.get("launcher_id").and_then(Value::as_str);
+            let (_verified, policy, _) = verify_live_farmer_lease(state, tok, lid_opt)
+                .map_err(|(_, code, msg)| (-32043, format!("{}: {}", code, msg)))?;
+            let obs_val = args
+                .get("observation")
+                .cloned()
+                .unwrap_or_else(|| args.clone());
+            let obs: FarmSymptomObservation = serde_json::from_value(obs_val).unwrap_or_default();
+            match_recipes_for_leased_farmer(state, &policy, &obs).map_err(|e| (-32603, e))?
+        }
+        "vast_report_autoheal_outcome" => {
+            let tok = args
+                .get("lease_token")
+                .and_then(Value::as_str)
+                .or(bearer_opt);
+            let lid_opt = args.get("launcher_id").and_then(Value::as_str);
+            let (verified, policy, _) = verify_live_farmer_lease(state, tok, lid_opt)
+                .map_err(|(_, code, msg)| (-32043, format!("{}: {}", code, msg)))?;
+            process_autoheal_outcome_report(state, &verified, &policy, client_ip, &args)
+                .map_err(|(_, code, msg)| (-32043, format!("{}: {}", code, msg)))?
         }
         _ => return Err((-32602, format!("Unknown tool '{}'", name))),
     };

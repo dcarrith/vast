@@ -64,7 +64,7 @@ RUN printf '%s\n' \
     > /entrypoint.sh && chmod +x /entrypoint.sh
 
 # Pool protocol API port (web_config.port in pool_server_config.yaml).
-ARG VAST_VERSION="3.6.0"
+ARG VAST_VERSION="3.7.0"
 ARG VAST_GIT_SHA="dev"
 LABEL org.opencontainers.image.title="vast-engine-v2" \
       org.opencontainers.image.version="${VAST_VERSION}" \

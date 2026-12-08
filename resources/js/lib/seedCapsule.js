@@ -9,7 +9,7 @@ import {
     secureTheBagClient,
 } from './vastCore';
 
-export const VAST_APP_VERSION = '3.6.0';
+export const VAST_APP_VERSION = '3.7.0';
 
 export const HERO_LAUNCHER_ID =
     '0x1111111111111111111111111111111111111111111111111111111111111111';
@@ -386,6 +386,30 @@ export const SEED_SEP2640_SKILLS = [
         uri: 'skill://liquidish-royalty-exchange/SKILL.md',
         organ: 'liquidish',
         description: 'Ring 3 $DIG CAT2 (10^3 mojos) Proof-of-Derivation auto-pricing and >= REFERENCED royalties.',
+    },
+    {
+        name: 'vast-one-click-onboarding',
+        uri: 'skill://vast-one-click-onboarding/SKILL.md',
+        organ: 'dbrain',
+        description: 'MCP 2.0 1-click PlotNFT onboarding, 3-gateway Split-View pool target verification, and AUTONOMIC_DISABLED kill switch.',
+    },
+    {
+        name: 'vast-harvester-autoheal',
+        uri: 'skill://vast-harvester-autoheal/SKILL.md',
+        organ: 'dthalamus',
+        description: 'Collective VAST-AUTOHEAL-RECIPE-v1.0 symptom matching, integer-only harvester config tuning, and 120s canary rollback.',
+    },
+    {
+        name: 'vast-vardiff-autopilot',
+        uri: 'skill://vast-vardiff-autopilot/SKILL.md',
+        organ: 'dbrain',
+        description: 'CHIP-0059 suggested_difficulty varDiff cadence autopilot maintaining 200-300 daily partials.',
+    },
+    {
+        name: 'vast-bag-autopilot',
+        uri: 'skill://vast-bag-autopilot/SKILL.md',
+        organ: 'dthalamus',
+        description: 'Zero-fee keyless Secure-The-Bag CLVM leaf auto-unwinder with deterministic local coin-tree re-derivation.',
     },
 ];
 

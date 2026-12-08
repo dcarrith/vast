@@ -77,6 +77,39 @@ pub fn canonicalize_rate_limit_ip(client_ip: &str) -> String {
     trimmed.to_ascii_lowercase()
 }
 
+/// Collapses client IPs to `/24` IPv4 or `/64` IPv6 network prefixes and hashes them via
+/// `HMAC-SHA256` so distinct-subnet PoS canary quorum is enforced without storing raw farmer IPs.
+pub fn hash_quorum_subnet(secret: &[u8], client_ip: &str) -> String {
+    let trimmed = client_ip.trim();
+    let subnet = if let Ok(ip) = trimmed.parse::<std::net::IpAddr>() {
+        match ip {
+            std::net::IpAddr::V4(v4) => {
+                let [a, b, c, _] = v4.octets();
+                format!("{}.{}.{}.0/24", a, b, c)
+            }
+            std::net::IpAddr::V6(v6) => {
+                if let Some(mapped) = v6.to_ipv4_mapped() {
+                    let [a, b, c, _] = mapped.octets();
+                    format!("{}.{}.{}.0/24", a, b, c)
+                } else {
+                    let segs = v6.segments();
+                    format!(
+                        "{:04x}:{:04x}:{:04x}:{:04x}::/64",
+                        segs[0], segs[1], segs[2], segs[3]
+                    )
+                }
+            }
+        }
+    } else {
+        "0.0.0.0/24".to_string()
+    };
+    let mut mac =
+        HmacSha256::new_from_slice(secret).expect("HMAC-SHA256 accepts arbitrary secret length");
+    mac.update(b"vast-quorum-subnet:");
+    mac.update(subnet.as_bytes());
+    hex::encode(mac.finalize().into_bytes())
+}
+
 /// Bounded per-IP `/64` `HMAC-SHA256` fixed-window rate limiter (`NoMoreSlop` Layer 2 Rule #1).
 /// Never stores raw client IP addresses in memory; evicts oldest bucket in O(1) at `MAX_RATE_BUCKETS`.
 pub struct MutationRateLimiter {
@@ -405,6 +438,10 @@ pub struct SovereignStackMetrics {
     pub dthalamus_guard_checklists_total: AtomicU64,
     pub dbrain_mcp_skill_reads_total: AtomicU64,
     pub dbrain_cortical_greps_total: AtomicU64,
+    pub autonomic_kill_switches_total: AtomicU64,
+    pub autonomic_heals_executed_total: AtomicU64,
+    pub autonomic_rollbacks_total: AtomicU64,
+    pub morphic_pulses_emitted_total: AtomicU64,
     pub http_in_flight_requests: AtomicU64,
     pub dapp_requests_total: AtomicU64,
     pub dig_manifest_requests_total: AtomicU64,
@@ -792,6 +829,21 @@ fn compute_dapp_asset_hashes(dapp_dir: &str, dist_dir: &str) -> BTreeMap<String,
                 format!("sha256:{}", hex::encode(Sha256::digest(&bytes))),
             );
         }
+    }
+    let medic_dist = Path::new(dist_dir).join("vast-medic.mjs");
+    let medic_dapp = Path::new(dapp_dir).join("vast-medic.mjs");
+    let medic_src = Path::new("scripts/vast-medic.mjs");
+    if let Ok(bytes) = std::fs::read(&medic_dist).or_else(|_| std::fs::read(medic_src)) {
+        files.insert(
+            "/vast-medic.mjs".to_string(),
+            format!("sha256:{}", hex::encode(Sha256::digest(&bytes))),
+        );
+    }
+    if let Ok(bytes) = std::fs::read(&medic_dapp).or_else(|_| std::fs::read(medic_src)) {
+        files.insert(
+            "/dApp/vast-medic.mjs".to_string(),
+            format!("sha256:{}", hex::encode(Sha256::digest(&bytes))),
+        );
     }
     files
 }

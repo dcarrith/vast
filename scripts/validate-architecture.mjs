@@ -51,6 +51,8 @@ export function validateArchitecture(repoRoot = process.cwd()) {
         path.join(repoRoot, 'resources/js/V3App.jsx'),
         path.join(repoRoot, 'resources/js/Components/DualLoopAgentArchitectureSvg.jsx'),
         path.join(repoRoot, 'resources/js/Components/SovereignStackWorkbench.jsx'),
+        path.join(repoRoot, 'resources/js/Components/AutonomicOnboardingModal.jsx'),
+        path.join(repoRoot, 'resources/js/Components/AutonomicAutoHealWorkbench.jsx'),
         ...listFilesWithExt(path.join(repoRoot, 'resources/js/views'), '.jsx'),
         ...listFilesWithExt(path.join(repoRoot, 'resources/js/Components/modern'), '.jsx'),
     ];

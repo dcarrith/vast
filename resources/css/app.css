@@ -426,6 +426,13 @@ textarea:user-valid,
     width: 1px;
 }
 
+/* ─── Modern Web Guidance (`brand-consistent-forms`): Accent Color on Native Controls ─── */
+input[type='radio'],
+input[type='checkbox'],
+input[type='range'] {
+    accent-color: var(--vast-accent);
+}
+
 /* ─── Modern Web Guidance (`improve-text-layout-and-legibility`): Scoped Text Wrapping ─── */
 .vast-agent-heading,
 .vast-balanced-heading {

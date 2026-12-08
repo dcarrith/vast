@@ -5,6 +5,20 @@ All notable changes to **Vast.Farm** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres strictly to [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 
+## [3.7.0] - 2026-12-08
+
+### Added
+- **MCP 2.0 (`SEP-2640`) One-Click Farmer Onboarding & 4-Mode Autonomy Governance (`autonomic_heal.rs`, `autonomic_routes.rs`, `autonomic_db.rs`, `autonomicHeal.js`, `AutonomicOnboardingModal.jsx`)**:
+  - Added 4 explicit farmer autonomy modes (`AUTONOMIC_DISABLED` default, `ADVISORY_COPILOT`, `PRIVATE_CONSUME_ONLY`, `COLLECTIVE_AUTONOMIC_EARN`), single-use 300s opt-in challenges (`GET /api/agents/autonomy-challenge` -> `POST|PUT /api/agents/autonomy-policy`), constant-time HMAC-SHA256 `vast_lease_v1` leases, and 1-click `vast-farmer-mcp.json` + Ring-0 `dthalamus.toml` contract generation (`GET|POST /api/agents/bootstrap-bundle`).
+  - Expanded SHA-256-pinned `SEP-2640` skills to `9` (`vast-one-click-onboarding`, `vast-harvester-autoheal`, `vast-vardiff-autopilot`, `vast-bag-autopilot`), expanded `POST /api/mcp` tools to `16` (`vast_set_autonomy_policy`, `vast_generate_farmer_bundle`, `vast_match_autoheal_recipe`, `vast_report_autoheal_outcome`), added `GET /api/stream?channel=morphic` NDJSON Morphic Pulse streaming, and added the 1-Click setup/kill-switch modal on `/farmer` plus Tab `05 // Autonomic Auto-Heal & Morphic Pulse` on `/agents`.
+- **Zero-Dependency Node 22 Farmer Sidecar (`scripts/vast-medic.mjs`, `GET /vast-medic.mjs`, `/dApp/vast-medic.mjs`)**:
+  - Added a zero-npm-dependency Node 22 built-in-only farmer diagnostic & Tier-1 auto-heal sidecar (`--once`, `--stdio` MCP 2.0 server, and `--disable` local Kill Switch), SHA-256 pinned inside `dApp/dig.json`.
+
+### Security
+- **Hard Opt-Out Default, `O(1)` Lease Epoch Kill Switch & 12-Vector Zero-Exploit Hardening (`autonomic_heal.rs`, `autonomic_routes.rs`, `vast-medic.mjs`)**:
+  - Every PlotNFT defaults to `AUTONOMIC_DISABLED` (`0` leases, `0` Morphic listeners, `0` autonomous actions); `POST /api/agents/autonomy-kill-switch` and `node vast-medic.mjs --disable` increment `lease_epoch` in `O(1)` (mirrored into Chia DataLayer Merkle key `autonomy/<launcher_id>`), shred local `lease.token`, restore `.vast-medic.bak`, and fail closed (`HTTP 403` / JSON-RPC `-32043 AUTONOMIC_DISABLED_BY_FARMER`).
+  - Enforced Proof-of-Space + distinct `/24` IPv4 / `/64` IPv6 HMAC-hashed subnet canary promotion (`>= 2` PoS farms across `>= 2` distinct subnets, `pass^5 >= 0.80`, `0` rollbacks), compile-time `8`-verb zero-shell `AutoHealActuator`, `fs.realpathSync` leaf/parent-symlink & `0o022` writable-binary rejection (`execFile(..., { shell: false })`), no-symlink `0o600` integer-only `harvester:` YAML line mutation, `<= 32 KiB` prototype-pollution/custody-key JSON guards, zero-fee `G2_INFINITY_SIGNATURE` keyless `Secure-The-Bag` verification (`-32044` hold on fee/signed spends), and `OR-005`/`OR-013` outbound PII scrubbing.
+
 ## [3.6.0] - 2026-12-08
 
 ### Added

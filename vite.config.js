@@ -31,7 +31,8 @@ export default defineConfig({
                     if (
                         norm.includes('/resources/js/views/AgentSwarmView') ||
                         norm.includes('/resources/js/Components/DualLoopAgentArchitectureSvg') ||
-                        norm.includes('/resources/js/Components/SovereignStackWorkbench')
+                        norm.includes('/resources/js/Components/SovereignStackWorkbench') ||
+                        norm.includes('/resources/js/Components/AutonomicAutoHealWorkbench')
                     ) {
                         return 'vast-sovereign-agents';
                     }

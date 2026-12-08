@@ -116,7 +116,7 @@ pub fn now_unix() -> u64 {
 }
 
 pub struct PoolDatabase {
-    conn: Mutex<Connection>,
+    pub(crate) conn: Mutex<Connection>,
 }
 
 impl PoolDatabase {
@@ -228,6 +228,41 @@ impl PoolDatabase {
                 capsule_json TEXT NOT NULL,
                 created_at_unix INTEGER NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS farmer_autonomy_policies (
+                launcher_id TEXT PRIMARY KEY,
+                mode TEXT NOT NULL DEFAULT 'AUTONOMIC_DISABLED',
+                lease_epoch INTEGER NOT NULL DEFAULT 1,
+                auto_unwind_threshold_mojos INTEGER NOT NULL DEFAULT 250000000000,
+                circuit_breaker_tripped INTEGER NOT NULL DEFAULT 0,
+                updated_at_unix INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS autonomy_challenges (
+                nonce_hex TEXT PRIMARY KEY,
+                launcher_id TEXT NOT NULL,
+                expires_at_unix INTEGER NOT NULL,
+                consumed INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS autoheal_recipes (
+                recipe_id TEXT PRIMARY KEY,
+                spec_json TEXT NOT NULL,
+                verifier_quorum_attested INTEGER NOT NULL DEFAULT 0,
+                epoch INTEGER NOT NULL DEFAULT 122,
+                created_at_unix INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS autoheal_executions (
+                recipe_id TEXT NOT NULL,
+                launcher_id TEXT NOT NULL,
+                subnet_hmac TEXT NOT NULL,
+                pos_verified INTEGER NOT NULL,
+                canary_passed INTEGER NOT NULL,
+                rolled_back INTEGER NOT NULL,
+                created_at_unix INTEGER NOT NULL,
+                PRIMARY KEY (recipe_id, launcher_id)
+            );
             ",
         )
         .map_err(|e| format!("failed to initialize schema: {}", e))?;
@@ -237,6 +272,7 @@ impl PoolDatabase {
         };
         db.seed_if_empty()?;
         db.seed_dbrain_swarm_if_empty()?;
+        db.seed_autoheal_recipes_if_empty()?;
         Ok(db)
     }
 
@@ -1313,6 +1349,22 @@ impl PoolDatabase {
                 })
                 .to_string(),
             );
+        }
+
+        if let Ok(policies) = self.list_persisted_autonomy_policies() {
+            for pol in policies {
+                store.upsert(
+                    format!("autonomy/{}", pol.launcher_id),
+                    serde_json::json!({
+                        "launcher_id": pol.launcher_id,
+                        "mode": pol.mode,
+                        "lease_epoch": pol.lease_epoch,
+                        "circuit_breaker_tripped": pol.circuit_breaker_tripped,
+                        "updated_at_unix": pol.updated_at_unix,
+                    })
+                    .to_string(),
+                );
+            }
         }
 
         Ok(store)

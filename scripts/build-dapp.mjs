@@ -138,6 +138,17 @@ for (const docName of ['llms.txt', 'llms-full.txt']) {
     }
 }
 
+const medicSrcPath = path.join(rootDir, 'scripts', 'vast-medic.mjs');
+if (fs.existsSync(medicSrcPath)) {
+    const medicBytes = fs.readFileSync(medicSrcPath);
+    fs.mkdirSync(distDir, { recursive: true });
+    fs.copyFileSync(medicSrcPath, path.join(distDir, 'vast-medic.mjs'));
+    fs.copyFileSync(medicSrcPath, path.join(dappDir, 'vast-medic.mjs'));
+    const medicSha = crypto.createHash('sha256').update(medicBytes).digest('hex');
+    filesManifest['/vast-medic.mjs'] = `sha256:${medicSha}`;
+    filesManifest['/dApp/vast-medic.mjs'] = `sha256:${medicSha}`;
+}
+
 const storeId = '0x766173746661726d646174616c6179657273696e676c65746f6e763330303031';
 const digManifest = {
     protocol: 'DIG-Network-Capsule',

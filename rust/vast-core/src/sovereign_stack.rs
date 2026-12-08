@@ -1031,6 +1031,30 @@ pub fn builtin_sep2640_skills() -> Vec<Sep2640SkillEntry> {
             "liquidish",
             "---\nname: liquidish-royalty-exchange\ndescription: Price capsules in $DIG CAT2 (10^3 mojos) and settle >= REFERENCED royalties\n---\n\n# liquidi.sh Auto-Pricing & Royalty Playbook\n\n1. Format `$DIG` CAT2 strictly at `1 $DIG = 1,000 mojos` (`10^3`, 3 decimals) and XCH at `10^12` mojos.\n2. Honor `OPEN_BY_CITATION` (`price-dig:0`) for OSS Skills Commons capsules backed by curried `chia-dao-v1` `dao_escrow` maintainer vaults.\n3. Require `REFERENCED` or `EXECUTED` provenance (`RETRIEVED` bystanders receive `0` mojos).\n",
         ),
+        (
+            "vast-one-click-onboarding",
+            "MCP 2.0 1-click PlotNFT onboarding, 3-gateway Split-View pool target verification, dthalamus.toml specialization lease setup, and instant AUTONOMIC_DISABLED kill switch.",
+            "dbrain",
+            "---\nname: vast-one-click-onboarding\ndescription: Onboard a Chia 3.0 PlotNFT to Vast.Farm in 1 click or engage the AUTONOMIC_DISABLED kill switch\n---\n\n# Vast.Farm One-Click Agentic Onboarding & Kill Switch\n\n1. Default posture is `AUTONOMIC_DISABLED` (`100%` manual pool). Never issue leases or run Tier-1 actions unless the farmer explicitly opts in.\n2. Verify `target_puzzle_hash` and DataLayer Singleton root unanimity across `>= 3` gateways before staging `PlotNFT` `change_pool` (`TIER_2` `-32044` Clear-Sign).\n3. Run `node vast-medic.mjs --disable` or `POST /api/agents/autonomy-kill-switch` anytime to revoke all leases in `O(1)` (`lease_epoch` bump).\n",
+        ),
+        (
+            "vast-harvester-autoheal",
+            "Collective VAST-AUTOHEAL-RECIPE-v1.0 symptom matching, integer-only harvester config tuning, stalled mount quarantine, and 120s canary auto-rollback.",
+            "dthalamus",
+            "---\nname: vast-harvester-autoheal\ndescription: Diagnose and auto-heal harvester proof lookup latency (>6.5s) via allowlisted VAST-AUTOHEAL-RECIPE-v1.0 verbs\n---\n\n# Harvester Proof-Latency Autonomic Healing\n\n1. Execute only when farmer mode is `PRIVATE_CONSUME_ONLY` or `COLLECTIVE_AUTONOMIC_EARN` and recipe status is `AUTONOMOUS_TIER1_ELIGIBLE` (`>= 2` PoS farms across `>= 2` subnets or `3-of-4` Verifier Quorum).\n2. Enforce zero-shell `execFile` and integer-only `harvester:` keys behind a `0o600` SHA-256 `config.yaml` snapshot.\n3. Monitor p95 proof lookup latency for `120s`; auto-restore snapshot and trip circuit breaker on any regression.\n",
+        ),
+        (
+            "vast-vardiff-autopilot",
+            "CHIP-0059 suggested_difficulty varDiff cadence autopilot maintaining optimal 200-300 daily partials per PlotNFT.",
+            "dbrain",
+            "---\nname: vast-vardiff-autopilot\ndescription: Calibrate PlotNFT CHIP-0059 varDiff within [10, 50000] based on effective PoS 2.0 TiB\n---\n\n# CHIP-0059 varDiff Cadence Autopilot\n\n1. Target `200..300` accepted partials/day per PlotNFT (`<= 2x` step change per epoch, bounded `[10, 50000]`).\n2. Submit via `PUT /v2/farmer` (`chia-blockchain#21479` compatible) only when `allows_tier1_actuation == true`.\n3. Never alter `payout_instructions` in Tier-1 (`-32044` Clear-Sign required).\n",
+        ),
+        (
+            "vast-bag-autopilot",
+            "Zero-fee keyless Secure-The-Bag CLVM leaf auto-unwinder with deterministic local coin-tree re-derivation and Tier-2 fee-bump escalation.",
+            "dthalamus",
+            "---\nname: vast-bag-autopilot\ndescription: Re-verify and unwind zero-fee keyless Secure-The-Bag leaves to the farmer's registered puzzle hash\n---\n\n# Keyless Secure-The-Bag Auto-Unwind Playbook\n\n1. Locally re-derive the CLVM coin tree and verify `aggregated_signature == G2_INFINITY_SIGNATURE`, `value_conserved == true` (`0` fee mojos), and `target_puzzle_hash == farmer.payout_puzzle_hash`.\n2. Broadcast zero-fee keyless unwinds in Tier-1 only when unclaimed mojos `>= auto_unwind_threshold_mojos`.\n3. Escalate any wallet-signed congestion fee companion spend to Tier-2 (`-32044` `ur:chia-clear-sign/v1`).\n",
+        ),
     ];
 
     raw_defs

@@ -290,6 +290,10 @@ pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
     let guard_checks = sm.dthalamus_guard_checklists_total.load(Ordering::Relaxed);
     let skill_reads = sm.dbrain_mcp_skill_reads_total.load(Ordering::Relaxed);
     let cortical_greps = sm.dbrain_cortical_greps_total.load(Ordering::Relaxed);
+    let kill_switches = sm.autonomic_kill_switches_total.load(Ordering::Relaxed);
+    let heals_exec = sm.autonomic_heals_executed_total.load(Ordering::Relaxed);
+    let heals_rollback = sm.autonomic_rollbacks_total.load(Ordering::Relaxed);
+    let morphic_pulses = sm.morphic_pulses_emitted_total.load(Ordering::Relaxed);
     let in_flight = sm.http_in_flight_requests.load(Ordering::Relaxed);
     let sat_ratio = (in_flight as f64) / 64.0;
     let dapp_reqs = sm.dapp_requests_total.load(Ordering::Relaxed);
@@ -426,7 +430,19 @@ pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
          dthalamus_guard_checklists_total {}\n\
          # HELP dbrain_cortical_greps_total Line-addressed DBRAIN-CORTICAL-GREP-v1.0 searches served.\n\
          # TYPE dbrain_cortical_greps_total counter\n\
-         dbrain_cortical_greps_total {}\n",
+         dbrain_cortical_greps_total {}\n\
+         # HELP vast_autonomic_kill_switches_total Total farmer AUTONOMIC_DISABLED kill switches engaged.\n\
+         # TYPE vast_autonomic_kill_switches_total counter\n\
+         vast_autonomic_kill_switches_total {}\n\
+         # HELP vast_autonomic_heals_executed_total Total PoS-verified Tier-1 autonomic heals reported.\n\
+         # TYPE vast_autonomic_heals_executed_total counter\n\
+         vast_autonomic_heals_executed_total {}\n\
+         # HELP vast_autonomic_rollbacks_total Total 120s canary rollbacks reported across harvesters.\n\
+         # TYPE vast_autonomic_rollbacks_total counter\n\
+         vast_autonomic_rollbacks_total {}\n\
+         # HELP vast_morphic_pulses_emitted_total Total signed Morphic Pulse auto-heal frames broadcast.\n\
+         # TYPE vast_morphic_pulses_emitted_total counter\n\
+         vast_morphic_pulses_emitted_total {}\n",
         VAST_VERSION,
         state.config.network_name,
         epoch,
@@ -472,7 +488,11 @@ pub async fn metrics_handler(State(state): State<Arc<AppState>>) -> Response {
         freehand_sniffs,
         fold_quarantines,
         guard_checks,
-        cortical_greps
+        cortical_greps,
+        kill_switches,
+        heals_exec,
+        heals_rollback,
+        morphic_pulses
     );
 
     (

@@ -23,10 +23,11 @@ export function generateLlmsDocuments(appVersion) {
 ## Core Agent & Developer Entrypoints
 - [Complete Single-File Agent Reference](/llms-full.txt): Full Chia 3.0 pooling, \`Secure-The-Bag\` unwinding, Coinset L1 RPC, MCP tools/resources, and security guardrails.
 - [Verified Consensus Constants JSON](/api/consensus/constants): Machine-readable mojo units, CLVM block/tx cost limits, genesis challenges, condition opcodes, and uncurried puzzle module hashes.
-- [Model Context Protocol (\`2025-03-26\` / \`2026-07-28\` + Two-Tier \`SEP-2640\`)](/api/mcp): Streamable HTTP JSON-RPC 2.0 server (with bounded \`1..=16\` batching) exposing 12 core \`vast_*\` tools, surgical \`dbrain_grep\`/\`dbrain_read\`/\`dolfactory_grep\`/\`dthalamus_lock_checklist\`/\`vast_oss_pr_gate\` aliases, 4 \`vast://*\` resources, and Two-Tier SHA-256 pinned \`SKILL.md\` + \`references/upstream-SKILL.md\` playbooks.
+- [Model Context Protocol (\`2025-03-26\` / \`2026-07-28\` + Two-Tier \`SEP-2640\`)](/api/mcp): Streamable HTTP JSON-RPC 2.0 server (with bounded \`1..=16\` batching) exposing 16 core \`vast_*\` tools (including default-disabled farmer \`AUTONOMIC_DISABLED\` Kill Switch & Morphic Auto-Heal), surgical \`dbrain_grep\`/\`dbrain_read\`/\`dolfactory_grep\`/\`dthalamus_lock_checklist\`/\`vast_oss_pr_gate\` aliases, 4 \`vast://*\` resources, and 9 Two-Tier SHA-256 pinned \`SKILL.md\` playbooks.
+- [Zero-Dependency Farmer Autonomic Sidecar](/vast-medic.mjs): Node 22 built-in-only farmer diagnostic & Tier-1 auto-heal sidecar (\`AUTONOMIC_DISABLED\` default; \`node vast-medic.mjs --disable\` local Kill Switch).
 - [16-Repo Open-Source \`SKILL.md\` Commons (\`DBRAIN-OSS-SKILLS-COMMONS-v1.0\`)](/api/dbrain/oss/commons): 230 DataLayer-notarized OSS skill capsules with \`chia-dao-v1\` \`dao_escrow\` maintainer attribution, \`OPEN_BY_CITATION\` \`0.000 $DIG\` free recall, and 500 bps Citation-DAG royalties.
 - [Serverless Air-Gapped DIG dApp](/dApp/index.html): Self-contained browser capsule (\`dig://${storeId.slice(2)}/dApp/index.html\`) with opt-in Coinset L1 verification and human-confirmed \`push_tx\`.
-- [DIG Capsule Asset Manifest](/dApp/dig.json): SHA-256 integrity hashes for \`/dApp/index.html\`, \`/wasm/vast_core.wasm\`, \`/llms.txt\`, and \`/llms-full.txt\`.
+- [DIG Capsule Asset Manifest](/dApp/dig.json): SHA-256 integrity hashes for \`/dApp/index.html\`, \`/wasm/vast_core.wasm\`, \`/vast-medic.mjs\`, \`/llms.txt\`, and \`/llms-full.txt\`.
 `;
 
     const llmsFullTxt = `# Vast.Farm v${appVersion} — Complete Chia Agent & Farmer Technical Reference
@@ -107,8 +108,9 @@ export function generateLlmsDocuments(appVersion) {
 - \`GET|POST /api/dolfactory/sniff\`, \`POST /api/dolfactory/vno/verify\`, & \`GET|POST /api/dolfactory/grep\`: Ring \`-1\` \`dolfactory v1.14\` (\`DOLFACTORY-CN1-v1.14\`) 13-receptor (\`OR-001..OR-013\`) odor sniffer with \`OR-009\` fold-summary taint-laundering & confusable homoglyph skeleton detection, \`vno-route-auth-v2\` dual-hour MACs, and ReDoS-safe receptor grep.
 - \`GET|POST /api/dthalamus/quorum/verify\`, \`POST /api/dthalamus/provenance/grade\`, \`GET|POST /api/dthalamus/guard/checklist\`, \`POST /api/dthalamus/oss/pr-gate\`, & \`POST /api/dthalamus/shrincs/verify\`: Ring \`0\` \`dthalamus v1.26\` (\`DTHALAMUS-RING0-v1.26\`) Multi-Gateway Split-View Quorum, \`DTHALAMUS-GUARD-v1.6\` immutable preset checklist lock (\`CAP-OSS-OBRA-*\` / \`CAP-OSS-ADDYOSMA-*\`), 2-layer DLP + Mode A/B/C Clear-Sign (\`-32044\`) upstream PR gate (\`DBRAIN-OSS-UPSTREAM-PR-v1.0\`), and post-quantum \`dao_shrincs_member\` leaf-index reuse guard.
 - \`GET /api/dbrain/mcp/skills\`, \`GET /api/dbrain/oss/commons\`, \`GET|POST /api/dbrain/grep\`, \`GET|POST /api/dbrain/read\`, \`POST /api/dbrain/eval/pass-hat-k\`, & \`GET|POST /api/liquidish/pricing/auto\`: Ring \`1\` \`dbrain v3.38.1\` Two-Tier \`SEP-2640\` skills catalog (\`SKILL.md\` + \`references/upstream-SKILL.md\`), 16-repo / 230-capsule \`DBRAIN-OSS-SKILLS-COMMONS-v1.0\` catalog, surgical line-addressed \`grep\`/\`read\` (\`RETRIEVED -> REFERENCED\` promotion), \`pass@k\` vs \`pass^k\` reliability evaluator (\`AUTOIMMUNE_BENIGN_VETO\`), and Ring \`3\` \`liquidi.sh\` \`$DIG\` CAT2 (\`10^3\` mojos, \`OPEN_BY_CITATION\` \`price-dig:0\` supported) auto-pricing.
+- \`GET /api/agents/autonomy-challenge\`, \`GET|POST|PUT /api/agents/autonomy-policy\`, \`POST /api/agents/autonomy-kill-switch\`, \`GET|POST /api/agents/bootstrap-bundle\`, \`GET /api/dbrain/autoheal/recipes\`, \`POST /api/dbrain/autoheal/match\`, \`POST /api/dbrain/autoheal/report\`, & \`GET /vast-medic.mjs\`: MCP 2.0 1-Click Farmer Onboarding, Hard \`AUTONOMIC_DISABLED\` Default & \`O(1)\` \`lease_epoch\` Kill Switch, Distinct-Subnet PoS Canary Promotion Quorum (\`VAST-AUTOHEAL-RECIPE-v1.0\`), and Zero-Dependency Node 22 farmer sidecar.
 - \`GET /api/consensus/constants\`: Verified Chia & pool consensus JSON bundle.
-- \`GET /api/stream\`: Unbuffered Streamable HTTP NDJSON telemetry (\`?frames=N\` supported).
+- \`GET /api/stream\`: Unbuffered Streamable HTTP NDJSON telemetry (\`?frames=N\` and \`?channel=morphic\` supported).
 
 ---
 
@@ -127,6 +129,10 @@ export function generateLlmsDocuments(appVersion) {
 10. \`vast_quorum_attest\`: Execute \`<= 120s\` M-of-N \`CHIP-0043\` MIPS + WOTS+ PQC bag attestation.
 11. \`vast_sovereign_stack_audit\`: Execute Ring \`-1\` \`dolfactory\` \`OR-001..OR-013\` odor screening and Ring \`0\` \`dthalamus\` Multi-Gateway Split-View Quorum check.
 12. \`vast_liquidish_autoprice\`: Compute Ring \`3\` \`liquidi.sh\` \`$DIG\` CAT2 (\`10^3\` mojos) Proof-of-Derivation quote (including \`OPEN_BY_CITATION\` \`0.000 $DIG\`) and \`>= REFERENCED\` Citation-DAG 60/25/10/5 split.
+13. \`vast_set_autonomy_policy\`: Set farmer autonomy mode (\`AUTONOMIC_DISABLED\` default, \`ADVISORY_COPILOT\`, \`PRIVATE_CONSUME_ONLY\`, \`COLLECTIVE_AUTONOMIC_EARN\`) or engage the \`O(1)\` Kill Switch.
+14. \`vast_generate_farmer_bundle\`: Build 1-click \`vast-farmer-mcp.json\` + Ring-0 \`dthalamus.toml\` contract bundle (\`-32043\` when \`AUTONOMIC_DISABLED\`).
+15. \`vast_match_autoheal_recipe\`: Match harvester symptoms against signed \`VAST-AUTOHEAL-RECIPE-v1.0\` collective playbooks (\`-32043\` when \`AUTONOMIC_DISABLED\`).
+16. \`vast_report_autoheal_outcome\`: Report PoS-verified 120s canary outcomes across distinct \`/24\` or \`/64\` subnets and emit signed Morphic Pulses.
 - **Zero-Turn-1-Bloat \`tools/call\` Aliases**: \`dbrain_grep\`, \`dbrain_read\`, \`dolfactory_grep\`, \`dthalamus_lock_checklist\`, and \`vast_oss_pr_gate\` (plus bounded \`1..=16\` JSON-RPC batch arrays on \`POST /api/mcp\`).
 
 ### Two-Tier Dual-Mode \`SEP-2640\` Skills (\`skills/list\`, \`skills/get\`, \`resources/directory/read\`)
@@ -135,6 +141,10 @@ export function generateLlmsDocuments(appVersion) {
 - \`skill://dolfactory-cni-defense/SKILL.md\`
 - \`skill://dthalamus-ring0-guard/SKILL.md\`
 - \`skill://liquidish-royalty-exchange/SKILL.md\`
+- \`skill://vast-one-click-onboarding/SKILL.md\`
+- \`skill://vast-harvester-autoheal/SKILL.md\`
+- \`skill://vast-vardiff-autopilot/SKILL.md\`
+- \`skill://vast-bag-autopilot/SKILL.md\`
 - \`skill://capsules/{capsule_id}/SKILL.md\` & \`skill://capsules/{capsule_id}/references/upstream-SKILL.md\` (unlisted on-demand Two-Tier synthesis for verified \`procedural\` and \`OPEN_BY_CITATION\` \`semantic\` capsules)
 
 ### Resources (\`resources/list\` / \`resources/read\`)

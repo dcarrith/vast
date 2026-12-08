@@ -1,11 +1,12 @@
-# Vast.Farm — Decentralized Chia 3.0 PoS 2.0 & DataLayer Pool (v3.6.0)
+# Vast.Farm — Decentralized Chia 3.0 PoS 2.0 & DataLayer Pool (v3.7.0)
 
 > Verifiable Chia 3.0 Proof-of-Space 2.0 (`CHIP-0048` / `CHIP-0059`), permissionless `Secure-The-Bag` CLVM coin-tree payout escrow, Chia DataLayer + DIG Network serverless capsule (`/dApp/`), and Model Context Protocol (`2025-03-26`) server at `/api/mcp`.
 
 ## Core Agent & Developer Entrypoints
 - [Complete Single-File Agent Reference](/llms-full.txt): Full Chia 3.0 pooling, `Secure-The-Bag` unwinding, Coinset L1 RPC, MCP tools/resources, and security guardrails.
 - [Verified Consensus Constants JSON](/api/consensus/constants): Machine-readable mojo units, CLVM block/tx cost limits, genesis challenges, condition opcodes, and uncurried puzzle module hashes.
-- [Model Context Protocol (`2025-03-26` / `2026-07-28` + Two-Tier `SEP-2640`)](/api/mcp): Streamable HTTP JSON-RPC 2.0 server (with bounded `1..=16` batching) exposing 12 core `vast_*` tools, surgical `dbrain_grep`/`dbrain_read`/`dolfactory_grep`/`dthalamus_lock_checklist`/`vast_oss_pr_gate` aliases, 4 `vast://*` resources, and Two-Tier SHA-256 pinned `SKILL.md` + `references/upstream-SKILL.md` playbooks.
+- [Model Context Protocol (`2025-03-26` / `2026-07-28` + Two-Tier `SEP-2640`)](/api/mcp): Streamable HTTP JSON-RPC 2.0 server (with bounded `1..=16` batching) exposing 16 core `vast_*` tools (including default-disabled farmer `AUTONOMIC_DISABLED` Kill Switch & Morphic Auto-Heal), surgical `dbrain_grep`/`dbrain_read`/`dolfactory_grep`/`dthalamus_lock_checklist`/`vast_oss_pr_gate` aliases, 4 `vast://*` resources, and 9 Two-Tier SHA-256 pinned `SKILL.md` playbooks.
+- [Zero-Dependency Farmer Autonomic Sidecar](/vast-medic.mjs): Node 22 built-in-only farmer diagnostic & Tier-1 auto-heal sidecar (`AUTONOMIC_DISABLED` default; `node vast-medic.mjs --disable` local Kill Switch).
 - [16-Repo Open-Source `SKILL.md` Commons (`DBRAIN-OSS-SKILLS-COMMONS-v1.0`)](/api/dbrain/oss/commons): 230 DataLayer-notarized OSS skill capsules with `chia-dao-v1` `dao_escrow` maintainer attribution, `OPEN_BY_CITATION` `0.000 $DIG` free recall, and 500 bps Citation-DAG royalties.
 - [Serverless Air-Gapped DIG dApp](/dApp/index.html): Self-contained browser capsule (`dig://766173746661726d646174616c6179657273696e676c65746f6e763330303031/dApp/index.html`) with opt-in Coinset L1 verification and human-confirmed `push_tx`.
-- [DIG Capsule Asset Manifest](/dApp/dig.json): SHA-256 integrity hashes for `/dApp/index.html`, `/wasm/vast_core.wasm`, `/llms.txt`, and `/llms-full.txt`.
+- [DIG Capsule Asset Manifest](/dApp/dig.json): SHA-256 integrity hashes for `/dApp/index.html`, `/wasm/vast_core.wasm`, `/vast-medic.mjs`, `/llms.txt`, and `/llms-full.txt`.

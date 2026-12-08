@@ -10,6 +10,7 @@ import {
     ShieldCheck,
     Wrench,
 } from 'lucide-react';
+import AutonomicAutoHealWorkbench from '../Components/AutonomicAutoHealWorkbench';
 import DualLoopAgentArchitectureSvg from '../Components/DualLoopAgentArchitectureSvg';
 import {
     MatrixBarChart,
@@ -2121,6 +2122,13 @@ export default function AgentSwarmView({
                                     capsules={[...capsules, ...remoteCapsules]}
                                     sep2640Skills={sep2640Skills}
                                 />
+                            ),
+                        },
+                        {
+                            id: 'autonomic-heal',
+                            label: '05 // Autonomic Auto-Heal & Morphic Pulse',
+                            render: () => (
+                                <AutonomicAutoHealWorkbench activeFarmer={targetFarmer} />
                             ),
                         },
                     ]}
